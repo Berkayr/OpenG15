@@ -1,0 +1,2 @@
+# Linux files keep LF on every checkout: shell scripts need it and the UI embeds openg15.desktop.
+packaging/linux/** text eol=lf
