@@ -6,11 +6,16 @@ pub const LANGUAGES: [&str; 16] = [
 ];
 pub const THEMES: [&str; 3] = ["system", "light", "dark"];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Preferences {
     pub language: usize,
     pub theme: usize,
     pub keep_in_tray: bool,
+    pub lower_refresh: bool,
+    #[cfg(any(windows, test))]
+    pub refresh_change: Option<crate::display::Change>,
+    #[cfg(any(windows, test))]
+    pub refresh_paused: bool,
 }
 
 impl Default for Preferences {
@@ -19,6 +24,11 @@ impl Default for Preferences {
             language: 0,
             theme: 0,
             keep_in_tray: true,
+            lower_refresh: false,
+            #[cfg(any(windows, test))]
+            refresh_change: None,
+            #[cfg(any(windows, test))]
+            refresh_paused: false,
         }
     }
 }
@@ -32,6 +42,13 @@ impl Preferences {
                     "lang" => prefs.language = index(&LANGUAGES, value.trim()).unwrap_or(0),
                     "theme" => prefs.theme = index(&THEMES, value.trim()).unwrap_or(0),
                     "tray" => prefs.keep_in_tray = value.trim() != "false",
+                    "lower-refresh" => prefs.lower_refresh = value.trim() == "true",
+                    #[cfg(any(windows, test))]
+                    "refresh-paused" => prefs.refresh_paused = value.trim() == "true",
+                    #[cfg(any(windows, test))]
+                    "refresh-change" => {
+                        prefs.refresh_change = crate::display::Change::parse(value.trim())
+                    }
                     _ => {}
                 }
             }
@@ -43,22 +60,28 @@ impl Preferences {
         Self::parse(&std::fs::read_to_string(path).unwrap_or_default())
     }
 
-    pub fn save(self, path: &Path) -> std::io::Result<()> {
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
         let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
-        std::fs::write(
-            &tmp,
-            format!(
-                "lang={}\ntheme={}\ntray={}\n",
-                LANGUAGES[self.language], THEMES[self.theme], self.keep_in_tray
-            ),
-        )?;
+        let text = format!(
+            "lang={}\ntheme={}\ntray={}\nlower-refresh={}\n",
+            LANGUAGES[self.language], THEMES[self.theme], self.keep_in_tray, self.lower_refresh
+        );
+        #[cfg(any(windows, test))]
+        let text = format!("{text}refresh-paused={}\n", self.refresh_paused);
+        #[cfg(any(windows, test))]
+        let text = if let Some(change) = &self.refresh_change {
+            format!("{text}refresh-change={}\n", change.encode())
+        } else {
+            text
+        };
+        std::fs::write(&tmp, text)?;
         std::fs::rename(tmp, path)
     }
 
-    pub fn language_code(self) -> &'static str {
+    pub fn language_code(&self) -> &'static str {
         if self.language == 0 {
             let env = ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]
                 .map(|name| std::env::var(name).unwrap_or_default());
@@ -187,15 +210,24 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("openg15-config-test-{}", std::process::id()));
         let path = dir.join("ui.conf");
         assert_eq!(Preferences::load(&path), Preferences::default());
-        let prefs = Preferences::parse("junk\nlang=tr\ntheme=dark\ntray=false\nunknown=x\n");
+        let prefs = Preferences::parse(
+            "junk\nlang=tr\ntheme=dark\ntray=false\nlower-refresh=true\nunknown=x\n",
+        );
         assert_eq!(
             prefs,
             Preferences {
                 language: 2,
                 theme: 2,
                 keep_in_tray: false,
+                lower_refresh: true,
+                ..Preferences::default()
             }
         );
+        let prefs = Preferences {
+            refresh_change: crate::display::Change::parse("1920 1080 32 0 0 60 165 panel"),
+            ..prefs
+        };
+        assert!(prefs.refresh_change.is_some());
         prefs.save(&path).unwrap();
         assert_eq!(Preferences::load(&path), prefs);
         assert_eq!(

@@ -621,3 +621,18 @@ msgstr "Kurulum talimatları"
 
 msgid "OpenG15 service is not responding"
 msgstr "OpenG15 servisi yanıt vermiyor"
+
+msgid "Lower refresh rate on battery"
+msgstr "Pil gücünde yenileme hızını düşür"
+
+msgid "{0} Hz on battery, {1} Hz when plugged in"
+msgstr "Pilde {0} Hz, prize takılıyken {1} Hz"
+
+msgid "Internal display refresh rates unavailable."
+msgstr "Dahili ekranın yenileme hızları kullanılamıyor."
+
+msgid "Could not change the display refresh rate."
+msgstr "Ekranın yenileme hızı değiştirilemedi."
+
+msgid "Display mode changed. Turn the switch off and on to resume."
+msgstr "Ekran modu değişti. Devam etmek için anahtarı kapatıp açın."

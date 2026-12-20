@@ -23,13 +23,17 @@ enum View {
     WindowsKeyboard,
     WindowsFnLock,
     Settings,
+    WindowsSettings,
 }
 
 impl View {
     fn windows(self) -> bool {
         matches!(
             self,
-            Self::WindowsHealth | Self::WindowsKeyboard | Self::WindowsFnLock
+            Self::WindowsHealth
+                | Self::WindowsKeyboard
+                | Self::WindowsFnLock
+                | Self::WindowsSettings
         )
     }
 
@@ -41,7 +45,7 @@ impl View {
             Self::Auto | Self::Manual | Self::Rule => 3,
             Self::Health | Self::WindowsHealth => 4,
             Self::Keyboard | Self::FnLock | Self::WindowsKeyboard | Self::WindowsFnLock => 5,
-            Self::Settings => 6,
+            Self::Settings | Self::WindowsSettings => 6,
         }
     }
 }
@@ -68,6 +72,7 @@ impl Fixture {
             view.windows(),
         );
         let ui = AppWindow::new().unwrap();
+        ui.set_windows_platform(view.windows());
         // Fit every page control in the viewport. Dropdowns are scrolled separately.
         ui.window().set_size(slint::PhysicalSize::new(2200, 1500));
         let state = Rc::new(RefCell::new(State {
@@ -83,6 +88,7 @@ impl Fixture {
             gpu: VecDeque::new(),
             t0: Instant::now(),
             prefs: Preferences::default(),
+            display: Default::default(),
             config: None,
             language_override: Some(1),
             data: Configuration::default(),
@@ -101,6 +107,12 @@ impl Fixture {
         let live = ask(&connection.path, Request::Get);
         show_service(&ui, &state.borrow().data, live);
         state.borrow_mut().refresh_features(&ui);
+        if view == View::WindowsSettings {
+            connection.set_ac(Some(false));
+            state.borrow_mut().refresh_features(&ui);
+            state.borrow_mut().display.mock_panel();
+            state.borrow_mut().update_refresh(&ui, false);
+        }
         let urls = Rc::new(RefCell::new(Vec::new()));
         let opened = urls.clone();
         connect_callbacks(&ui, &state, move |url| {
@@ -141,7 +153,9 @@ impl Fixture {
                     u.get_theme_index(),
                     u.get_language_index(),
                     u.get_keep_in_tray(),
-                    u.get_start_with_system()
+                    u.get_start_with_system(),
+                    u.get_lower_refresh(),
+                    self.state.borrow().prefs.lower_refresh
                 ),
                 (
                     u.get_editing(),
@@ -428,7 +442,7 @@ fn check_action(
     if key.role == Role::Tab && find(ui, key).accessible_item_selected() == Some(true) {
         ui.set_page((ui.get_page() + 1) % 7);
     }
-    if view == View::Settings
+    if matches!(view, View::Settings | View::WindowsSettings)
         && key.role == Role::Button
         && matches!(key.label.as_str(), "System" | "Light" | "Dark")
     {
@@ -500,6 +514,13 @@ fn check_action(
         .is_some_and(|label| *label == key.label),
         _ => true,
     };
+    if key.label == "Lower refresh rate on battery" {
+        assert!(ui.get_lower_refresh() && fixture.state.borrow().prefs.lower_refresh);
+        assert!(writes.is_empty());
+        assert_eq!(ui.get_refresh_battery(), 60);
+        assert_eq!(ui.get_refresh_ac(), 165);
+        assert_eq!(fixture.state.borrow().display.mock_rate(), 60);
+    }
     let correct = expected
         .as_ref()
         .is_none_or(|line| writes.len() == 1 && writes[0] == line)
@@ -599,7 +620,7 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
             &["Off", "Low", "High", "On AC power", "On battery", "Fn Lock"]
         }
         View::WindowsKeyboard | View::WindowsFnLock => &["On AC power", "On battery", "Fn Lock"],
-        View::Settings => &[
+        View::Settings | View::WindowsSettings => &[
             "Language",
             "System",
             "Light",
@@ -612,6 +633,7 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
     let extra: &[&str] = match view {
         View::Manual => &["Turn on Smart"],
         View::EditMode => &["Delete", "None"],
+        View::WindowsSettings => &["Lower refresh rate on battery"],
         _ => &[],
     };
     for &label in required.iter().chain(extra) {
@@ -808,6 +830,7 @@ fn every_control_has_an_effect() {
         View::WindowsKeyboard,
         View::WindowsFnLock,
         View::Settings,
+        View::WindowsSettings,
     ] {
         let fixture = Fixture::new(&connection, view);
         let keys: Vec<_> = controls(&fixture.ui)
@@ -825,6 +848,13 @@ fn every_control_has_an_effect() {
             assert_eq!(
                 ElementHandle::find_by_accessible_label(&fixture.ui, warning).count(),
                 1
+            );
+        }
+        if view == View::Settings {
+            assert!(
+                !keys
+                    .iter()
+                    .any(|key| key.label == "Lower refresh rate on battery")
             );
         }
         if view.windows() {
@@ -905,6 +935,24 @@ fn every_control_has_an_effect() {
                 1
             );
         }
+    }
+    {
+        let fixture = Fixture::new(&connection, View::WindowsSettings);
+        let ui = &fixture.ui;
+        let switch = Control {
+            role: Role::Switch,
+            label: "Lower refresh rate on battery".into(),
+        };
+        find(ui, &switch).invoke_accessible_default_action();
+        assert_eq!(fixture.state.borrow().display.mock_rate(), 60);
+        for (ac, rate) in [(None, 60), (Some(true), 165), (Some(false), 60)] {
+            connection.set_ac(ac);
+            fixture.state.borrow_mut().tick(ui);
+            assert_eq!(fixture.state.borrow().display.mock_rate(), rate);
+        }
+        find(ui, &switch).invoke_accessible_default_action();
+        assert!(!fixture.state.borrow().prefs.lower_refresh);
+        assert_eq!(fixture.state.borrow().display.mock_rate(), 165);
     }
     audit_unavailable(&connection);
     let fixture = Fixture::new(&connection, View::EditMode);

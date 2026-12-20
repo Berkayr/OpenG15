@@ -21,6 +21,8 @@ use openg15_core::{FanCurve, ModePolicy, noise_db};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 mod autostart;
+#[cfg(any(windows, test))]
+mod display;
 mod first_run;
 mod preferences;
 use preferences::{LANGUAGES, Preferences, THEMES, format_rpm};
@@ -214,6 +216,7 @@ fn show_service(ui: &AppWindow, data: &Configuration, r: Result<(Settings, Live)
     ui.set_gmode(false);
     ui.set_editing(false);
     ui.set_adding_rule(false);
+    ui.set_on_ac_known(false);
     ui.set_cap_health(false);
     ui.set_cap_charge(false);
     ui.set_cap_power(false);
@@ -254,6 +257,8 @@ struct State {
     gpu: VecDeque<Option<f32>>,
     t0: Instant,
     prefs: Preferences,
+    #[cfg(any(windows, test))]
+    display: display::Controller,
     config: Option<PathBuf>,
     language_override: Option<usize>,
     data: Configuration,
@@ -301,7 +306,7 @@ impl State {
     fn effective_preferences(&self) -> Preferences {
         Preferences {
             language: self.language_override.unwrap_or(self.prefs.language),
-            ..self.prefs
+            ..self.prefs.clone()
         }
     }
 
@@ -312,6 +317,7 @@ impl State {
         ui.set_language_index(prefs.language as i32);
         ui.set_theme_index(self.prefs.theme as i32);
         ui.set_keep_in_tray(self.prefs.keep_in_tray);
+        ui.set_lower_refresh(self.prefs.lower_refresh);
         ui.set_rpm_text(format_rpm(ui.get_fan_rpm().round() as i32, lang).into());
     }
 
@@ -338,6 +344,26 @@ impl State {
             && let Err(e) = self.prefs.save(path)
         {
             eprintln!("openg15: ui.conf: {e}");
+        }
+    }
+
+    #[cfg(any(windows, test))]
+    fn update_refresh(&mut self, ui: &AppWindow, toggled: bool) {
+        if !ui.get_windows_platform() || (self.demo && !cfg!(test)) {
+            return;
+        }
+        let ac = (ui.get_service_ok() && ui.get_on_ac_known()).then(|| ui.get_on_ac());
+        let previous = (self.prefs.refresh_change.clone(), self.prefs.refresh_paused);
+        let status = self.display.update(&mut self.prefs, ac, toggled);
+        ui.set_refresh_available(status.rates.is_some());
+        if let Some((low, high)) = status.rates {
+            ui.set_refresh_battery(low as i32);
+            ui.set_refresh_ac(high as i32);
+        }
+        ui.set_refresh_error(status.error);
+        ui.set_refresh_paused(status.paused);
+        if toggled || previous != (self.prefs.refresh_change.clone(), self.prefs.refresh_paused) {
+            self.save_preferences();
         }
     }
 
@@ -385,6 +411,8 @@ impl State {
         if ui.get_service_ok() {
             self.refresh_features(ui);
         }
+        #[cfg(any(windows, test))]
+        self.update_refresh(ui, false);
         self.redraw(ui);
         #[cfg(not(windows))]
         let power = self
@@ -518,6 +546,7 @@ impl State {
         ui.set_cap_timeout(has("timeout"));
         ui.set_cap_fnlock(has("fnlock"));
         ui.set_cap_gmode(has("gmode"));
+        ui.set_on_ac_known(false);
         let Ok(line) = ask_line(&self.socket, Request::Feature(Command::Info)) else {
             return;
         };
@@ -1054,6 +1083,13 @@ fn main() -> Result<(), slint::PlatformError> {
         );
         return Ok(());
     }
+    if args.iter().any(|a| a == "--display-modes") {
+        #[cfg(all(windows, not(test)))]
+        display::print_modes();
+        #[cfg(not(windows))]
+        println!("Internal display mode diagnostics are available on Windows.");
+        return Ok(());
+    }
     let ui = AppWindow::new()?;
     ui.set_windows_platform(cfg!(windows));
     #[cfg(windows)]
@@ -1100,6 +1136,8 @@ fn main() -> Result<(), slint::PlatformError> {
         gpu: VecDeque::with_capacity(HISTORY),
         t0: Instant::now(),
         prefs,
+        #[cfg(any(windows, test))]
+        display: Default::default(),
         config,
         language_override,
         data: Configuration::default(),
@@ -1381,6 +1419,21 @@ fn connect_callbacks(
             ui.set_keep_in_tray(on);
         }
     });
+    #[cfg(any(windows, test))]
+    {
+        let (weak, st) = (ui.as_weak(), state.clone());
+        ui.on_lower_refresh_changed(move |on| {
+            if let Some(ui) = weak.upgrade()
+                && ui.get_windows_platform()
+                && (!on || ui.get_refresh_available())
+            {
+                let mut st = st.borrow_mut();
+                st.prefs.lower_refresh = on;
+                ui.set_lower_refresh(on);
+                st.update_refresh(&ui, true);
+            }
+        });
+    }
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_start_with_system_changed(move |on| {
         if let Some(ui) = weak.upgrade() {
@@ -1663,6 +1716,7 @@ mod tests {
             gpu: VecDeque::new(),
             t0: Instant::now(),
             prefs: Preferences::default(),
+            display: Default::default(),
             config: Some(config.clone()),
             language_override: Some(1),
             data: Configuration::default(),
@@ -2090,6 +2144,7 @@ mod tests {
             gpu: VecDeque::new(),
             t0: Instant::now(),
             prefs: Preferences::default(),
+            display: Default::default(),
             config: None,
             language_override: Some(1),
             data: Configuration::default(),
@@ -2223,6 +2278,17 @@ mod tests {
                         ui.set_pending_reboot(false);
                     }
                     6 => {
+                        use i_slint_backend_testing::{MotionPreference, set_motion_preference};
+                        set_motion_preference(MotionPreference::Reduced);
+                        ui.set_windows_platform(true);
+                        state.borrow_mut().display.mock_panel();
+                        state.borrow_mut().update_refresh(&ui, false);
+                        save(name, "refresh-off", theme);
+                        ui.invoke_lower_refresh_changed(true);
+                        save(name, "refresh-on", theme);
+                        ui.invoke_lower_refresh_changed(false);
+                        ui.set_windows_platform(false);
+                        set_motion_preference(MotionPreference::NoPreference);
                         use i_slint_backend_testing::{AccessibleRole, ElementHandle};
                         use slint::platform::{PointerEventButton, WindowEvent};
                         let click = |x, y| {

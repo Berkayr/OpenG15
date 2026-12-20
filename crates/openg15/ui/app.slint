@@ -774,6 +774,13 @@ export component AppWindow inherits Window {
     callback open-github();
     in property <bool> keep-in-tray: true;
     in property <bool> start-with-system;
+    in property <bool> lower-refresh;
+    in property <bool> refresh-available;
+    in property <int> refresh-battery;
+    in property <int> refresh-ac;
+    in property <bool> refresh-error;
+    in property <bool> refresh-paused;
+    callback lower-refresh-changed(bool);
     in property <bool> startup-error;
     callback keep-in-tray-changed(bool);
     callback start-with-system-changed(bool);
@@ -1421,6 +1428,18 @@ export component AppWindow inherits Window {
                     Option { title: @tr("Keep running in the tray"); on: root.keep-in-tray; toggled => { root.keep-in-tray-changed(!root.keep-in-tray); } }
                     Option { title: @tr("Start with the system"); on: root.start-with-system; toggled => { root.start-with-system-changed(!root.start-with-system); } }
                     if root.startup-error: Text { text: @tr("Could not change startup settings."); color: #d9822b; wrap: word-wrap; }
+                }
+                if root.windows-platform && (root.refresh-available || root.lower-refresh || root.refresh-error): Card {
+                    vertical-stretch: 0;
+                    Option {
+                        title: @tr("Lower refresh rate on battery");
+                        detail: root.refresh-available ? @tr("{0} Hz on battery, {1} Hz when plugged in", root.refresh-battery, root.refresh-ac) : @tr("Internal display refresh rates unavailable.");
+                        on: root.lower-refresh;
+                        enabled: root.refresh-available || root.lower-refresh;
+                        toggled => { root.lower-refresh-changed(!root.lower-refresh); }
+                    }
+                    if root.refresh-error: Text { text: @tr("Could not change the display refresh rate."); color: #d9822b; wrap: word-wrap; }
+                    if root.refresh-paused: Text { text: @tr("Display mode changed. Turn the switch off and on to resume."); color: Theme.muted; wrap: word-wrap; }
                 }
                 Card {
                     vertical-stretch: 0;

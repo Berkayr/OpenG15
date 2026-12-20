@@ -618,3 +618,18 @@ msgstr "Pokyny k instalaci"
 
 msgid "OpenG15 service is not responding"
 msgstr "Služba OpenG15 neodpovídá"
+
+msgid "Lower refresh rate on battery"
+msgstr "Snížit obnovovací frekvenci při napájení z baterie"
+
+msgid "{0} Hz on battery, {1} Hz when plugged in"
+msgstr "{0} Hz na baterii, {1} Hz při napájení ze sítě"
+
+msgid "Internal display refresh rates unavailable."
+msgstr "Obnovovací frekvence interního displeje nejsou dostupné."
+
+msgid "Could not change the display refresh rate."
+msgstr "Obnovovací frekvenci displeje se nepodařilo změnit."
+
+msgid "Display mode changed. Turn the switch off and on to resume."
+msgstr "Režim zobrazení se změnil. Vypněte a znovu zapněte přepínač."

@@ -618,3 +618,18 @@ msgstr "Installatie-instructies"
 
 msgid "OpenG15 service is not responding"
 msgstr "De OpenG15-service reageert niet"
+
+msgid "Lower refresh rate on battery"
+msgstr "Verversingssnelheid verlagen op batterij"
+
+msgid "{0} Hz on battery, {1} Hz when plugged in"
+msgstr "{0} Hz op batterij, {1} Hz op netstroom"
+
+msgid "Internal display refresh rates unavailable."
+msgstr "Verversingssnelheden van het interne scherm zijn niet beschikbaar."
+
+msgid "Could not change the display refresh rate."
+msgstr "De verversingssnelheid van het scherm kon niet worden gewijzigd."
+
+msgid "Display mode changed. Turn the switch off and on to resume."
+msgstr "Beeldschermmodus gewijzigd. Schakel de optie uit en weer in om te hervatten."

@@ -618,3 +618,18 @@ msgstr "インストール手順"
 
 msgid "OpenG15 service is not responding"
 msgstr "OpenG15 サービスが応答しません"
+
+msgid "Lower refresh rate on battery"
+msgstr "バッテリー駆動時にリフレッシュレートを下げる"
+
+msgid "{0} Hz on battery, {1} Hz when plugged in"
+msgstr "バッテリー駆動時は {0} Hz、電源接続時は {1} Hz"
+
+msgid "Internal display refresh rates unavailable."
+msgstr "内蔵ディスプレイのリフレッシュレートを取得できません。"
+
+msgid "Could not change the display refresh rate."
+msgstr "ディスプレイのリフレッシュレートを変更できませんでした。"
+
+msgid "Display mode changed. Turn the switch off and on to resume."
+msgstr "ディスプレイモードが変更されました。再開するにはスイッチをオフにしてからオンにしてください。"

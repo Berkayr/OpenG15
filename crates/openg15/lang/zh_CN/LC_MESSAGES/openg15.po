@@ -618,3 +618,18 @@ msgstr "安装说明"
 
 msgid "OpenG15 service is not responding"
 msgstr "OpenG15 服务无响应"
+
+msgid "Lower refresh rate on battery"
+msgstr "使用电池时降低刷新率"
+
+msgid "{0} Hz on battery, {1} Hz when plugged in"
+msgstr "使用电池时 {0} Hz，接通电源时 {1} Hz"
+
+msgid "Internal display refresh rates unavailable."
+msgstr "无法获取内置显示屏的刷新率。"
+
+msgid "Could not change the display refresh rate."
+msgstr "无法更改显示屏的刷新率。"
+
+msgid "Display mode changed. Turn the switch off and on to resume."
+msgstr "显示模式已更改。请关闭并重新打开开关以恢复。"

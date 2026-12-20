@@ -18,6 +18,7 @@ Nothing here is promised; order may change.
   neither thermald nor the firmware owns the limits).
 - Windows 10/11: AWCC WMI backend (no driver), Windows service, battery health; charge limit, keyboard
   timeouts and Fn Lock through Dell's built-in BIOS WMI (no Dell software needed).
+- Windows: optional lower internal-display refresh rate on battery, highest rate on AC power.
 - Tray icon, start with the system, 15 languages.
 - systemd service and PowerShell install/uninstall scripts.
 
@@ -25,7 +26,7 @@ Nothing here is promised; order may change.
 | Feature | What it does | Linux | Windows |
 |---|---|---|---|
 | G key | Toggle G-Mode with the laptop's G key | Dell WMI hotkey event | AWCC |
-| Plug/unplug actions | Change mode, keyboard light, display refresh rate on AC change | sysfs + desktop session | `ChangeDisplaySettingsEx` |
+| Plug/unplug actions | Change mode, keyboard light, display refresh rate on AC change (Linux refresh rate only) | sysfs + desktop session | BIOS / service |
 | GPU readings | GPU power, clocks, VRAM without waking a sleeping GPU | NVML | NVML |
 | Keyboard brightness on Windows | Off / dim / bright | — | `KeyboardIllumination` BIOS attribute |
 
@@ -48,5 +49,5 @@ Nothing here is promised; order may change.
 ## Principles
 - Only interfaces the vendor or kernel exposes (ACPI/WMI, sysfs, NVML, power plans). No direct EC
   writes, no kernel driver on Windows.
-- Every change is undone when the service stops or crashes.
+- Temporary fan-control changes are undone when the service stops or crashes. User settings persist.
 - No code copied from GPL or unclear-licence projects; behaviour is re-implemented from documentation.

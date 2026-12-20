@@ -618,3 +618,18 @@ msgstr "Інструкції зі встановлення"
 
 msgid "OpenG15 service is not responding"
 msgstr "Служба OpenG15 не відповідає"
+
+msgid "Lower refresh rate on battery"
+msgstr "Знижувати частоту оновлення від батареї"
+
+msgid "{0} Hz on battery, {1} Hz when plugged in"
+msgstr "{0} Гц від батареї, {1} Гц від мережі"
+
+msgid "Internal display refresh rates unavailable."
+msgstr "Частоти оновлення вбудованого дисплея недоступні."
+
+msgid "Could not change the display refresh rate."
+msgstr "Не вдалося змінити частоту оновлення дисплея."
+
+msgid "Display mode changed. Turn the switch off and on to resume."
+msgstr "Режим дисплея змінено. Вимкніть і знову ввімкніть перемикач, щоб продовжити."

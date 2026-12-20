@@ -618,3 +618,18 @@ msgstr "Instructions d’installation"
 
 msgid "OpenG15 service is not responding"
 msgstr "Le service OpenG15 ne répond pas"
+
+msgid "Lower refresh rate on battery"
+msgstr "Réduire la fréquence de rafraîchissement sur batterie"
+
+msgid "{0} Hz on battery, {1} Hz when plugged in"
+msgstr "{0} Hz sur batterie, {1} Hz sur secteur"
+
+msgid "Internal display refresh rates unavailable."
+msgstr "Fréquences de rafraîchissement de l’écran interne indisponibles."
+
+msgid "Could not change the display refresh rate."
+msgstr "Impossible de modifier la fréquence de rafraîchissement de l’écran."
+
+msgid "Display mode changed. Turn the switch off and on to resume."
+msgstr "Mode d’affichage modifié. Désactivez puis réactivez l’option pour reprendre."

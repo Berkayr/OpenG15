@@ -78,6 +78,8 @@ remain Linux-only.
   they close. See [Rules](#rules).
 - **Battery care.** Battery health and charge cycles, plus a charge limit (50–60 %,
   75–80 %, a custom range or full charge) on Linux and Windows with supported firmware.
+- **Lower refresh rate on battery (Windows).** In Settings, opt in to 60 Hz (or the lowest
+  supported rate of at least 48 Hz) on the internal display and its highest rate on AC power.
 - **Keyboard light and Fn Lock.** Set separate backlight timeouts on AC and on battery, and Fn Lock
   on Linux and Windows with supported firmware. Live brightness control is available on Linux.
   Windows timeout and Fn Lock changes show a restart-required note until the service restarts.
@@ -104,7 +106,7 @@ app wins, then battery, then your own choice. A custom file replaces the built-i
 |---|---|
 | Dell G15 5530 | tested |
 | Other Dell G15 / G16 with the `alienware-wmi` thermal interface | untested, please send a [hardware report](https://github.com/Berkayr/OpenG15/issues/new?template=hardware_report.yml) |
-| Dell G15 5530 on Windows 11 | tested (fan modes, custom modes, rules, tray, battery health, charge limit, keyboard timeouts, Fn Lock) |
+| Dell G15 5530 on Windows 11 | tested (fan modes, custom modes, rules, tray, battery health, charge limit, keyboard timeouts, Fn Lock). Refresh-rate switching untested on hardware. |
 
 Requirements: Linux kernel with `alienware-wmi` thermal support (`ls /sys/class/platform-profile/`
 shows a profile and `openg15d status` lists fans), systemd. Windows: the Dell AWCC WMI interface

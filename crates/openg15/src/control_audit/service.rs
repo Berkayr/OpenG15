@@ -12,6 +12,7 @@ struct FakeService {
     charge: (u8, u8, bool),
     preset: u8,
     level: u8,
+    on_ac: Option<bool>,
     ac: String,
     batt: String,
     fnlock: bool,
@@ -39,6 +40,7 @@ impl Default for FakeService {
             charge: (75, 80, false),
             preset: 1,
             level: 1,
+            on_ac: Some(true),
             ac: "30s".into(),
             batt: "10s".into(),
             fnlock: false,
@@ -91,7 +93,8 @@ impl FakeService {
                 }
                 Command::Info => {
                     return format!(
-                        "ok info health=94 cycles=126 capacity=78 ac=1 start={} stop={} standard={} pl1=85000000 pl2=191000000 watts=38 preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={}\n",
+                        "ok info health=94 cycles=126 capacity=78 ac={} start={} stop={} standard={} pl1=85000000 pl2=191000000 watts=38 preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={}\n",
+                        self.on_ac.map_or("-", |on| if on { "1" } else { "0" }),
                         self.charge.0,
                         self.charge.1,
                         u8::from(self.charge.2),
@@ -226,6 +229,10 @@ impl Connection {
         service.fnlock = fnlock;
         service.windows = windows;
         *self.service.lock().unwrap() = service;
+    }
+
+    pub(super) fn set_ac(&self, on_ac: Option<bool>) {
+        self.service.lock().unwrap().on_ac = on_ac;
     }
 
     pub(super) fn set_unsupported(&self) {
