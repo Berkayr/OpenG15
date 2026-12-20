@@ -1,6 +1,6 @@
 // OpenG15 main window, light and dark.
 
-import { Palette, ScrollView, Button, LineEdit, ComboBox, Slider } from "std-widgets.slint";
+import { Palette, ScrollView, Button, LineEdit, Slider } from "std-widgets.slint";
 
 export global Theme {
     in property <int> preference;
@@ -66,6 +66,12 @@ component NavItem inherits Rectangle {
     in property <string> label;
     in property <bool> active;
     callback clicked;
+    accessible-role: tab;
+    accessible-enabled: true;
+    accessible-label: root.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.clicked(); }
     height: 36px;
     border-radius: 9px;
     background: active ? Theme.nav-on : transparent;
@@ -100,6 +106,13 @@ component ModeCard inherits Rectangle {
     in property <bool> active;
     in property <bool> chosen;
     callback clicked;
+    accessible-role: button;
+    accessible-enabled: true;
+    accessible-label: root.info.title;
+    accessible-description: root.info.desc;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
     min-height: 148px;
     clip: true;
     border-radius: 14px;
@@ -393,6 +406,13 @@ component Option inherits Rectangle {
     in property <string> detail;
     in property <bool> on;
     callback toggled();
+    accessible-role: switch;
+    accessible-enabled: true;
+    accessible-label: root.title;
+    accessible-description: root.detail;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggled(); }
     min-height: max(54px, option-body.min-height + 12px);
     vertical-stretch: 0;
     border-radius: 10px;
@@ -452,6 +472,12 @@ component Choices inherits Rectangle {
     HorizontalLayout {
         padding: 3px;
         for label[i] in root.labels: Rectangle {
+            accessible-role: button;
+            accessible-enabled: true;
+            accessible-label: label;
+            accessible-checkable: true;
+            accessible-checked: i == root.selected;
+            accessible-action-default => { root.changed(i); }
             border-radius: 8px;
             background: i == root.selected ? (Theme.dark ? #3a3f49 : #ffffff) : transparent;
             Text {
@@ -465,6 +491,86 @@ component Choices inherits Rectangle {
             TouchArea {
                 mouse-cursor: pointer;
                 clicked => { root.changed(i); }
+            }
+        }
+    }
+}
+
+export global UiUtilities {
+    pure callback model-index([string], string) -> int;
+}
+
+component ChoiceBox inherits Rectangle {
+    in property <[string]> model;
+    in property <int> current-index: -1;
+    in property <string> current-value: root.current-index >= 0 ? root.model[root.current-index] : "";
+    property <bool> enabled: root.model.length > 0;
+    callback selected(int, string);
+    min-width: trigger.min-width;
+    min-height: trigger.min-height;
+    vertical-stretch: 0;
+    horizontal-stretch: 1;
+    forward-focus: trigger;
+    accessible-role: combobox;
+    accessible-enabled: root.enabled;
+    accessible-value: root.current-value;
+    accessible-expandable: true;
+    accessible-expanded: menu.is-open;
+    accessible-action-default => { if root.enabled { trigger.clicked(); } }
+    accessible-action-expand => { if root.enabled { trigger.clicked(); } }
+    accessible-action-set-value(value) => {
+        let i = UiUtilities.model-index(root.model, value);
+        if root.enabled && i >= 0 { root.selected(i, value); }
+    }
+    trigger := Button {
+        text: root.current-value + "  ▾";
+        enabled: root.enabled;
+        accessible-role: none;
+        clicked => { menu.show(); }
+    }
+    menu := PopupWindow {
+        x: 0px;
+        y: root.height;
+        width: root.width;
+        height: min(root.model.length, 6) * 34px + 8px;
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        forward-focus: popup-focus;
+        popup-focus := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape || event.text == Key.Return { menu.close(); return accept; }
+                if root.model.length > 0 && (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                    let current = root.current-index >= 0 ? root.current-index : UiUtilities.model-index(root.model, root.current-value);
+                    let i = clamp(current + (event.text == Key.UpArrow ? -1 : 1), 0, root.model.length - 1);
+                    root.selected(i, root.model[i]);
+                    return accept;
+                }
+                return reject;
+            }
+            Rectangle {
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.line;
+                border-radius: 6px;
+                ScrollView {
+                    content-width: self.width - 12px;
+                    content-height: root.model.length * 34px + 8px;
+                    horizontal-scrollbar-policy: always-off;
+                    VerticalLayout {
+                        width: parent.content-width;
+                        height: parent.content-height;
+                        padding: 4px;
+                        spacing: 0px;
+                        for value[i] in root.model: Button {
+                            height: 34px;
+                            text: value;
+                            primary: root.current-index >= 0 ? i == root.current-index : value == root.current-value;
+                            accessible-role: list-item;
+                            accessible-item-selectable: true;
+                            accessible-item-selected: root.current-index >= 0 ? i == root.current-index : value == root.current-value;
+                            clicked => { root.selected(i, value); menu.close(); }
+                        }
+                    }
+                }
             }
         }
     }
@@ -617,6 +723,7 @@ export component AppWindow inherits Window {
     callback smart-changed(bool);
     callback options-changed();
     in property <bool> service-ok;
+    in property <string> conflict;
     in property <bool> service-custom;
     in property <int> service-boost;
     property <string> service-note: !root.service-ok ? @tr("OpenG15 service is not running; choices change on screen only")
@@ -723,6 +830,21 @@ export component AppWindow inherits Window {
                     }
                 }
 
+                if root.conflict != "": Rectangle {
+                    min-height: warning.preferred-height + 14px;
+                    vertical-stretch: 0;
+                    border-radius: 8px;
+                    background: Theme.dark ? #3b2b1d : #fff0d9;
+                    warning := Text {
+                        x: 10px; y: 7px; width: parent.width - 20px; height: self.preferred-height;
+                        text: @tr("Another fan controller is running: {0}. Close it so OpenG15 can control the fans.", root.conflict);
+                        color: Theme.dark ? #ffcf91 : #854800;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                        accessible-label: self.text;
+                        accessible-live-region: polite;
+                    }
+                }
                 ScrollView {
                     height: 148px;
                     vertical-stretch: 0;
@@ -921,11 +1043,24 @@ export component AppWindow inherits Window {
                     fan-list := VerticalLayout {
                         spacing: 10px;
                         for i in root.mode-count: Rectangle {
+                            accessible-role: list-item;
+                            accessible-label: root.mode-info(i).title;
+                            accessible-enabled: i >= 5 || root.mode-count < 13;
+                            accessible-item-selectable: true;
+                            accessible-item-selected: root.active-mode == i;
+                            accessible-action-default => {
+                                if i >= 5 || root.mode-count < 13 { root.open-editor(i, i >= 5); }
+                            }
                             min-height: root.active-mode == i ? 140px : 116px;
                             border-radius: 14px;
                             background: root.active-mode == i ? Theme.accent-soft : Theme.card;
                             border-width: root.active-mode == i ? 2px : 1px;
                             border-color: root.active-mode == i ? Theme.accent : Theme.line;
+                            TouchArea {
+                                enabled: i >= 5 || root.mode-count < 13;
+                                mouse-cursor: pointer;
+                                clicked => { root.open-editor(i, i >= 5); }
+                            }
                             HorizontalLayout {
                                 padding: 16px;
                                 spacing: 20px;
@@ -936,7 +1071,7 @@ export component AppWindow inherits Window {
                                     Text { text: root.mode-info(i).icon + " " + root.mode-info(i).title; font-size: 16px; font-weight: 650; color: Theme.text; wrap: word-wrap; }
                                     Text { text: @tr("Full speed at {0} °C", root.curves[i].full); color: Theme.muted; wrap: word-wrap; }
                                     if root.active-mode == i: Text { text: @tr("Active"); color: Theme.accent; }
-                                    Button { text: i < 5 ? @tr("Duplicate") : @tr("Edit"); enabled: i >= 5 || root.mode-count < 13; clicked => { root.open-editor(i, i >= 5); } }
+                                    Button { text: i < 5 ? @tr("Duplicate") : @tr("Edit"); accessible-label: i < 5 ? @tr("Duplicate {0}", root.mode-info(i).title) : @tr("Edit {0}", root.mode-info(i).title); enabled: i >= 5 || root.mode-count < 13; clicked => { root.open-editor(i, i >= 5); } }
                                 }
                                 CurveChart {
                                     curve-path: root.curves[i].line;
@@ -956,19 +1091,20 @@ export component AppWindow inherits Window {
                 Text { text: @tr("Edit fan mode"); font-size: 22px; font-weight: 700; color: Theme.text; }
                 Card {
                     title: @tr("Mode name");
-                    LineEdit { text <=> root.edit-name; placeholder-text: @tr("Name (1–24 characters)"); }
+                    LineEdit { text <=> root.edit-name; placeholder-text: @tr("Name (1–24 characters)"); accessible-label: @tr("Mode name"); accessible-action-default => { self.focus(); } }
                     Text { text: @tr("Icon"); color: Theme.text; }
                     for row in 3: HorizontalLayout {
                         spacing: 4px;
                         for col in 8: Button {
                             property <[string]> icons: ["🌙", "⚖️", "🎮", "🧊", "🔋", "🔥", "❄️", "💻", "🎧", "🎵", "🎬", "📚", "🌿", "⚡", "🚀", "🛠️", "🎨", "⭐", "☀️", "🌈", "💨", "🏠", "💼", "🌀"];
                             text: icons[row * 8 + col];
-                            checkable: true;
-                            checked: root.edit-icon == self.text;
+                            primary: root.edit-icon == self.text;
+                            accessible-checkable: true;
+                            accessible-checked: root.edit-icon == self.text;
                             clicked => { root.edit-icon = root.edit-icon == self.text ? "" : self.text; }
                         }
                     }
-                    Button { text: @tr("None"); enabled: root.edit-icon != ""; checkable: true; checked: root.edit-icon == ""; clicked => { root.edit-icon = ""; } }
+                    Button { text: @tr("None"); enabled: root.edit-icon != ""; primary: root.edit-icon == ""; accessible-checkable: true; accessible-checked: root.edit-icon == ""; clicked => { root.edit-icon = ""; } }
                     Text { text: @tr("Drag the points to change temperature and fan power."); color: Theme.muted; wrap: word-wrap; }
                     editor-chart := CurveChart {
                         min-height: 140px;
@@ -978,6 +1114,13 @@ export component AppWindow inherits Window {
                         ceiling: root.edit-curve.ceiling;
                         ceiling-noise: root.edit-curve.noise;
                         for point[i] in root.edit-points: Rectangle {
+                            accessible-role: list-item;
+                            accessible-enabled: true;
+                            accessible-label: @tr("Curve point {0}", i + 1);
+                            accessible-value: @tr("{0}°", point.temp) + " / " + @tr("{0}%", point.boost);
+                            accessible-item-selectable: true;
+                            accessible-item-selected: root.edit-selected == i;
+                            accessible-action-default => { root.drag-point(point.temp, point.boost, true); }
                             x: 34px + (parent.width - 34px) * (point.temp - 30) / 70 - 7px;
                             y: (parent.height - 18px) * (1 - point.boost / 100) - 7px;
                             width: 14px; height: 14px; border-radius: 7px;
@@ -1042,18 +1185,18 @@ export component AppWindow inherits Window {
                 if root.adding-rule: Card {
                     vertical-stretch: 0;
                     title: @tr("Add app");
-                    LineEdit { text <=> root.rule-app; placeholder-text: @tr("Process name"); edited(text) => { root.validate-rule(text); } }
+                    LineEdit { text <=> root.rule-app; placeholder-text: @tr("Process name"); accessible-label: @tr("Process name"); accessible-action-default => { self.focus(); } edited(text) => { root.validate-rule(text); } }
                     HorizontalLayout {
                         spacing: 8px;
                         Text { text: @tr("Choose a running app"); color: Theme.muted; vertical-alignment: center; }
-                        ComboBox {
-                            horizontal-stretch: 1;
+                        ChoiceBox {
+                            accessible-label: @tr("Choose a running app");
                             model: root.running-apps;
-                            current-index: -1;
-                            selected(value) => { root.rule-app = value; root.validate-rule(value); }
+                            current-value: root.rule-app;
+                            selected(i, value) => { root.rule-app = value; root.validate-rule(value); }
                         }
                     }
-                    ComboBox { model: root.mode-labels; current-index <=> root.rule-mode; }
+                    ChoiceBox { accessible-label: @tr("Mode"); model: root.mode-labels; current-index: root.rule-mode; selected(i, value) => { root.rule-mode = i; } }
                     HorizontalLayout {
                         Button { text: @tr("Save"); enabled: root.rule-valid; clicked => { root.save-rule(root.rule-app, root.rule-mode); } }
                         Button { text: @tr("Cancel"); clicked => { root.adding-rule = false; root.rule-error = false; } }
@@ -1070,15 +1213,27 @@ export component AppWindow inherits Window {
                     vertical-stretch: 0;
                     spacing: 6px;
                     for rule in root.rules: Rectangle {
+                        accessible-role: list-item;
+                        accessible-enabled: true;
+                        accessible-label: rule.app;
+                        accessible-value: root.mode-info(rule.mode).title;
+                        function edit-rule() {
+                            root.open-rule();
+                            root.rule-app = rule.app;
+                            root.rule-mode = rule.mode;
+                            root.validate-rule(rule.app);
+                        }
+                        accessible-action-default => { self.edit-rule(); }
                         height: 44px;
                         opacity: root.smart ? 1 : 0.55;
                         border-radius: 10px;
                         background: Theme.card;
+                        TouchArea { mouse-cursor: pointer; clicked => { parent.edit-rule(); } }
                         HorizontalLayout {
                             padding: 8px; spacing: 8px;
                             Text { text: rule.app; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                             Text { text: root.mode-info(rule.mode).title; width: 220px; color: Theme.accent; vertical-alignment: center; overflow: elide; }
-                            Button { text: @tr("Delete"); width: 110px; clicked => { root.delete-rule(rule.app); } }
+                            Button { text: @tr("Delete"); accessible-label: @tr("Delete {0}", rule.app); width: 110px; clicked => { root.delete-rule(rule.app); } }
                         }
                     }
                 }
@@ -1143,11 +1298,11 @@ export component AppWindow inherits Window {
                     Text { text: root.standard-charge ? @tr("Full charge enabled") : @tr("Custom charge limit"); color: Theme.accent; }
                     HorizontalLayout {
                         Text { text: @tr("Start at {0}%", root.charge-start); width: 190px; color: Theme.text; vertical-alignment: center; wrap: word-wrap; }
-                        Slider { minimum: 50; maximum: 95; value: root.charge-start; changed(v) => { root.charge-adjusted = true; root.charge-start = round(v); root.charge-stop = max(root.charge-stop, root.charge-start + 5); } }
+                        Slider { accessible-label: @tr("Start at {0}%", root.charge-start); accessible-action-default => { self.accessible-action-increment(); } minimum: 50; maximum: 95; value: root.charge-start; changed(v) => { root.charge-adjusted = true; root.charge-start = round(v); root.charge-stop = max(root.charge-stop, root.charge-start + 5); } }
                     }
                     HorizontalLayout {
                         Text { text: @tr("Stop at {0}%", root.charge-stop); width: 190px; color: Theme.text; vertical-alignment: center; wrap: word-wrap; }
-                        Slider { minimum: 55; maximum: 100; value: root.charge-stop; changed(v) => { root.charge-adjusted = true; root.charge-stop = round(v); root.charge-start = min(root.charge-start, root.charge-stop - 5); } }
+                        Slider { accessible-label: @tr("Stop at {0}%", root.charge-stop); accessible-action-default => { self.accessible-action-increment(); } minimum: 55; maximum: 100; value: root.charge-stop; changed(v) => { root.charge-adjusted = true; root.charge-stop = round(v); root.charge-start = min(root.charge-start, root.charge-stop - 5); } }
                     }
                     Button { text: @tr("Apply charge limit"); clicked => { root.feature-command("charge start=" + root.charge-start + " stop=" + root.charge-stop); } }
                 }
@@ -1174,11 +1329,11 @@ export component AppWindow inherits Window {
                     vertical-stretch: 0; title: @tr("Backlight timeout");
                     HorizontalLayout {
                         Text { text: @tr("On AC power"); width: 140px; color: Theme.text; vertical-alignment: center; }
-                        ComboBox { model: root.timeout-ac-options; current-value: root.timeout-ac; selected(v) => { root.feature-command("kbd-timeout ac=" + v + " batt=" + root.timeout-batt); } }
+                        ChoiceBox { accessible-label: @tr("On AC power"); model: root.timeout-ac-options; current-value: root.timeout-ac; selected(i, v) => { root.feature-command("kbd-timeout ac=" + v + " batt=" + root.timeout-batt); } }
                     }
                     HorizontalLayout {
                         Text { text: @tr("On battery"); width: 140px; color: Theme.text; vertical-alignment: center; }
-                        ComboBox { model: root.timeout-batt-options; current-value: root.timeout-batt; selected(v) => { root.feature-command("kbd-timeout ac=" + root.timeout-ac + " batt=" + v); } }
+                        ChoiceBox { accessible-label: @tr("On battery"); model: root.timeout-batt-options; current-value: root.timeout-batt; selected(i, v) => { root.feature-command("kbd-timeout ac=" + root.timeout-ac + " batt=" + v); } }
                     }
                 }
                 if root.cap-fnlock: Card {
@@ -1197,12 +1352,13 @@ export component AppWindow inherits Window {
                 Card {
                     vertical-stretch: 0;
                     title: @tr("Language");
-                    ComboBox {
+                    ChoiceBox {
+                        accessible-label: @tr("Language");
                         model: [@tr("Auto"), @tr("English"), @tr("Türkçe"), @tr("Deutsch"), @tr("Español"), @tr("Polski"),
                             @tr("Français"), @tr("Italiano"), @tr("Português (Brasil)"), @tr("Русский"), @tr("Українська"),
                             @tr("日本語"), @tr("简体中文"), @tr("한국어"), @tr("Nederlands"), @tr("Čeština")];
-                        current-index <=> root.language-index;
-                        selected(v) => { root.language-changed(self.current-index); }
+                        current-index: root.language-index;
+                        selected(i, v) => { root.language-changed(i); }
                     }
                 }
                 Card {

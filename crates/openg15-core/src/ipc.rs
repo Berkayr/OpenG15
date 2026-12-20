@@ -2,7 +2,7 @@
 //!
 //! One request line, one reply line:
 //!
-//! - `get` → `ok mode=1 steady=0 predict=0 auto=1 boost=0 ctl=firmware active=1 why=-`
+//! - `get` → `ok mode=1 steady=0 predict=0 auto=1 boost=0 ctl=firmware active=1 why=- conflict=-`
 //! - `set mode=2 steady=1 predict=0 auto=0` → the same reply with the new
 //!   values. Keys may be left out; they keep their value.
 //!
@@ -83,6 +83,8 @@ pub struct Live {
     pub active: u8,
     /// Why `active` differs from the choice; empty when it does not.
     pub why: String,
+    /// A known competing fan controller, or empty when none is detected.
+    pub conflict: String,
     pub cpu: Option<u32>,
     pub gpu: Option<u32>,
     pub rpm: Option<u32>,
@@ -312,6 +314,33 @@ fn flag(v: &str) -> Result<bool, String> {
     }
 }
 
+/// One bounded request to the local service, shared by the UI and CLI.
+#[cfg(not(windows))]
+pub fn request_line(socket: &std::path::Path, req: Request) -> std::io::Result<String> {
+    use std::io::{self, BufRead, BufReader, Read, Write};
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+
+    let mut stream = UnixStream::connect(socket)?;
+    stream.set_read_timeout(Some(Duration::from_secs(1)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(1)))?;
+    stream.write_all(format!("{req}\n").as_bytes())?;
+    let mut line = String::new();
+    BufReader::new((&stream).take(MAX_REPLY_BYTES as u64)).read_line(&mut line)?;
+    if !line.ends_with('\n') {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "incomplete service reply",
+        ));
+    }
+    Ok(line)
+}
+
+#[cfg(windows)]
+pub fn request_line(socket: &std::path::Path, req: Request) -> std::io::Result<String> {
+    crate::pipe::request(socket, &format!("{req}\n"))
+}
+
 /// The `ok …` reply line (without newline).
 pub fn reply(s: Settings, l: &Live) -> String {
     // `why` must stay one token so the line splits on spaces.
@@ -327,7 +356,7 @@ pub fn reply(s: Settings, l: &Live) -> String {
         })
         .collect();
     // Bound the reason so sensor fields and the newline fit in a single pipe reply.
-    why.truncate(why.floor_char_boundary(112));
+    why.truncate(why.floor_char_boundary(if l.conflict.is_empty() { 112 } else { 96 }));
     let mut line = format!(
         "ok mode={} steady={} predict={} auto={} boost={} ctl={} active={} why={}",
         s.mode,
@@ -339,6 +368,22 @@ pub fn reply(s: Settings, l: &Live) -> String {
         l.active,
         if why.is_empty() { "-" } else { &why }
     );
+    let conflict: String = l
+        .conflict
+        .chars()
+        .map(|c| {
+            if c.is_whitespace() || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let conflict = &conflict[..conflict.floor_char_boundary(24)];
+    line.push_str(&format!(
+        " conflict={}",
+        if conflict.is_empty() { "-" } else { conflict }
+    ));
     for (key, value) in [("cpu", l.cpu), ("gpu", l.gpu), ("rpm", l.rpm)] {
         if let Some(value) = value {
             line.push_str(&format!(" {key}={value}"));
@@ -369,6 +414,7 @@ pub fn parse_reply(line: &str) -> Result<(Settings, Live), String> {
             "gpu" => l.gpu = v.parse().ok(),
             "rpm" => l.rpm = v.parse().ok(),
             "why" if v != "-" => l.why = v.to_string(),
+            "conflict" if v != "-" => l.conflict = v.to_string(),
             _ => {}
         }
     }
@@ -466,14 +512,14 @@ mod tests {
         let line = reply(s, &l);
         assert_eq!(
             line,
-            "ok mode=2 steady=0 predict=1 auto=1 boost=30 ctl=custom active=3 why=app:blender"
+            "ok mode=2 steady=0 predict=1 auto=1 boost=30 ctl=custom active=3 why=app:blender conflict=-"
         );
         assert_eq!(parse_reply(&format!("{line}\n")), Ok((s, l.clone())));
         let odd = Live {
             why: "app:my game".into(),
             ..l
         };
-        assert!(reply(s, &odd).ends_with("why=app:my_game"));
+        assert!(reply(s, &odd).contains("why=app:my_game conflict=-"));
         let idle = Live::default();
         assert_eq!(parse_reply(&reply(s, &idle)).unwrap().1, idle);
         assert_eq!(parse_reply("err bad"), Err("err bad".into()));
@@ -491,12 +537,14 @@ mod tests {
         assert_eq!(parse_reply(&reply(settings, &live)), Ok((settings, live)));
         let (_, legacy) = parse_reply("ok mode=1 boost=0").unwrap();
         assert_eq!((legacy.cpu, legacy.gpu, legacy.rpm), (None, None, None));
+        assert!(legacy.conflict.is_empty());
     }
 
     #[test]
     fn reply_fits_transport_limit_with_long_unicode_reason() {
         let live = Live {
             why: format!("app:{}", "é".repeat(300)),
+            conflict: "AlienwareCommandCenter".into(),
             cpu: Some(u32::MAX),
             gpu: Some(u32::MAX),
             rpm: Some(u32::MAX),
@@ -507,6 +555,7 @@ mod tests {
         let parsed = parse_reply(&line).unwrap().1;
         assert!(live.why.starts_with(&parsed.why));
         assert_eq!(parsed.cpu, live.cpu);
+        assert_eq!(parsed.conflict, live.conflict);
     }
 
     #[test]

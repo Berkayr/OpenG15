@@ -564,3 +564,21 @@ msgstr "Moc procesora w tym systemie jest zarządzana przez thermald."
 
 msgid "CPU power is managed by the laptop firmware on this system."
 msgstr "Moc procesora w tym systemie jest zarządzana przez oprogramowanie układowe laptopa."
+
+msgid "Another fan controller is running: {0}. Close it so OpenG15 can control the fans."
+msgstr "Działa inny kontroler wentylatorów: {0}. Zamknij go, aby OpenG15 mógł sterować wentylatorami."
+
+msgid "Duplicate {0}"
+msgstr "Duplikuj {0}"
+
+msgid "Edit {0}"
+msgstr "Edytuj {0}"
+
+msgid "Delete {0}"
+msgstr "Usuń {0}"
+
+msgid "Curve point {0}"
+msgstr "Punkt krzywej {0}"
+
+msgid "Mode"
+msgstr "Tryb"

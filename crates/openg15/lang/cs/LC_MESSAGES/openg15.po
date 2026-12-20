@@ -561,3 +561,21 @@ msgstr "Napájení procesoru v tomto systému spravuje thermald."
 
 msgid "CPU power is managed by the laptop firmware on this system."
 msgstr "Napájení procesoru v tomto systému spravuje firmware notebooku."
+
+msgid "Another fan controller is running: {0}. Close it so OpenG15 can control the fans."
+msgstr "Je spuštěn jiný řadič ventilátorů: {0}. Ukončete jej, aby mohl OpenG15 ovládat ventilátory."
+
+msgid "Duplicate {0}"
+msgstr "Duplikovat {0}"
+
+msgid "Edit {0}"
+msgstr "Upravit {0}"
+
+msgid "Delete {0}"
+msgstr "Odstranit {0}"
+
+msgid "Curve point {0}"
+msgstr "Bod křivky {0}"
+
+msgid "Mode"
+msgstr "Režim"

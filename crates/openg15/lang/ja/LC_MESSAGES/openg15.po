@@ -561,3 +561,21 @@ msgstr "このシステムでは thermald が CPU の電力を管理していま
 
 msgid "CPU power is managed by the laptop firmware on this system."
 msgstr "このシステムではノートパソコンのファームウェアが CPU の電力を管理しています。"
+
+msgid "Another fan controller is running: {0}. Close it so OpenG15 can control the fans."
+msgstr "別のファン制御ソフトが実行中です：{0}。OpenG15 でファンを制御できるよう終了してください。"
+
+msgid "Duplicate {0}"
+msgstr "{0} を複製"
+
+msgid "Edit {0}"
+msgstr "{0} を編集"
+
+msgid "Delete {0}"
+msgstr "{0} を削除"
+
+msgid "Curve point {0}"
+msgstr "カーブの点 {0}"
+
+msgid "Mode"
+msgstr "モード"

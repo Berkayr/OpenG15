@@ -561,3 +561,21 @@ msgstr "이 시스템에서는 thermald가 CPU 전력을 관리합니다."
 
 msgid "CPU power is managed by the laptop firmware on this system."
 msgstr "이 시스템에서는 노트북 펌웨어가 CPU 전력을 관리합니다."
+
+msgid "Another fan controller is running: {0}. Close it so OpenG15 can control the fans."
+msgstr "다른 팬 제어 프로그램이 실행 중입니다: {0}. OpenG15에서 팬을 제어할 수 있도록 종료하세요."
+
+msgid "Duplicate {0}"
+msgstr "{0} 복제"
+
+msgid "Edit {0}"
+msgstr "{0} 편집"
+
+msgid "Delete {0}"
+msgstr "{0} 삭제"
+
+msgid "Curve point {0}"
+msgstr "곡선 지점 {0}"
+
+msgid "Mode"
+msgstr "모드"

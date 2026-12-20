@@ -561,3 +561,21 @@ msgstr "Het CPU-vermogen wordt op dit systeem beheerd door thermald."
 
 msgid "CPU power is managed by the laptop firmware on this system."
 msgstr "Het CPU-vermogen wordt op dit systeem beheerd door de laptopfirmware."
+
+msgid "Another fan controller is running: {0}. Close it so OpenG15 can control the fans."
+msgstr "Er is een andere ventilatorregelaar actief: {0}. Sluit deze zodat OpenG15 de ventilatoren kan regelen."
+
+msgid "Duplicate {0}"
+msgstr "{0} dupliceren"
+
+msgid "Edit {0}"
+msgstr "{0} bewerken"
+
+msgid "Delete {0}"
+msgstr "{0} verwijderen"
+
+msgid "Curve point {0}"
+msgstr "Curvepunt {0}"
+
+msgid "Mode"
+msgstr "Modus"

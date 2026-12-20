@@ -20,3 +20,4 @@ slint-build = "=1.19.1"
 
 [dev-dependencies]
 png = "=0.18.1"
+i-slint-backend-testing = "=1.19.1"

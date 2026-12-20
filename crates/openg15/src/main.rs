@@ -3,10 +3,8 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
-#[cfg(not(windows))]
-use std::io::{BufRead, BufReader, Read, Write};
-#[cfg(not(windows))]
-use std::os::unix::net::UnixStream;
+#[cfg(all(test, not(windows)))]
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
@@ -20,7 +18,7 @@ use openg15_core::ipc::{self, Configuration, Live, Request, Settings};
 use openg15_core::linux::{LinuxBackend, Rapl};
 use openg15_core::rules::ProcInfo;
 use openg15_core::{FanCurve, ModePolicy, noise_db};
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{Model, ModelRc, SharedString, VecModel};
 
 mod autostart;
 mod preferences;
@@ -86,33 +84,12 @@ fn curve_paths(c: &FanCurve, w: f32, h: f32) -> (SharedString, SharedString) {
     (line.into(), area.into())
 }
 
-/// One request to the service; `Err` carries a short reason.
-#[cfg(not(windows))]
 fn ask_line(socket: &Path, req: Request) -> Result<String, String> {
-    let mut stream = UnixStream::connect(socket).map_err(|e| e.to_string())?;
-    stream
-        .set_read_timeout(Some(Duration::from_secs(1)))
-        .map_err(|e| e.to_string())?;
-    stream
-        .write_all(format!("{req}\n").as_bytes())
-        .map_err(|e| e.to_string())?;
-    let mut line = String::new();
-    BufReader::new((&stream).take(ipc::MAX_REPLY_BYTES as u64))
-        .read_line(&mut line)
-        .map_err(|e| e.to_string())?;
-    if !line.ends_with('\n') {
-        return Err("incomplete service reply".into());
-    }
-    Ok(line)
+    ipc::request_line(socket, req).map_err(|e| e.to_string())
 }
 
 fn ask(socket: &Path, req: Request) -> Result<(Settings, Live), String> {
     ipc::parse_reply(&ask_line(socket, req)?)
-}
-
-#[cfg(windows)]
-fn ask_line(socket: &Path, req: Request) -> Result<String, String> {
-    openg15_core::pipe::request(socket, &format!("{req}\n")).map_err(|e| e.to_string())
 }
 
 fn service_snapshot(live: &Live) -> Snapshot {
@@ -195,6 +172,7 @@ fn show_live(ui: &AppWindow, data: &Configuration, s: Settings, l: &Live) {
     ui.set_reason_kind(kind);
     ui.set_reason_app(app.into());
     ui.set_service_ok(true);
+    ui.set_conflict(l.conflict.clone().into());
     ui.set_service_custom(l.custom);
     ui.set_service_boost(i32::from(l.boost));
 }
@@ -206,6 +184,7 @@ fn show_service(ui: &AppWindow, data: &Configuration, r: Result<(Settings, Live)
         Err(e) => {
             eprintln!("openg15: service: {e}");
             ui.set_service_ok(false);
+            ui.set_conflict("".into());
             ui.set_active_mode(ui.get_chosen_mode());
             ui.set_reason_kind(0);
             ui.set_gmode(false);
@@ -1102,7 +1081,7 @@ fn main() -> Result<(), slint::PlatformError> {
             ui.set_startup_error(true);
         }
     }
-    connect_callbacks(&ui, &state);
+    connect_callbacks(&ui, &state, open_url);
     let tray = match AppTray::new() {
         Ok(tray) => {
             state.borrow_mut().tray = Some(tray.as_weak());
@@ -1244,7 +1223,32 @@ fn connect_tray(
     tray.on_quit(quit);
 }
 
-fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
+fn open_url(url: &str) {
+    let url = url.to_owned();
+    std::thread::spawn(move || {
+        #[cfg(not(windows))]
+        let result = std::process::Command::new("xdg-open").arg(url).status();
+        #[cfg(windows)]
+        let result = std::process::Command::new("rundll32.exe")
+            .args(["url.dll,FileProtocolHandler", &url])
+            .status();
+        if let Err(e) = result {
+            eprintln!("openg15: open GitHub: {e}");
+        }
+    });
+}
+
+fn connect_callbacks(
+    ui: &AppWindow,
+    state: &Rc<RefCell<State>>,
+    open_url: impl Fn(&str) + 'static,
+) {
+    ui.global::<UiUtilities>().on_model_index(|model, value| {
+        model
+            .iter()
+            .position(|entry| entry == value)
+            .map_or(-1, |index| index as i32)
+    });
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_feature_command(move |line| {
         if let Some(ui) = weak.upgrade() {
@@ -1258,16 +1262,7 @@ fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
     });
 
-    ui.on_open_github(|| {
-        std::thread::spawn(|| {
-            if let Err(e) = std::process::Command::new("xdg-open")
-                .arg("https://github.com/Berkayr/OpenG15")
-                .status()
-            {
-                eprintln!("openg15: open GitHub: {e}");
-            }
-        });
-    });
+    ui.on_open_github(move || open_url("https://github.com/Berkayr/OpenG15"));
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_mode_selected(move |mode| {
         if let Some(ui) = weak.upgrade() {
@@ -1438,6 +1433,9 @@ fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
 }
 
 #[cfg(test)]
+mod control_audit;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use slint::Model;
@@ -1555,7 +1553,7 @@ mod tests {
             tray: None,
         }));
         state.borrow().apply_preferences(&ui);
-        connect_callbacks(&ui, &state);
+        connect_callbacks(&ui, &state, |_| {});
         ui.invoke_mode_selected(2);
         assert_eq!(ui.get_chosen_mode(), 2);
         assert_eq!(ui.get_active_mode(), 3);
@@ -1984,7 +1982,7 @@ mod tests {
         for _ in 0..HISTORY {
             state.borrow_mut().tick(&ui);
         }
-        connect_callbacks(&ui, &state);
+        connect_callbacks(&ui, &state, |_| {});
         ui.show().unwrap();
         (ui, state, window)
     }
@@ -2022,6 +2020,10 @@ mod tests {
         };
         for (theme, index) in [("dark", 2), ("light", 1)] {
             ui.invoke_theme_changed(index);
+            ui.set_page(0);
+            ui.set_conflict("AlienwareCommandCenter".into());
+            save("home", "conflict", theme);
+            ui.set_conflict("".into());
             for (page, name) in [
                 "home",
                 "fans",
@@ -2091,6 +2093,7 @@ mod tests {
                         ui.set_pending_reboot(false);
                     }
                     6 => {
+                        use i_slint_backend_testing::{AccessibleRole, ElementHandle};
                         use slint::platform::{PointerEventButton, WindowEvent};
                         let click = |x, y| {
                             let position = slint::LogicalPosition::new(x, y);
@@ -2103,21 +2106,29 @@ mod tests {
                                 button: PointerEventButton::Left,
                             });
                         };
-                        click(1040.0, 129.0);
+                        let combo = ElementHandle::find_by_accessible_label(&ui, "Language")
+                            .find(|elem| elem.accessible_role() == Some(AccessibleRole::Combobox))
+                            .unwrap();
+                        combo.mock_single_click(PointerEventButton::Left);
                         save(name, "language-menu", theme);
                         if theme == "dark" {
                             let scroll = |delta_y| {
-                                ui.window().dispatch_event(WindowEvent::PointerScrolled {
-                                    position: slint::LogicalPosition::new(700.0, 300.0),
-                                    delta_x: 0.0,
-                                    delta_y,
-                                });
+                                let rows = combo
+                                    .query_descendants()
+                                    .match_accessible_role(AccessibleRole::ListItem)
+                                    .find_all();
+                                rows[rows.len() / 2].scroll(0.0, delta_y);
                             };
                             scroll(-240.0);
                             save(name, "language-menu-middle", theme);
                             scroll(-600.0);
                             save(name, "language-menu-end", theme);
-                            click(340.0, 333.0);
+                            let czech = ElementHandle::find_by_accessible_label(&ui, "Čeština")
+                                .find(|elem| {
+                                    elem.accessible_role() == Some(AccessibleRole::ListItem)
+                                })
+                                .unwrap();
+                            czech.mock_single_click(PointerEventButton::Left);
                             assert_eq!(ui.get_language_index(), 15);
                             ui.invoke_language_changed(1);
                         } else {

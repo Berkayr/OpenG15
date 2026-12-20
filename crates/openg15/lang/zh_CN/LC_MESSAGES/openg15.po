@@ -561,3 +561,21 @@ msgstr "此系统的 CPU 功耗由 thermald 管理。"
 
 msgid "CPU power is managed by the laptop firmware on this system."
 msgstr "此系统的 CPU 功耗由笔记本电脑的固件管理。"
+
+msgid "Another fan controller is running: {0}. Close it so OpenG15 can control the fans."
+msgstr "另一个风扇控制器正在运行：{0}。请将其关闭，以便 OpenG15 控制风扇。"
+
+msgid "Duplicate {0}"
+msgstr "复制 {0}"
+
+msgid "Edit {0}"
+msgstr "编辑 {0}"
+
+msgid "Delete {0}"
+msgstr "删除 {0}"
+
+msgid "Curve point {0}"
+msgstr "曲线点 {0}"
+
+msgid "Mode"
+msgstr "模式"

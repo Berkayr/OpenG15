@@ -122,11 +122,16 @@ extension supporting StatusNotifierItem. The background hardware service runs in
 
 ```sh
 openg15d status                        # sensors, fans, profile (read-only)
+openg15d get                           # status from the running service (no root)
+sudo openg15d keys --seconds 20       # Linux: Dell/Alienware hotkey events only
 openg15d run --dry-run --seconds 60    # decide but do not write to the hardware
 openg15 --demo                         # UI with made-up readings
 openg15 --hidden                       # start in the system tray
 openg15 --lang de                      # language for this run (auto, en, tr, de, es, pl, fr, it, pt_BR, ru, uk, ja, zh_CN, ko, nl, cs)
 ```
+
+`keys` opens the dedicated Dell WMI hotkeys, Dell Privacy Driver and Alienware input devices read-only.
+It prints Linux key codes, names and values for the requested duration (20 seconds by default).
 
 Settings file (`/var/lib/openg15/settings`), rules file format and the socket protocol are the
 public interface of 0.x; see [docs/fan-noise.md](docs/fan-noise.md) for how the curves were chosen.

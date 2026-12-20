@@ -1,0 +1,735 @@
+//! Exercise the actual accessible controls against a local, hardware-free service.
+use super::*;
+use i_slint_backend_testing::{AccessibleRole as Role, ElementHandle, ElementRoot};
+use slint::Model;
+mod service;
+use service::Connection;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum View {
+    Home,
+    Fans,
+    NewMode,
+    EditMode,
+    Auto,
+    Manual,
+    Rule,
+    Performance,
+    GMode,
+    Health,
+    Keyboard,
+    FnLock,
+    Settings,
+}
+
+impl View {
+    fn page(self) -> i32 {
+        match self {
+            Self::Home => 0,
+            Self::Fans | Self::NewMode | Self::EditMode => 1,
+            Self::Performance | Self::GMode => 2,
+            Self::Auto | Self::Manual | Self::Rule => 3,
+            Self::Health => 4,
+            Self::Keyboard | Self::FnLock => 5,
+            Self::Settings => 6,
+        }
+    }
+}
+
+struct Fixture {
+    ui: AppWindow,
+    state: Rc<RefCell<State>>,
+    urls: Rc<RefCell<Vec<String>>>,
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        self.ui.hide().unwrap();
+    }
+}
+
+impl Fixture {
+    fn new(connection: &Connection, view: View) -> Self {
+        connection.reset(
+            view != View::Manual,
+            view == View::GMode,
+            view == View::FnLock,
+            view != View::Manual,
+        );
+        let ui = AppWindow::new().unwrap();
+        // Fit every page control in the viewport. Dropdowns are scrolled separately.
+        ui.window().set_size(slint::PhysicalSize::new(2200, 1500));
+        let state = Rc::new(RefCell::new(State {
+            demo: true,
+            demo_gmode: false,
+            socket: connection.path.clone(),
+            #[cfg(not(windows))]
+            backend: None,
+            #[cfg(not(windows))]
+            rapl: None,
+            cpu: VecDeque::new(),
+            gpu: VecDeque::new(),
+            t0: Instant::now(),
+            prefs: Preferences::default(),
+            config: None,
+            language_override: Some(1),
+            data: Configuration::default(),
+            editor: None,
+            selected_point: 0,
+            last_charge: None,
+            tray: None,
+        }));
+        state.borrow().apply_preferences(&ui);
+        state.borrow().sync_models(&ui);
+        state.borrow_mut().tick(&ui);
+        // Keep the demo readings, then route all control actions through IPC.
+        state.borrow_mut().demo = false;
+        state.borrow_mut().refresh(&ui);
+        state.borrow().sync_models(&ui);
+        let live = ask(&connection.path, Request::Get);
+        show_service(&ui, &state.borrow().data, live);
+        state.borrow_mut().refresh_features(&ui);
+        let urls = Rc::new(RefCell::new(Vec::new()));
+        let opened = urls.clone();
+        connect_callbacks(&ui, &state, move |url| {
+            opened.borrow_mut().push(url.to_owned())
+        });
+        ui.set_page(view.page());
+        if matches!(view, View::NewMode | View::EditMode) {
+            ui.invoke_open_editor(
+                if view == View::NewMode { -1 } else { 5 },
+                view == View::EditMode,
+            );
+            if view == View::NewMode {
+                ui.set_edit_name("Audit new".into());
+            }
+        }
+        if view == View::Rule {
+            ui.invoke_open_rule();
+            ui.set_running_apps(ModelRc::new(VecModel::from(vec![
+                "audit-app".into(),
+                "audit-other".into(),
+            ])));
+            ui.set_rule_app("audit-app".into());
+            ui.invoke_validate_rule("audit-app".into());
+        }
+        ui.show().unwrap();
+        slint::platform::update_timers_and_animations();
+        connection.take_lines();
+        Self { ui, state, urls }
+    }
+
+    fn observable(&self) -> String {
+        let u = &self.ui;
+        format!(
+            "{:?}",
+            (
+                (
+                    u.get_page(),
+                    u.get_theme_index(),
+                    u.get_language_index(),
+                    u.get_keep_in_tray(),
+                    u.get_start_with_system()
+                ),
+                (
+                    u.get_editing(),
+                    u.get_edit_name(),
+                    u.get_edit_icon(),
+                    u.get_edit_selected(),
+                    u.get_edit_points().iter().collect::<Vec<_>>()
+                ),
+                (
+                    u.get_adding_rule(),
+                    u.get_rule_app(),
+                    u.get_rule_mode(),
+                    u.get_rule_valid(),
+                    u.get_charge_start(),
+                    u.get_charge_stop(),
+                    u.get_charge_adjusted()
+                ),
+                (
+                    u.get_chosen_mode(),
+                    u.get_smart(),
+                    u.get_steady(),
+                    u.get_predictive(),
+                    u.get_gmode(),
+                    u.get_battery_rule(),
+                    u.get_power_preset(),
+                    u.get_keyboard_level(),
+                    u.get_timeout_ac(),
+                    u.get_timeout_batt(),
+                    u.get_fnlock()
+                ),
+                self.state.borrow().data.clone(),
+                self.urls.borrow().clone(),
+                controls(u)
+                    .iter()
+                    .map(|(key, elem)| (
+                        key.clone(),
+                        elem.accessible_value(),
+                        elem.accessible_checked(),
+                        elem.accessible_item_selected(),
+                        elem.accessible_expanded()
+                    ))
+                    .collect::<Vec<_>>()
+            )
+        )
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Control {
+    role: Role,
+    label: String,
+}
+
+fn controls(ui: &AppWindow) -> Vec<(Control, ElementHandle)> {
+    ui.root_element()
+        .query_descendants()
+        .match_predicate(|e| {
+            matches!(
+                e.accessible_role(),
+                Some(
+                    Role::Button
+                        | Role::Checkbox
+                        | Role::Switch
+                        | Role::Combobox
+                        | Role::ListItem
+                        | Role::Tab
+                        | Role::Slider
+                        | Role::TextInput
+                )
+            ) && e.accessible_enabled() != Some(false)
+                && (e.accessible_label().is_some() || e.accessible_enabled() == Some(true))
+        })
+        .find_all()
+        .into_iter()
+        .map(|e| {
+            (
+                Control {
+                    role: e.accessible_role().unwrap(),
+                    label: e.accessible_label().unwrap_or_default().to_string(),
+                },
+                e,
+            )
+        })
+        .collect()
+}
+
+fn find(ui: &AppWindow, control: &Control) -> ElementHandle {
+    let matching: Vec<_> = controls(ui)
+        .into_iter()
+        .filter(|(key, _)| key == control)
+        .collect();
+    assert_eq!(
+        matching.len(),
+        1,
+        "ambiguous or missing control {control:?}"
+    );
+    matching.into_iter().next().unwrap().1
+}
+
+fn menu_items(ui: &AppWindow, combo: &Control) -> Vec<(Control, ElementHandle)> {
+    find(ui, combo)
+        .query_descendants()
+        .match_accessible_role(Role::ListItem)
+        .find_all()
+        .into_iter()
+        .filter_map(|elem| {
+            elem.accessible_label().map(|label| {
+                (
+                    Control {
+                        role: Role::ListItem,
+                        label: label.to_string(),
+                    },
+                    elem,
+                )
+            })
+        })
+        .collect()
+}
+
+fn scroll_menu(items: &[(Control, ElementHandle)]) {
+    if let Some((_, elem)) = items.get(items.len() / 2) {
+        // Move three rows at a time so consecutive viewport slices overlap.
+        elem.scroll(0.0, -102.0);
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(300));
+    }
+}
+
+fn all_menu_items(ui: &AppWindow, combo: &Control) -> Vec<Control> {
+    let mut keys = Vec::new();
+    loop {
+        let items = menu_items(ui, combo);
+        let before = keys.len();
+        for (key, _) in &items {
+            if !keys.contains(key) {
+                keys.push(key.clone());
+            }
+        }
+        if keys.len() == before {
+            break;
+        }
+        scroll_menu(&items);
+    }
+    keys
+}
+
+fn reveal_menu_item(ui: &AppWindow, combo: &Control, key: &Control) -> bool {
+    let mut previous = Vec::new();
+    loop {
+        let items = menu_items(ui, combo);
+        if items.iter().any(|(item, _)| item == key) {
+            return true;
+        }
+        let current: Vec<_> = items.iter().map(|(item, _)| item.clone()).collect();
+        if current == previous {
+            return false;
+        }
+        previous = current;
+        scroll_menu(&items);
+    }
+}
+
+fn expected(
+    fixture: &Fixture,
+    view: View,
+    key: &Control,
+    parent: Option<&Control>,
+) -> Option<String> {
+    let u = &fixture.ui;
+    let label = key.label.as_str();
+    let set = |mode: i32, steady: bool, predict: bool, auto: bool| {
+        format!(
+            "set mode={mode} steady={} predict={} auto={}",
+            u8::from(steady),
+            u8::from(predict),
+            u8::from(auto)
+        )
+    };
+    let mode = if u.get_chosen_mode() == 5 {
+        7
+    } else {
+        u.get_chosen_mode()
+    };
+    if let Some(parent) = parent {
+        return match parent.label.as_str() {
+            "On AC power" => Some(format!(
+                "kbd-timeout ac={label} batt={}",
+                u.get_timeout_batt()
+            )),
+            "On battery" => Some(format!(
+                "kbd-timeout ac={} batt={label}",
+                u.get_timeout_ac()
+            )),
+            _ => None,
+        };
+    }
+    if key.role == Role::Button
+        && view == View::Home
+        && let Some(index) = [
+            "Silent",
+            "Balanced",
+            "Gaming",
+            "Render / 3D",
+            "Battery",
+            "Audit mode",
+        ]
+        .iter()
+        .position(|name| *name == label)
+    {
+        return Some(set(
+            if index == 5 { 7 } else { index as i32 },
+            u.get_steady(),
+            u.get_predictive(),
+            u.get_smart(),
+        ));
+    }
+    let request = match label {
+        "Manual" | "Smart" | "Turn on Smart" => {
+            set(mode, u.get_steady(), u.get_predictive(), label != "Manual")
+        }
+        "Keep steady" => set(mode, !u.get_steady(), u.get_predictive(), u.get_smart()),
+        "Predictive" => set(mode, u.get_steady(), !u.get_predictive(), u.get_smart()),
+        "Plugged in (50–60%)" => "charge start=50 stop=60".into(),
+        "Balanced (75–80%)" => "charge start=75 stop=80".into(),
+        "Full charge (100%)" => "charge mode=standard".into(),
+        "Apply charge limit" => format!(
+            "charge start={} stop={}",
+            u.get_charge_start(),
+            u.get_charge_stop()
+        ),
+        "Silent" | "Balanced" | "Max" if matches!(view, View::Performance | View::GMode) => {
+            format!("power preset={}", label.to_ascii_lowercase())
+        }
+        "Off" | "Low" | "High" if matches!(view, View::Keyboard | View::FnLock) => format!(
+            "kbd level={}",
+            ["Off", "Low", "High"]
+                .iter()
+                .position(|name| *name == label)
+                .unwrap()
+        ),
+        "Fn Lock" => format!("fnlock {}", if u.get_fnlock() { "off" } else { "on" }),
+        "Turn on G-Mode" => "gmode on".into(),
+        "Turn off G-Mode" => "gmode off".into(),
+        "Switch to Battery when unplugged" => format!(
+            "battery-rule {}",
+            if u.get_battery_rule() { "off" } else { "on" }
+        ),
+        "Save" if matches!(view, View::NewMode | View::EditMode) => Request::ModeSave {
+            id: (view == View::EditMode).then_some(7),
+            mode: CustomMode {
+                name: u.get_edit_name().to_string(),
+                icon: u.get_edit_icon().to_string(),
+                points: u
+                    .get_edit_points()
+                    .iter()
+                    .map(|p| (p.temp as u8, p.boost as u8))
+                    .collect(),
+            },
+        }
+        .to_string(),
+        "Delete" if view == View::EditMode => "mode-del id=7".into(),
+        "Save" if view == View::Rule => "rule-add app=audit-app mode=1".into(),
+        label
+            if label.starts_with("Delete ")
+                && matches!(view, View::Auto | View::Manual | View::Rule) =>
+        {
+            format!("rule-del app={}", ipc::encode(&label[7..]))
+        }
+        _ => return None,
+    };
+    Some(request)
+}
+
+fn check_action(
+    fixture: &Fixture,
+    connection: &Connection,
+    view: View,
+    key: &Control,
+    parent: Option<&Control>,
+    failures: &mut Vec<String>,
+) {
+    let ui = &fixture.ui;
+    // Selected navigation tabs, theme chips and curve points are intentionally idempotent.
+    // Exercise them from a different selection to demonstrate their effect.
+    if key.role == Role::Tab && find(ui, key).accessible_item_selected() == Some(true) {
+        ui.set_page((ui.get_page() + 1) % 7);
+    }
+    if view == View::Settings
+        && key.role == Role::Button
+        && matches!(key.label.as_str(), "System" | "Light" | "Dark")
+    {
+        ui.invoke_theme_changed(if key.label == "System" { 1 } else { 0 });
+    }
+    if key.label == "Curve point 1" {
+        let point = ui.get_edit_points().row_data(1).unwrap();
+        ui.invoke_drag_point(point.temp, point.boost, true);
+    }
+    slint::platform::update_timers_and_animations();
+    let elem = find(ui, key);
+    let expected = expected(fixture, view, key, parent).map(|line| format!("{line}\n"));
+    connection.take_lines();
+    let before = fixture.observable();
+    elem.invoke_accessible_default_action();
+    if key.role == Role::TextInput {
+        ui.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyPressed { text: "z".into() });
+        ui.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyReleased { text: "z".into() });
+    }
+    slint::platform::update_timers_and_animations();
+    let lines = connection.take_lines();
+    let changed = before != fixture.observable();
+    let writes: Vec<_> = lines
+        .iter()
+        .filter(|line| {
+            !matches!(
+                line.as_str(),
+                "get\n" | "caps\n" | "info\n" | "modes\n" | "rules\n"
+            )
+        })
+        .collect();
+    let selection_correct = match parent.map(|parent| parent.label.as_str()) {
+        Some("Choose a running app") => ui.get_rule_app() == key.label,
+        Some("Mode") => ui
+            .get_mode_labels()
+            .row_data(ui.get_rule_mode() as usize)
+            .is_some_and(|label| label == key.label),
+        Some("Language") => [
+            "Auto",
+            "English",
+            "Türkçe",
+            "Deutsch",
+            "Español",
+            "Polski",
+            "Français",
+            "Italiano",
+            "Português (Brasil)",
+            "Русский",
+            "Українська",
+            "日本語",
+            "简体中文",
+            "한국어",
+            "Nederlands",
+            "Čeština",
+        ]
+        .get(ui.get_language_index() as usize)
+        .is_some_and(|label| *label == key.label),
+        _ => true,
+    };
+    let correct = expected
+        .as_ref()
+        .is_none_or(|line| writes.len() == 1 && writes[0] == line)
+        && (key.label != "https://github.com/Berkayr/OpenG15"
+            || fixture.urls.borrow().as_slice() == ["https://github.com/Berkayr/OpenG15"]);
+    if !correct || !selection_correct || (!changed && writes.is_empty()) {
+        failures.push(format!("{view:?} {parent:?} {key:?}: expected {expected:?}, sent {lines:?}, UI changed={changed}, selection correct={selection_correct}"));
+    }
+}
+
+fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &mut Vec<String>) {
+    let required: &[&str] = match view {
+        View::Home => &[
+            "Silent",
+            "Balanced",
+            "Gaming",
+            "Render / 3D",
+            "Battery",
+            "Audit mode",
+            "Manual",
+            "Smart",
+            "Keep steady",
+            "Predictive",
+        ],
+        View::Fans => &[
+            "New mode",
+            "Duplicate Silent",
+            "Duplicate Balanced",
+            "Duplicate Gaming",
+            "Duplicate Render / 3D",
+            "Duplicate Battery",
+            "Edit Audit mode",
+        ],
+        View::NewMode | View::EditMode => &[
+            "Mode name",
+            "Add point",
+            "Remove point",
+            "Save",
+            "Cancel",
+            "🌙",
+            "⚖️",
+            "🎮",
+            "🧊",
+            "🔋",
+            "🔥",
+            "❄️",
+            "💻",
+            "🎧",
+            "🎵",
+            "🎬",
+            "📚",
+            "🌿",
+            "⚡",
+            "🚀",
+            "🛠️",
+            "🎨",
+            "⭐",
+            "☀️",
+            "🌈",
+            "💨",
+            "🏠",
+            "💼",
+            "🌀",
+        ],
+        View::Auto | View::Manual => &[
+            "Smart",
+            "Manual",
+            "Add app",
+            "Switch to Battery when unplugged",
+        ],
+        View::Rule => &[
+            "Process name",
+            "Choose a running app",
+            "Mode",
+            "Save",
+            "Cancel",
+        ],
+        View::Performance | View::GMode => &[
+            "Silent",
+            "Balanced",
+            "Max",
+            if view == View::GMode {
+                "Turn off G-Mode"
+            } else {
+                "Turn on G-Mode"
+            },
+        ],
+        View::Health => &[
+            "Plugged in (50–60%)",
+            "Balanced (75–80%)",
+            "Full charge (100%)",
+            "Start at 75%",
+            "Stop at 80%",
+            "Apply charge limit",
+        ],
+        View::Keyboard | View::FnLock => {
+            &["Off", "Low", "High", "On AC power", "On battery", "Fn Lock"]
+        }
+        View::Settings => &[
+            "Language",
+            "System",
+            "Light",
+            "Dark",
+            "Keep running in the tray",
+            "Start with the system",
+            "https://github.com/Berkayr/OpenG15",
+        ],
+    };
+    let extra: &[&str] = match view {
+        View::Manual => &["Turn on Smart"],
+        View::EditMode => &["Delete", "None"],
+        _ => &[],
+    };
+    for &label in required.iter().chain(extra) {
+        if !keys.iter().any(|key| key.label == label) {
+            failures.push(format!(
+                "{view:?}: required control {label:?} was not discovered"
+            ));
+        }
+    }
+    if matches!(view, View::NewMode | View::EditMode)
+        && keys
+            .iter()
+            .filter(|key| key.label.starts_with("Curve point "))
+            .count()
+            != fixture.ui.get_edit_points().row_count()
+    {
+        failures.push(format!("{view:?}: not all curve points were discovered"));
+    }
+    if matches!(view, View::Auto | View::Manual | View::Rule) {
+        for rule in &fixture.state.borrow().data.rules {
+            let label = format!("Delete {}", rule.app());
+            if !keys.iter().any(|key| key.label == label) {
+                failures.push(format!(
+                    "{view:?}: required control {label:?} was not discovered"
+                ));
+            }
+        }
+    }
+    if keys.iter().filter(|key| key.role == Role::Tab).count() != 7 {
+        failures.push(format!("{view:?}: not all navigation tabs were discovered"));
+    }
+}
+
+#[test]
+fn every_control_has_an_effect() {
+    i_slint_backend_testing::init_no_event_loop();
+    let connection = Connection::new();
+    let mut failures = Vec::new();
+    let mut count = 0;
+    for view in [
+        View::Home,
+        View::Fans,
+        View::NewMode,
+        View::EditMode,
+        View::Auto,
+        View::Manual,
+        View::Rule,
+        View::Performance,
+        View::GMode,
+        View::Health,
+        View::Keyboard,
+        View::FnLock,
+        View::Settings,
+    ] {
+        let fixture = Fixture::new(&connection, view);
+        let keys: Vec<_> = controls(&fixture.ui)
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect();
+        assert!(keys.len() > 7, "no page controls found: {view:?}");
+        assert!(
+            keys.iter().all(|key| !key.label.is_empty()),
+            "unlabelled enabled control: {view:?} {keys:?}"
+        );
+        assert_eq!(fixture.ui.get_conflict(), "nbfc");
+        if view == View::Home {
+            let warning = "Another fan controller is running: nbfc. Close it so OpenG15 can control the fans.";
+            assert_eq!(
+                ElementHandle::find_by_accessible_label(&fixture.ui, warning).count(),
+                1
+            );
+        }
+        verify_inventory(&fixture, view, &keys, &mut failures);
+        drop(fixture);
+        for key in keys {
+            let fixture = Fixture::new(&connection, view);
+            check_action(&fixture, &connection, view, &key, None, &mut failures);
+            count += 1;
+            if key.role == Role::Combobox {
+                let items = all_menu_items(&fixture.ui, &key);
+                let expected_count = match key.label.as_str() {
+                    "Language" => Some(LANGUAGES.len()),
+                    "On AC power" | "On battery" => Some(TIMEOUTS.len()),
+                    "Mode" => Some(6),
+                    "Choose a running app" => Some(2),
+                    _ => None,
+                };
+                if items.is_empty() || expected_count.is_some_and(|count| items.len() != count) {
+                    failures.push(format!(
+                        "{view:?} {key:?}: expected {expected_count:?} menu items, found {items:?}"
+                    ));
+                }
+                drop(fixture);
+                for item in items {
+                    let fixture = Fixture::new(&connection, view);
+                    find(&fixture.ui, &key).invoke_accessible_default_action();
+                    slint::platform::update_timers_and_animations();
+                    if !reveal_menu_item(&fixture.ui, &key, &item) {
+                        failures.push(format!("{view:?} {key:?}: could not reveal {item:?}"));
+                        continue;
+                    }
+                    check_action(
+                        &fixture,
+                        &connection,
+                        view,
+                        &item,
+                        Some(&key),
+                        &mut failures,
+                    );
+                    count += 1;
+                }
+            }
+        }
+    }
+    let fixture = Fixture::new(&connection, View::EditMode);
+    let point = find(
+        &fixture.ui,
+        &Control {
+            role: Role::ListItem,
+            label: "Curve point 2".into(),
+        },
+    );
+    let start = point.absolute_position();
+    let size = point.size();
+    let before = fixture.ui.get_edit_points().row_data(1).unwrap();
+    point.mock_drag(
+        slint::LogicalPosition::new(
+            start.x + size.width / 2.0 + 24.0,
+            start.y + size.height / 2.0,
+        ),
+        slint::platform::PointerEventButton::Left,
+    );
+    if fixture.ui.get_edit_points().row_data(1).unwrap() == before {
+        failures.push("EditMode: dragging curve point 2 did not change its position".into());
+    }
+    println!(
+        "Audited {count} accessible control actions across all pages, editors and menus, plus curve dragging"
+    );
+    assert!(
+        failures.is_empty(),
+        "Controls without the expected effect:\n{}",
+        failures.join("\n")
+    );
+}

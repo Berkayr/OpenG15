@@ -561,3 +561,21 @@ msgstr "La puissance du processeur est gérée par thermald sur ce système."
 
 msgid "CPU power is managed by the laptop firmware on this system."
 msgstr "La puissance du processeur est gérée par le micrologiciel de l’ordinateur portable sur ce système."
+
+msgid "Another fan controller is running: {0}. Close it so OpenG15 can control the fans."
+msgstr "Un autre contrôleur de ventilateurs est en cours d’exécution : {0}. Fermez-le pour qu’OpenG15 puisse contrôler les ventilateurs."
+
+msgid "Duplicate {0}"
+msgstr "Dupliquer {0}"
+
+msgid "Edit {0}"
+msgstr "Modifier {0}"
+
+msgid "Delete {0}"
+msgstr "Supprimer {0}"
+
+msgid "Curve point {0}"
+msgstr "Point de courbe {0}"
+
+msgid "Mode"
+msgstr "Mode"

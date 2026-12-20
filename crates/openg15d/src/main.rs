@@ -13,6 +13,10 @@
 //! (protocol in `openg15_core::ipc`); the choice is saved to the state file.
 
 mod automatic;
+mod cli;
+mod conflict;
+#[cfg(target_os = "linux")]
+mod keys;
 #[cfg(windows)]
 mod service_windows;
 mod transport;
@@ -388,6 +392,7 @@ fn run(
     let t0 = Instant::now();
     let mut procs = automatic::scan_processes(root);
     let mut next_scan = SCAN_INTERVAL;
+    let mut conflict = conflict::scan(root, &procs);
     let mut selection = automatic::Selection::new(data.decide(&procs, automatic::on_ac(root)));
     let settings = data.settings;
     let cfg = config(&data, selection.active);
@@ -399,6 +404,7 @@ fn run(
         live: Live {
             active: selection.active,
             why: selection.why.clone(),
+            conflict: conflict.clone(),
             ..Live::default()
         },
         changed: false,
@@ -483,6 +489,7 @@ fn run(
         }
         if elapsed >= next_scan {
             procs = automatic::scan_processes(root);
+            conflict = conflict::scan(root, &procs);
             next_scan += SCAN_INTERVAL;
             if next_scan <= elapsed {
                 next_scan = elapsed + SCAN_INTERVAL;
@@ -551,6 +558,7 @@ fn run(
                     ..Live::default()
                 };
             }
+            sh.live.conflict.clone_from(&conflict);
             sh.live.update_readings(&s);
         }
         if (cfg!(windows) && dry)
@@ -632,6 +640,15 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
     if args.first().is_some_and(|arg| arg == "status") {
         return status();
     }
+    if args.first().is_some_and(|arg| arg == "get") {
+        return cli::get(Path::new(
+            &value("--socket").unwrap_or_else(|| ipc::SOCKET.into()),
+        ));
+    }
+    #[cfg(target_os = "linux")]
+    if args.first().is_some_and(|arg| arg == "keys") {
+        return keys::run(&args[1..]);
+    }
     let dry = flag("--dry-run");
     let limit = value("--seconds").and_then(|v| v.parse().ok());
     let socket = PathBuf::from(value("--socket").unwrap_or_else(|| ipc::SOCKET.into()));
@@ -694,7 +711,7 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
         }
         _ => {
             eprintln!(
-                "usage: openg15d status | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
+                "usage: openg15d status | get [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
             );
             std::process::exit(2);
         }

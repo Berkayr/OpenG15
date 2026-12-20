@@ -3097,6 +3097,7 @@ name = "openg15"
 version = "0.1.0"
 dependencies = [
  "embed-resource",
+ "i-slint-backend-testing",
  "openg15-core",
  "png",
  "slint",
@@ -3118,6 +3119,7 @@ name = "openg15d"
 version = "0.1.0"
 dependencies = [
  "embed-resource",
+ "libc",
  "openg15-core",
  "windows",
  "windows-service",

@@ -564,3 +564,21 @@ msgstr "Bu sistemde CPU gücü thermald tarafından yönetiliyor."
 
 msgid "CPU power is managed by the laptop firmware on this system."
 msgstr "Bu sistemde CPU gücü dizüstü bilgisayarın donanım yazılımı tarafından yönetiliyor."
+
+msgid "Another fan controller is running: {0}. Close it so OpenG15 can control the fans."
+msgstr "Başka bir fan denetleyicisi çalışıyor: {0}. OpenG15’in fanları kontrol edebilmesi için onu kapatın."
+
+msgid "Duplicate {0}"
+msgstr "{0} modunu çoğalt"
+
+msgid "Edit {0}"
+msgstr "{0} modunu düzenle"
+
+msgid "Delete {0}"
+msgstr "{0} sil"
+
+msgid "Curve point {0}"
+msgstr "Eğri noktası {0}"
+
+msgid "Mode"
+msgstr "Mod"

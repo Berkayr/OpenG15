@@ -561,3 +561,21 @@ msgstr "В этой системе мощностью процессора уп�
 
 msgid "CPU power is managed by the laptop firmware on this system."
 msgstr "В этой системе мощностью процессора управляет прошивка ноутбука."
+
+msgid "Another fan controller is running: {0}. Close it so OpenG15 can control the fans."
+msgstr "Запущен другой контроллер вентиляторов: {0}. Закройте его, чтобы OpenG15 мог управлять вентиляторами."
+
+msgid "Duplicate {0}"
+msgstr "Дублировать {0}"
+
+msgid "Edit {0}"
+msgstr "Изменить {0}"
+
+msgid "Delete {0}"
+msgstr "Удалить {0}"
+
+msgid "Curve point {0}"
+msgstr "Точка кривой {0}"
+
+msgid "Mode"
+msgstr "Режим"
