@@ -13,3 +13,7 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[profile.test]
+# The headless control audit repeatedly lays out and traverses complete Slint windows.
+opt-level = 1
