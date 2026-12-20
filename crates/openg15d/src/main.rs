@@ -165,6 +165,8 @@ struct Shared {
     #[cfg(not(windows))]
     gmode_previous: Option<(u8, String)>,
     package_w: Option<f32>,
+    #[cfg(windows)]
+    battery: openg15_core::features::BatteryInfo,
     #[cfg(not(windows))]
     features: Option<openg15_core::feature_linux::Features>,
 }
@@ -267,6 +269,19 @@ impl Shared {
             }
             self.feature_choices = next;
             return Ok(ipc::reply(self.data.settings, &self.live));
+        }
+        #[cfg(windows)]
+        match command {
+            Command::Caps => {
+                return Ok(format!(
+                    "ok caps health={} charge=0 power=0 kbd=0 timeout=0 fnlock=0 gmode=0",
+                    u8::from(self.battery.available())
+                ));
+            }
+            Command::Info => {
+                return Ok(format!("ok info {} watts=- gmode=0", self.battery.fields()));
+            }
+            _ => {}
         }
         match command {
             Command::Caps => {
@@ -392,12 +407,30 @@ fn run(
         #[cfg(not(windows))]
         gmode_previous: None,
         package_w: None,
+        #[cfg(windows)]
+        battery: Default::default(),
         #[cfg(not(windows))]
         features,
         state,
         modes,
         rules,
     }));
+    #[cfg(windows)]
+    if !dry {
+        let shared = Arc::downgrade(&shared);
+        // WMI battery queries can block; keep them off the fan controller and IPC threads.
+        std::thread::spawn(move || {
+            while !STOP.load(Ordering::SeqCst) {
+                let battery = openg15_core::windows::read_battery();
+                let Some(shared) = shared.upgrade() else {
+                    break;
+                };
+                shared.lock().unwrap_or_else(|e| e.into_inner()).battery = battery;
+                drop(shared);
+                std::thread::sleep(SCAN_INTERVAL);
+            }
+        });
+    }
     #[cfg(not(windows))]
     let _feature_restore = FeatureRestore(shared.clone());
     let _listener = if !cfg!(windows) || !dry {
@@ -499,6 +532,12 @@ fn run(
         {
             let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
             sh.package_w = cpu_w;
+            #[cfg(not(windows))]
+            if let Some(features) = &sh.features
+                && let Err(e) = features.follow_power_reference()
+            {
+                eprintln!("openg15d: update RAPL reference: {e}");
+            }
             if !sh.changed && sh.gmode == gmode {
                 sh.live = Live {
                     boost: c.boost(),
@@ -715,6 +754,8 @@ mod tests {
             #[cfg(not(windows))]
             gmode_previous: None,
             package_w: None,
+            #[cfg(windows)]
+            battery: Default::default(),
             #[cfg(not(windows))]
             features: None,
             state: root.join("settings"),
@@ -769,6 +810,10 @@ mod tests {
             ipc::parse_rules_reply(&send("rules\n")).unwrap(),
             (rules::default_rules(), false)
         );
+        assert!(send("get\r\n").starts_with("ok"));
+        assert!(send("set mode=2\r\n").starts_with("ok"));
+        assert!(send("set\tmode=2\r\n").starts_with("err"));
+        assert!(send("get\r\r\n").starts_with("err"));
         assert!(send("set mode=2").starts_with("err"));
         assert!(send(&format!("set mode=2 {}\n", " ".repeat(256))).starts_with("err"));
         let blocked = root.join("blocked");
@@ -825,6 +870,8 @@ mod tests {
             #[cfg(not(windows))]
             gmode_previous: None,
             package_w: None,
+            #[cfg(windows)]
+            battery: Default::default(),
             features: Some(openg15_core::feature_linux::Features::new(
                 &root,
                 &root.join("settings"),
@@ -885,6 +932,8 @@ mod tests {
                 gmode: false,
                 gmode_previous: None,
                 package_w: None,
+                #[cfg(windows)]
+                battery: Default::default(),
                 features: Some(Features::new(&root, &state)),
                 state: state.clone(),
                 modes: root.join("modes"),
@@ -912,6 +961,32 @@ mod tests {
             drop(restarted);
             assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
         }
+        let marker = state.with_file_name("power-managed");
+        std::fs::write(&marker, "firmware\n").unwrap();
+        let reference = state.with_extension("rapl-firmware");
+        let before = std::fs::read(&reference).unwrap();
+        let mut managed = open();
+        assert_eq!(managed.feature_choices, vec![Command::Power(2)]);
+        assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
+        let caps = managed.request(Request::Feature(Command::Caps)).unwrap();
+        assert!(caps.contains("power=0"));
+        assert!(caps.contains("powerwhy=firmware"));
+        assert!(
+            managed
+                .request(Request::Feature(Command::Power(0)))
+                .is_err()
+        );
+        managed
+            .request(Request::Feature(Command::GMode(true)))
+            .unwrap();
+        assert!(managed.gmode);
+        drop(managed);
+        assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
+        assert_eq!(std::fs::read(&reference).unwrap(), before);
+        std::fs::remove_file(marker).unwrap();
+        let restarted = open();
+        assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "115000000");
+        drop(restarted);
         std::fs::remove_dir_all(root).unwrap();
     }
 

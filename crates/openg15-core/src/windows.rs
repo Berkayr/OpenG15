@@ -78,7 +78,28 @@ impl Value {
             match v.vt {
                 VT_I4 => Ok(v.Anonymous.lVal as u32),
                 VT_UI4 => Ok(v.Anonymous.ulVal),
-                _ => Err(error(format!("unexpected argr VARIANT type {}", v.vt.0))),
+                VT_UI2 => Ok(u32::from(v.Anonymous.uiVal)),
+                VT_I2 => Ok(v.Anonymous.iVal as u16 as u32),
+                _ => Err(error(format!(
+                    "unexpected unsigned WMI VARIANT type {}",
+                    v.vt.0
+                ))),
+            }
+        }
+    }
+
+    fn read_bool(&self) -> Option<bool> {
+        // SAFETY: only read the boolean union arm if the VARIANT has that type.
+        unsafe {
+            let v = &*self.0.Anonymous.Anonymous;
+            if v.vt == VT_BOOL {
+                match v.Anonymous.boolVal.0 {
+                    0 => Some(false),
+                    -1 => Some(true),
+                    _ => None,
+                }
+            } else {
+                None
             }
         }
     }
@@ -104,6 +125,97 @@ impl Drop for Value {
     }
 }
 
+fn connect_namespace(namespace: &str) -> io::Result<IWbemServices> {
+    // SAFETY: the calling thread owns an initialized COM apartment.
+    unsafe {
+        let locator: IWbemLocator = CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER)?;
+        let empty = BSTR::new();
+        let services = locator.ConnectServer(
+            &BSTR::from(namespace),
+            &empty,
+            &empty,
+            &empty,
+            WBEM_FLAG_CONNECT_USE_MAX_WAIT.0,
+            &empty,
+            None,
+        )?;
+        CoSetProxyBlanket(
+            &services,
+            RPC_C_AUTHN_WINNT,
+            RPC_C_AUTHZ_NONE,
+            PCWSTR::null(),
+            RPC_C_AUTHN_LEVEL_CALL,
+            RPC_C_IMP_LEVEL_IMPERSONATE,
+            None,
+            EOAC_NONE,
+        )?;
+        Ok(services)
+    }
+}
+
+fn query_first(services: &IWbemServices, query: &str) -> io::Result<IWbemClassObject> {
+    // SAFETY: services and the returned objects belong to the calling COM apartment.
+    unsafe {
+        let instances = services.ExecQuery(
+            &BSTR::from("WQL"),
+            &BSTR::from(query),
+            WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
+            None,
+        )?;
+        let mut objects = [None];
+        let mut returned = 0;
+        instances.Next(5000, &mut objects, &mut returned).ok()?;
+        objects[0]
+            .take()
+            .ok_or_else(|| error("WMI instance not found"))
+    }
+}
+
+fn property(object: &IWbemClassObject, name: PCWSTR) -> Option<Value> {
+    let mut value = Value::default();
+    // SAFETY: the object initializes the owned VARIANT output.
+    unsafe { object.Get(name, 0, &mut value.0, None, None).ok()? };
+    Some(value)
+}
+
+pub fn read_battery() -> crate::features::BatteryInfo {
+    use crate::features::BatteryInfo;
+    let Ok(_apartment) = Apartment::initialize() else {
+        return BatteryInfo::default();
+    };
+    let wmi = connect_namespace("root\\wmi").ok();
+    let query = |class: &str| {
+        query_first(
+            wmi.as_ref()?,
+            &format!("SELECT * FROM {class} WHERE Active = TRUE"),
+        )
+        .ok()
+    };
+    let uint = |class, name| property(&query(class)?, name)?.read_uint().ok();
+    let status = query("BatteryStatus");
+    let flag = |name| property(status.as_ref()?, name)?.read_bool();
+    let capacity = connect_namespace("root\\cimv2")
+        .ok()
+        .and_then(|services| {
+            query_first(
+                &services,
+                "SELECT EstimatedChargeRemaining FROM Win32_Battery",
+            )
+            .ok()
+        })
+        .and_then(|object| property(&object, w!("EstimatedChargeRemaining")))
+        .and_then(|value| value.read_uint().ok());
+    BatteryInfo::from_values(
+        uint("BatteryFullChargedCapacity", w!("FullChargedCapacity")),
+        uint("BatteryStaticData", w!("DesignedCapacity")),
+        uint("BatteryCycleCount", w!("CycleCount")),
+        capacity,
+        flag(w!("Charging")),
+        flag(w!("Discharging")),
+        flag(w!("PowerOnline")),
+    )
+}
+
 struct Wmi {
     services: IWbemServices,
     class: IWbemClassObject,
@@ -115,41 +227,10 @@ struct Wmi {
 impl Wmi {
     fn connect() -> io::Result<Self> {
         let apartment = Apartment::initialize()?;
+        let services = connect_namespace("root\\WMI")?;
+        let instance = query_first(&services, "SELECT * FROM AWCCWmiMethodFunction")?;
         // SAFETY: COM is initialized; all interface outputs and strings are owned by this scope.
-        let (services, class, path) = unsafe {
-            let locator: IWbemLocator = CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER)?;
-            let empty = BSTR::new();
-            let services = locator.ConnectServer(
-                &BSTR::from("root\\WMI"),
-                &empty,
-                &empty,
-                &empty,
-                WBEM_FLAG_CONNECT_USE_MAX_WAIT.0,
-                &empty,
-                None,
-            )?;
-            CoSetProxyBlanket(
-                &services,
-                RPC_C_AUTHN_WINNT,
-                RPC_C_AUTHZ_NONE,
-                PCWSTR::null(),
-                RPC_C_AUTHN_LEVEL_CALL,
-                RPC_C_IMP_LEVEL_IMPERSONATE,
-                None,
-                EOAC_NONE,
-            )?;
-            let instances = services.ExecQuery(
-                &BSTR::from("WQL"),
-                &BSTR::from("SELECT * FROM AWCCWmiMethodFunction"),
-                WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
-                None,
-            )?;
-            let mut objects = [None];
-            let mut returned = 0;
-            instances.Next(5000, &mut objects, &mut returned).ok()?;
-            let instance = objects[0]
-                .take()
-                .ok_or_else(|| error("AWCC WMI instance not found"))?;
+        let (class, path) = unsafe {
             let mut path = Value::default();
             instance.Get(w!("__PATH"), 0, &mut path.0, None, None)?;
             let mut class = None;
@@ -161,7 +242,6 @@ impl Wmi {
                 None,
             )?;
             (
-                services,
                 class.ok_or_else(|| error("AWCC WMI class not found"))?,
                 path.string()?,
             )
@@ -360,5 +440,44 @@ pub fn set_app_id() -> windows::core::Result<()> {
     // SAFETY: the application ID is a static, null-terminated string.
     unsafe {
         windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(w!("OpenG15.Desktop"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Foundation::VARIANT_BOOL;
+
+    #[test]
+    fn battery_wmi_variant_types() {
+        let capacity = Value(VARIANT {
+            Anonymous: VARIANT_0 {
+                Anonymous: ManuallyDrop::new(VARIANT_0_0 {
+                    vt: VT_UI2,
+                    Anonymous: VARIANT_0_0_0 { uiVal: 78 },
+                    ..Default::default()
+                }),
+            },
+        });
+        assert_eq!(capacity.read_uint().unwrap(), 78);
+        assert_eq!(Value::uint(47000).read_uint().unwrap(), 47000);
+        assert_eq!(Value::uint(u32::MAX).read_uint().unwrap(), u32::MAX);
+        for (raw, expected) in [(0, Some(false)), (-1, Some(true)), (1, None)] {
+            let flag = Value(VARIANT {
+                Anonymous: VARIANT_0 {
+                    Anonymous: ManuallyDrop::new(VARIANT_0_0 {
+                        vt: VT_BOOL,
+                        Anonymous: VARIANT_0_0_0 {
+                            boolVal: VARIANT_BOOL(raw),
+                        },
+                        ..Default::default()
+                    }),
+                },
+            });
+            assert_eq!(flag.read_bool(), expected);
+            assert!(flag.read_uint().is_err());
+        }
+        assert!(Value::default().read_uint().is_err());
+        assert_eq!(Value::default().read_bool(), None);
     }
 }

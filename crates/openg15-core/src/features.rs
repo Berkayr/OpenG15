@@ -104,9 +104,137 @@ pub fn fields(line: &str) -> std::collections::BTreeMap<&str, &str> {
         .collect()
 }
 
+#[cfg(any(windows, test))]
+#[derive(Default)]
+pub struct BatteryInfo {
+    health: Option<u32>,
+    cycles: Option<u32>,
+    capacity: Option<u32>,
+    status: Option<&'static str>,
+    ac: Option<bool>,
+}
+
+#[cfg(any(windows, test))]
+impl BatteryInfo {
+    pub fn from_values(
+        full: Option<u32>,
+        designed: Option<u32>,
+        cycles: Option<u32>,
+        capacity: Option<u32>,
+        charging: Option<bool>,
+        discharging: Option<bool>,
+        ac: Option<bool>,
+    ) -> Self {
+        let valid = |value: Option<u32>| value.filter(|v| *v != u32::MAX);
+        let health = valid(full)
+            .zip(valid(designed))
+            .filter(|&(_, d)| d > 0)
+            .map(|(f, d)| ((u64::from(f) * 100 + u64::from(d) / 2) / u64::from(d)).min(100) as u32);
+        let capacity = capacity.filter(|v| *v <= 100);
+        let status = if charging == Some(true) {
+            Some("Charging")
+        } else if discharging == Some(true) || ac == Some(false) {
+            Some("Discharging")
+        } else if charging == Some(false) && ac == Some(true) {
+            Some(if capacity == Some(100) {
+                "Full"
+            } else {
+                "Not_charging"
+            })
+        } else {
+            None
+        };
+        Self {
+            health,
+            cycles: valid(cycles),
+            capacity,
+            status,
+            ac,
+        }
+    }
+
+    pub fn available(&self) -> bool {
+        self.health.is_some()
+            || self.cycles.is_some()
+            || self.capacity.is_some()
+            || self.status.is_some()
+            || self.ac.is_some()
+    }
+
+    pub fn fields(&self) -> String {
+        let display = |value: Option<u32>| value.map_or("-".into(), |v| v.to_string());
+        format!(
+            "health={} cycles={} capacity={} status={} ac={}",
+            display(self.health),
+            display(self.cycles),
+            display(self.capacity),
+            self.status.unwrap_or("-"),
+            display(self.ac.map(u32::from))
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn battery_percentages_and_status() {
+        let battery = BatteryInfo::from_values(
+            Some(47000),
+            Some(50000),
+            Some(126),
+            Some(78),
+            Some(false),
+            Some(false),
+            Some(true),
+        );
+        assert!(battery.available());
+        assert_eq!(
+            battery.fields(),
+            "health=94 cycles=126 capacity=78 status=Not_charging ac=1"
+        );
+        let battery = BatteryInfo::from_values(
+            Some(476),
+            Some(500),
+            Some(0),
+            Some(100),
+            Some(false),
+            Some(false),
+            Some(true),
+        );
+        assert_eq!(
+            battery.fields(),
+            "health=95 cycles=0 capacity=100 status=Full ac=1"
+        );
+        let battery = BatteryInfo::from_values(
+            Some(100),
+            Some(0),
+            Some(u32::MAX),
+            Some(255),
+            Some(true),
+            Some(false),
+            Some(true),
+        );
+        assert_eq!(
+            battery.fields(),
+            "health=- cycles=- capacity=- status=Charging ac=1"
+        );
+        let battery = BatteryInfo::from_values(
+            Some(550),
+            Some(500),
+            None,
+            Some(21),
+            Some(false),
+            Some(true),
+            Some(false),
+        );
+        assert_eq!(
+            battery.fields(),
+            "health=100 cycles=- capacity=21 status=Discharging ac=0"
+        );
+        assert!(!BatteryInfo::default().available());
+    }
+
     #[test]
     fn feature_requests() {
         for line in [

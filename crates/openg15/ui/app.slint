@@ -393,10 +393,11 @@ component Option inherits Rectangle {
     in property <string> detail;
     in property <bool> on;
     callback toggled();
-    height: 54px;
+    min-height: max(54px, option-body.min-height + 12px);
+    vertical-stretch: 0;
     border-radius: 10px;
     background: Theme.soft;
-    HorizontalLayout {
+    option-body := HorizontalLayout {
         padding-left: 11px;
         padding-right: 11px;
         spacing: 10px;
@@ -405,6 +406,7 @@ component Option inherits Rectangle {
             spacing: 2px;
             Text {
                 text: root.title;
+                wrap: word-wrap;
                 font-size: 13px;
                 font-weight: 600;
                 color: Theme.text;
@@ -419,7 +421,7 @@ component Option inherits Rectangle {
         Rectangle {
             width: 38px;
             height: 22px;
-            y: (54px - 22px) / 2;
+            y: (root.height - 22px) / 2;
             border-radius: 11px;
             background: root.on ? Theme.accent : (Theme.dark ? #3a3f49 : #c9ced6);
             Rectangle {
@@ -468,11 +470,28 @@ component Choices inherits Rectangle {
     }
 }
 
+component PageScroll inherits ScrollView {
+    in property <length> page-padding: 26px;
+    in property <length> page-padding-top: page-padding;
+    in property <length> page-spacing: 18px;
+    content-width: self.width - 14px;
+    content-height: max(self.height, body.min-height);
+    horizontal-scrollbar-policy: always-off;
+    body := VerticalLayout {
+        width: parent.content-width;
+        height: parent.content-height;
+        padding: root.page-padding;
+        padding-top: root.page-padding-top;
+        spacing: root.page-spacing;
+        @children
+    }
+}
+
 export component AppWindow inherits Window {
     title: @tr("OpenG15");
     preferred-width: 1180px;
-    preferred-height: 760px;
-    min-width: 960px;
+    preferred-height: 788px;
+    min-width: 900px;
     min-height: 600px;
     background: Theme.bg;
     default-font-size: 14px;
@@ -513,6 +532,8 @@ export component AppWindow inherits Window {
     in property <bool> cap-health;
     in property <bool> cap-charge;
     in property <bool> cap-power;
+    in property <bool> power-managed-by-thermald;
+    in property <bool> power-managed-by-firmware;
     in property <bool> cap-kbd;
     in property <bool> cap-timeout;
     in property <bool> cap-fnlock;
@@ -522,6 +543,7 @@ export component AppWindow inherits Window {
     in property <string> battery-capacity: "–";
     in property <int> battery-status;
     in property <bool> on-ac;
+    in property <bool> on-ac-known: true;
     in-out property <int> charge-start: 75;
     in-out property <int> charge-stop: 80;
     in property <bool> standard-charge;
@@ -620,8 +642,10 @@ export component AppWindow inherits Window {
     callback start-with-system-changed(bool);
 
     HorizontalLayout {
+        x: 0px; y: 0px;
+        width: root.width; height: root.height;
         Rectangle {
-            width: 224px;
+            width: root.width < 1000px ? 180px : 224px;
             background: Theme.side;
             VerticalLayout {
                 padding: 14px;
@@ -660,11 +684,11 @@ export component AppWindow inherits Window {
         }
 
         Rectangle {
-            VerticalLayout {
+            PageScroll {
                 visible: root.page == 0;
-                padding: 26px;
-                padding-top: 24px;
-                spacing: 12px;
+                page-padding: root.width < 1000px ? 16px : 26px;
+                page-padding-top: 24px;
+                page-spacing: 12px;
                 HorizontalLayout {
                     VerticalLayout {
                         spacing: 3px;
@@ -702,7 +726,7 @@ export component AppWindow inherits Window {
                 ScrollView {
                     height: 148px;
                     vertical-stretch: 0;
-                    content-width: max(self.width, root.mode-count * 164px);
+                    content-width: max(self.width, root.mode-count * 160px);
                     content-height: 148px;
                     vertical-scrollbar-policy: always-off;
                     HorizontalLayout {
@@ -725,9 +749,12 @@ export component AppWindow inherits Window {
                     spacing: 16px;
                     Card {
                         horizontal-stretch: 1.25;
+                        min-width: 280px;
+                        preferred-width: 1px;
                         title: @tr("Last 10 minutes");
                         note: @tr("CPU and GPU temperatures");
                         chart := Chart {
+                            min-height: 112px;
                             vertical-stretch: 1;
                             plot-min: root.plot-min;
                             cpu-path: root.cpu-path;
@@ -757,6 +784,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         CurveChart {
+                            min-height: 110px;
                             vertical-stretch: 1;
                             curve-path: root.curves[root.active-mode].line;
                             area-path: root.curves[root.active-mode].area;
@@ -771,6 +799,8 @@ export component AppWindow inherits Window {
 
                     Card {
                         horizontal-stretch: 1;
+                        min-width: 300px;
+                        preferred-width: 1px;
                         title: @tr("Now");
                         note: @tr("Updates every 2 s");
                         GridLayout {
@@ -818,6 +848,7 @@ export component AppWindow inherits Window {
                                 padding-right: 11px;
                                 Text {
                                     text: root.gpu-asleep ? @tr("GPU asleep when idle (battery friendly)") : @tr("GPU active");
+                                    wrap: word-wrap;
                                     font-size: 13px;
                                     color: Theme.text;
                                     vertical-alignment: center;
@@ -918,10 +949,10 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            VerticalLayout {
+            PageScroll {
                 visible: root.page == 1 && root.editing;
-                padding: 26px;
-                spacing: 12px;
+                page-padding: root.width < 1000px ? 16px : 26px;
+                page-spacing: 12px;
                 Text { text: @tr("Edit fan mode"); font-size: 22px; font-weight: 700; color: Theme.text; }
                 Card {
                     title: @tr("Mode name");
@@ -980,10 +1011,10 @@ export component AppWindow inherits Window {
                     Button { text: @tr("Cancel"); clicked => { root.cancel-editor(); } }
                 }
             }
-            VerticalLayout {
+            PageScroll {
                 visible: root.page == 3;
-                padding: 26px;
-                spacing: 18px;
+                page-padding: root.width < 1000px ? 16px : 26px;
+                page-spacing: 18px;
                 HorizontalLayout {
                     Text { text: @tr("Auto switch"); font-size: 22px; font-weight: 700; color: Theme.text; }
                     Choices {
@@ -1029,39 +1060,41 @@ export component AppWindow inherits Window {
                     }
                 }
                 if root.rule-error: Text { text: @tr("Could not change rule. Check the process name and service."); color: #d9822b; wrap: word-wrap; }
-                ScrollView {
-                    vertical-stretch: 1;
-                    content-width: self.width - 14px;
-                    content-height: rule-list.min-height;
-                    horizontal-scrollbar-policy: always-off;
-                    rule-list := VerticalLayout {
-                        spacing: 6px;
-                        for rule in root.rules: Rectangle {
-                            height: 44px;
-                            opacity: root.smart ? 1 : 0.55;
-                            border-radius: 10px;
-                            background: Theme.card;
-                            HorizontalLayout {
-                                padding: 8px; spacing: 8px;
-                                Text { text: rule.app; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                                Text { text: root.mode-info(rule.mode).title; width: 220px; color: Theme.accent; vertical-alignment: center; overflow: elide; }
-                                Button { text: @tr("Delete"); width: 110px; clicked => { root.delete-rule(rule.app); } }
-                            }
-                        }
-                    }
-                }
                 Option {
                     title: @tr("Switch to Battery when unplugged");
                     on: root.battery-rule;
                     opacity: root.smart ? 1 : 0.55;
                     toggled => { root.battery-changed(!root.battery-rule); }
                 }
+                VerticalLayout {
+                    vertical-stretch: 0;
+                    spacing: 6px;
+                    for rule in root.rules: Rectangle {
+                        height: 44px;
+                        opacity: root.smart ? 1 : 0.55;
+                        border-radius: 10px;
+                        background: Theme.card;
+                        HorizontalLayout {
+                            padding: 8px; spacing: 8px;
+                            Text { text: rule.app; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                            Text { text: root.mode-info(rule.mode).title; width: 220px; color: Theme.accent; vertical-alignment: center; overflow: elide; }
+                            Button { text: @tr("Delete"); width: 110px; clicked => { root.delete-rule(rule.app); } }
+                        }
+                    }
+                }
+
+                Rectangle { vertical-stretch: 1; }
             }
-            VerticalLayout {
+            PageScroll {
                 visible: root.page == 2;
-                padding: 26px; spacing: 18px;
+                page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 18px;
                 Text { text: @tr("Performance"); font-size: 22px; font-weight: 700; color: Theme.text; }
-                if !root.cap-power: Text { text: @tr("CPU power controls are unavailable on this machine."); color: Theme.muted; wrap: word-wrap; }
+                if !root.cap-power: Text {
+                    text: root.power-managed-by-firmware ? @tr("CPU power is managed by the laptop firmware on this system.")
+                        : root.power-managed-by-thermald ? @tr("CPU power is managed by thermald on this system.")
+                        : @tr("CPU power controls are unavailable on this machine.");
+                    color: Theme.muted; wrap: word-wrap;
+                }
                 if root.cap-power: Card {
                     vertical-stretch: 0;
                     title: @tr("CPU power");
@@ -1085,9 +1118,9 @@ export component AppWindow inherits Window {
                 if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
                 Rectangle { vertical-stretch: 1; }
             }
-            VerticalLayout {
+            PageScroll {
                 visible: root.page == 4;
-                padding: 26px; spacing: 14px;
+                page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 14px;
                 Text { text: @tr("Health"); font-size: 22px; font-weight: 700; color: Theme.text; }
                 if !root.cap-health: Text { text: @tr("Battery information is unavailable on this machine."); color: Theme.muted; }
                 if root.cap-health: Card {
@@ -1098,7 +1131,7 @@ export component AppWindow inherits Window {
                         Stat { label: @tr("Charge"); value: root.battery-capacity; unit: "%"; fraction: root.battery-capacity.to-float() / 100; bar: Theme.gpu; }
                     }
                     Text { text: root.battery-health == "–" ? @tr("Battery health is unavailable") : root.battery-health.to-float() >= 80 ? @tr("Battery health is good") : @tr("Battery capacity has declined"); color: Theme.text; }
-                    Text { text: (root.on-ac ? @tr("AC connected") : @tr("On battery")) + " · " + (root.battery-status == 1 ? @tr("Charging") : root.battery-status == 2 ? @tr("Discharging") : root.battery-status == 3 ? @tr("Full") : root.battery-status == 4 ? @tr("Not charging") : @tr("Unknown")); color: Theme.muted; }
+                    Text { text: (!root.on-ac-known ? @tr("Unknown") : root.on-ac ? @tr("AC connected") : @tr("On battery")) + " · " + (root.battery-status == 1 ? @tr("Charging") : root.battery-status == 2 ? @tr("Discharging") : root.battery-status == 3 ? @tr("Full") : root.battery-status == 4 ? @tr("Not charging") : @tr("Unknown")); color: Theme.muted; }
                 }
                 if root.cap-charge: Card {
                     vertical-stretch: 0; title: @tr("Charge limit");
@@ -1119,19 +1152,16 @@ export component AppWindow inherits Window {
                     Button { text: @tr("Apply charge limit"); clicked => { root.feature-command("charge start=" + root.charge-start + " stop=" + root.charge-stop); } }
                 }
                 Card {
+                    vertical-stretch: 0;
                     title: @tr("Live temperatures and fans");
-                    ScrollView {
-                        content-height: readings.min-height;
-                        readings := VerticalLayout {
-                            for reading in root.sensor-lines: Text { text: reading; color: Theme.text; }
-                        }
-                    }
+                    for reading in root.sensor-lines: Text { text: reading; color: Theme.text; }
                 }
                 if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
+                Rectangle { vertical-stretch: 1; }
             }
-            VerticalLayout {
+            PageScroll {
                 visible: root.page == 5;
-                padding: 26px; spacing: 18px;
+                page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 18px;
                 Text { text: @tr("Keyboard lights"); font-size: 22px; font-weight: 700; color: Theme.text; }
                 if !root.cap-kbd && !root.cap-timeout && !root.cap-fnlock: Text { text: @tr("Keyboard controls are unavailable on this machine."); color: Theme.muted; }
                 if root.cap-kbd: Card {
@@ -1159,10 +1189,10 @@ export component AppWindow inherits Window {
                 if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
                 Rectangle { vertical-stretch: 1; }
             }
-            VerticalLayout {
+            PageScroll {
                 visible: root.page == 6;
-                padding: 26px;
-                spacing: 18px;
+                page-padding: root.width < 1000px ? 16px : 26px;
+                page-spacing: 18px;
                 Text { text: @tr("Settings"); font-size: 22px; font-weight: 700; color: Theme.text; }
                 Card {
                     vertical-stretch: 0;

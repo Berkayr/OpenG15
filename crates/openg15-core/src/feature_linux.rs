@@ -1,8 +1,10 @@
 use crate::features::{Command, TIMEOUTS};
 use std::{
+    cell::{Cell, RefCell},
     fs, io,
     io::Write,
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 
 const BAT: &str = "sys/class/power_supply/BAT0";
@@ -10,10 +12,27 @@ const RAPL: &str = "sys/class/powercap/intel-rapl:0";
 const RAPL_MMIO: &str = "sys/class/powercap/intel-rapl-mmio:0";
 const LED: &str = "sys/class/leds/dell::kbd_backlight";
 const BIOS: &str = "sys/class/firmware-attributes/dell-wmi-sysman";
+const POWER_PROBE_DELAY: Duration = Duration::from_secs(10);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FirmwareManagement {
+    Unmanaged,
+    Detected,
+    Persisted,
+}
+
+#[derive(Clone, Copy)]
+struct PowerProbe {
+    target: u64,
+    deadline: Instant,
+}
 
 pub struct Features {
     root: PathBuf,
-    firmware: Option<FirmwarePower>,
+    state: PathBuf,
+    firmware: RefCell<Option<FirmwarePower>>,
+    firmware_management: Cell<FirmwareManagement>,
+    power_probe: Cell<Option<PowerProbe>>,
 }
 
 fn read(path: &Path) -> Option<String> {
@@ -58,17 +77,17 @@ struct FirmwarePower {
     path: PathBuf,
     pl1: u64,
     pl2: u64,
-    ceiling: u64,
+    preset: u8,
     boot: String,
 }
 
 impl FirmwarePower {
-    fn load(root: &Path, state: &Path, current: (u64, u64)) -> io::Result<Self> {
+    fn capture(root: &Path, state: &Path, current: (u64, u64)) -> io::Result<Self> {
         let path = state.with_extension("rapl-firmware");
         let boot = read(&root.join("proc/sys/kernel/random/boot_id")).unwrap_or_else(|| "-".into());
         let mut pl1 = current.0;
         let mut pl2 = current.1;
-        let mut applied = None;
+        let mut preset = 1;
         match fs::read_to_string(&path) {
             Ok(text) => {
                 let mut fields = text.split_whitespace();
@@ -97,77 +116,266 @@ impl FirmwarePower {
                         .ok_or_else(invalid)?;
                     let saved_boot = fields.next().ok_or_else(invalid)?;
                     if saved_boot == boot && (previous == current.0 || target == current.0) {
-                        applied = Some((current.0, current.0));
+                        pl1 = old_pl1;
+                        pl2 = old_pl2;
+                        preset = 0;
                     }
                 }
-                pl1 = if applied.is_some() {
-                    old_pl1
-                } else {
-                    old_pl1.max(current.0)
-                };
-                pl2 = old_pl2.max(current.1);
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(e) => return Err(e),
         }
-        let mmio = number(&root.join(RAPL_MMIO).join("constraint_0_power_limit_uw")).unwrap_or(pl1);
-        let firmware = Self {
+        Ok(Self {
             path,
-            pl1,
+            pl1: pl1.min(pl2),
             pl2,
-            ceiling: pl1.max(mmio).min(115_000_000),
+            preset,
             boot,
-        };
-        firmware.save(applied)?;
-        Ok(firmware)
+        })
+    }
+
+    fn follow(&mut self, (pl1, pl2): (u64, u64)) -> io::Result<()> {
+        if self.preset == 1 && (self.pl1, self.pl2) != (pl1.min(pl2), pl2) {
+            let old = (self.pl1, self.pl2);
+            (self.pl1, self.pl2) = (pl1.min(pl2), pl2);
+            if let Err(e) = self.save(None) {
+                (self.pl1, self.pl2) = old;
+                return Err(e);
+            }
+        }
+        Ok(())
     }
 
     fn save(&self, applied: Option<(u64, u64)>) -> io::Result<()> {
-        if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent)?;
-        }
         let mut text = format!("{} {}\n", self.pl1, self.pl2);
         if let Some((previous, target)) = applied {
             text.push_str(&format!("{previous} {target} {}\n", self.boot));
         }
-        let tmp = self.path.with_extension("rapl-firmware.tmp");
-        let mut file = fs::File::create(&tmp)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        fs::rename(tmp, &self.path)?;
-        if let Some(parent) = self.path.parent() {
-            fs::File::open(if parent.as_os_str().is_empty() {
-                Path::new(".")
-            } else {
-                parent
-            })?
-            .sync_all()?;
-        }
-        Ok(())
+        save_power_file(&self.path, &text)
     }
+}
+
+fn save_power_file(path: &Path, text: &str) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut tmp = path.as_os_str().to_os_string();
+    tmp.push(".tmp");
+    let mut file = fs::File::create(&tmp)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    fs::rename(tmp, path)?;
+    if let Some(parent) = path.parent() {
+        fs::File::open(if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        })?
+        .sync_all()?;
+    }
+    Ok(())
 }
 
 impl Features {
     pub fn new(root: &Path, state: &Path) -> Self {
-        let path = |i| {
-            root.join(RAPL)
-                .join(format!("constraint_{i}_power_limit_uw"))
-        };
-        let firmware = number(&path(0))
-            .zip(number(&path(1)))
-            .filter(|&(pl1, pl2)| pl1 > 0 && pl2 > 0 && writable(&path(0)) && writable(&path(1)))
-            .and_then(|current| match FirmwarePower::load(root, state, current) {
-                Ok(firmware) => Some(firmware),
-                Err(e) => {
-                    eprintln!("openg15d: cannot preserve RAPL firmware reference: {e}");
-                    None
-                }
-            });
-        Self {
+        let features = Self {
             root: root.into(),
-            firmware,
+            state: state.into(),
+            firmware: RefCell::new(None),
+            firmware_management: Cell::new(
+                if read(&state.with_file_name("power-managed")).as_deref() == Some("firmware") {
+                    FirmwareManagement::Persisted
+                } else {
+                    FirmwareManagement::Unmanaged
+                },
+            ),
+            power_probe: Cell::new(None),
+        };
+        // Only recover an interrupted write here. A fresh reference is taken lazily.
+        if features.power_why().is_none()
+            && read(&state.with_extension("rapl-firmware"))
+                .is_some_and(|text| text.split_whitespace().count() == 5)
+            && let Some(current) = features.power_limits()
+            && let Ok(firmware) = FirmwarePower::capture(root, state, current)
+            && firmware.preset != 1
+        {
+            features.firmware.replace(Some(firmware));
+        }
+        features
+    }
+
+    fn power_limits(&self) -> Option<(u64, u64)> {
+        let pl1 = number(&self.path(RAPL, "constraint_0_power_limit_uw"))?;
+        let pl2 = number(&self.path(RAPL, "constraint_1_power_limit_uw"))?;
+        (pl1 > 0 && pl2 > 0).then_some((pl1, pl2))
+    }
+
+    fn thermald(&self) -> bool {
+        let running = fs::read_dir(self.root.join("proc"))
+            .ok()
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .as_encoded_bytes()
+                    .iter()
+                    .all(u8::is_ascii_digit)
+            })
+            .any(|entry| read(&entry.path().join("comm")).as_deref() == Some("thermald"));
+        // A fake root must never query the host's systemd instance.
+        let systemctl = if self.root == Path::new("/") {
+            PathBuf::from("systemctl")
+        } else {
+            self.root.join("usr/bin/systemctl")
+        };
+        running
+            || std::process::Command::new(systemctl)
+                .args(["is-active", "--quiet", "thermald.service"])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success())
+    }
+
+    fn power_available(&self) -> bool {
+        let Some(current) = self.power_limits() else {
+            return false;
+        };
+        writable(&self.path(RAPL, "constraint_0_power_limit_uw"))
+            && writable(&self.path(RAPL, "constraint_1_power_limit_uw"))
+            && (self.firmware.borrow().is_some()
+                || FirmwarePower::capture(&self.root, &self.state, current).is_ok())
+    }
+
+    fn power_why(&self) -> Option<&'static str> {
+        if self.firmware_management.get() != FirmwareManagement::Unmanaged {
+            Some("firmware")
+        } else if self.thermald() {
+            // A known manager can change PL1, so this probe cannot identify firmware.
+            self.power_probe.set(None);
+            Some("thermald")
+        } else {
+            None
         }
     }
+
+    fn persist_firmware_management(&self) -> io::Result<()> {
+        save_power_file(&self.state.with_file_name("power-managed"), "firmware\n")?;
+        self.firmware_management.set(FirmwareManagement::Persisted);
+        Ok(())
+    }
+
+    pub fn follow_power_reference(&self) -> io::Result<()> {
+        self.follow_power_reference_at(Instant::now())
+    }
+
+    fn follow_power_reference_at(&self, now: Instant) -> io::Result<()> {
+        match self.firmware_management.get() {
+            FirmwareManagement::Detected => return self.persist_firmware_management(),
+            FirmwareManagement::Persisted => return Ok(()),
+            FirmwareManagement::Unmanaged => {}
+        }
+        if self.firmware.borrow().is_none() {
+            return Ok(());
+        }
+        if self.power_why().is_some() {
+            return Ok(());
+        }
+        if let Some(probe) = self.power_probe.get() {
+            if now < probe.deadline {
+                return Ok(());
+            }
+            let Some(pl1) =
+                number(&self.path(RAPL, "constraint_0_power_limit_uw")).filter(|v| *v > 0)
+            else {
+                return Ok(());
+            };
+            self.power_probe.set(None);
+            if pl1 != probe.target {
+                eprintln!(
+                    "openg15d: PL1 reverted from {} to {pl1}; disabling CPU power presets",
+                    probe.target
+                );
+                self.firmware_management.set(FirmwareManagement::Detected);
+                self.firmware.replace(None);
+                return self.persist_firmware_management();
+            }
+        }
+        if let Some(firmware) = self.firmware.borrow_mut().as_mut()
+            && let Some(current) = self.power_limits()
+        {
+            firmware.follow(current)?;
+        }
+        Ok(())
+    }
+
+    fn apply_power(&self, preset: u8) -> io::Result<()> {
+        self.follow_power_reference()?;
+        if self.power_why().is_some() {
+            return Err(io::Error::other("CPU power is managed"));
+        }
+        let current = self
+            .power_limits()
+            .ok_or_else(|| io::Error::other("RAPL limits unavailable"))?;
+        let mut reference = self.firmware.borrow_mut();
+        let had_reference = reference.is_some();
+        if !had_reference {
+            *reference = Some(FirmwarePower::capture(&self.root, &self.state, current)?);
+        }
+        let firmware = reference.as_mut().unwrap();
+        let was_balanced = firmware.preset == 1;
+        if preset == 1 && was_balanced {
+            // Balanced does not take ownership of limits set by firmware or another service.
+            if !had_reference {
+                *reference = None;
+            }
+            return Ok(());
+        }
+        let mmio =
+            number(&self.path(RAPL_MMIO, "constraint_0_power_limit_uw")).unwrap_or(firmware.pl1);
+        let pl2 = if preset == 1 { firmware.pl2 } else { current.1 };
+        let pl1 = match preset {
+            0 => 55_000_000.min(firmware.pl1),
+            1 => firmware.pl1,
+            _ => firmware.pl1.max(mmio).min(115_000_000),
+        }
+        .min(pl2)
+        .min(firmware.pl2);
+        let mut writes = Vec::new();
+        for (i, old, target) in [(0, current.0, pl1), (1, current.1, pl2)] {
+            if old != target {
+                writes.push((
+                    self.path(RAPL, &format!("constraint_{i}_power_limit_uw")),
+                    target.to_string(),
+                ));
+            }
+        }
+        if pl1 > current.1 {
+            writes.reverse();
+        }
+        if !writes.is_empty() {
+            // Record both values before the write to recover interrupted transitions.
+            firmware.save(Some((current.0, pl1)))?;
+            transaction(&writes)?;
+            self.power_probe.set(Some(PowerProbe {
+                target: pl1,
+                deadline: Instant::now() + POWER_PROBE_DELAY,
+            }));
+        }
+        firmware.preset = preset;
+        if !had_reference && was_balanced && writes.is_empty() {
+            *reference = None;
+        } else if preset == 1
+            && let Err(e) = firmware.save(None)
+        {
+            // The pre-write journal still describes a recoverable transition.
+            eprintln!("openg15d: clear RAPL transition: {e}");
+        }
+        Ok(())
+    }
+
     fn path(&self, dir: &str, name: &str) -> PathBuf {
         self.root.join(dir).join(name)
     }
@@ -200,6 +408,7 @@ impl Features {
         .all(|n| writable(&self.path(BAT, n)))
             && read(&self.path(BAT, "charge_types"))
                 .is_some_and(|s| s.contains("Custom") || s.contains("Standard"));
+        let power_why = self.power_why();
         let timeout_options = |name| {
             let options = self.options(name);
             TIMEOUTS
@@ -210,10 +419,10 @@ impl Features {
                 .join(",")
         };
         format!(
-            "ok caps health={} charge={} power={} kbd={} timeout={} fnlock={} gmode=1 acopts={} battopts={}",
+            "ok caps health={} charge={} power={} kbd={} timeout={} fnlock={} gmode=1 acopts={} battopts={}{}",
             u8::from(self.path(BAT, "capacity").exists()),
             u8::from(charge),
-            u8::from(self.firmware.is_some()),
+            u8::from(power_why.is_none() && self.power_available()),
             u8::from(
                 writable(&self.path(LED, "brightness"))
                     && number(&self.path(LED, "max_brightness")) == Some(2)
@@ -226,7 +435,12 @@ impl Features {
             ),
             u8::from(self.attr_supported("FnLock")),
             timeout_options("KbdBacklightTimeoutAc"),
-            timeout_options("KbdBacklightTimeoutBatt")
+            timeout_options("KbdBacklightTimeoutBatt"),
+            match power_why {
+                Some("firmware") => " powerwhy=firmware",
+                Some("thermald") => " powerwhy=thermald",
+                _ => "",
+            }
         )
     }
     pub fn info(&self) -> String {
@@ -301,20 +515,7 @@ impl Features {
                 writes.push((self.path(BAT, "charge_types"), "Standard".into()))
             }
             Command::Power(preset @ 0..=2) if supported("power") => {
-                let firmware = self.firmware.as_ref().unwrap();
-                let pl1 = match preset {
-                    0 => 55_000_000.min(firmware.pl1),
-                    1 => firmware.pl1,
-                    _ => firmware.ceiling,
-                };
-                let path = self.path(RAPL, "constraint_0_power_limit_uw");
-                if number(&path) == Some(pl1) {
-                    return Ok(());
-                }
-                let previous = number(&path).ok_or_else(invalid)?;
-                // Record both values before the write, so an interrupted transition can be recognized.
-                firmware.save(Some((previous, pl1)))?;
-                return transaction(&[(path, pl1.to_string())]);
+                return self.apply_power(*preset);
             }
             Command::Keyboard(level @ 0..=2) if supported("kbd") => {
                 writes.push((self.path(LED, "brightness"), level.to_string()))
@@ -344,20 +545,20 @@ impl Features {
 }
 impl Drop for Features {
     fn drop(&mut self) {
-        if let Some(firmware) = &self.firmware {
-            let mut restored = true;
-            for (i, value) in [(0, firmware.pl1), (1, firmware.pl2)] {
-                let path = self.path(RAPL, &format!("constraint_{i}_power_limit_uw"));
-                if number(&path) != Some(value)
-                    && let Err(e) = fs::write(path, value.to_string())
-                {
-                    restored = false;
-                    eprintln!("openg15d: restore RAPL: {e}");
-                }
+        let result = self.follow_power_reference().and_then(|()| {
+            if self
+                .firmware
+                .borrow()
+                .as_ref()
+                .is_some_and(|f| f.preset != 1)
+                && self.power_why().is_none()
+            {
+                self.apply_power(1)?;
             }
-            if restored && let Err(e) = firmware.save(None) {
-                eprintln!("openg15d: save RAPL firmware reference: {e}");
-            }
+            Ok(())
+        });
+        if let Err(e) = result {
+            eprintln!("openg15d: restore RAPL: {e}");
         }
     }
 }
@@ -481,6 +682,218 @@ mod tests {
     }
 
     #[test]
+    fn boot_transients_balanced_changes_and_thermald() {
+        let root = std::env::temp_dir().join(format!("openg15-transient-{}", std::process::id()));
+        let write = |path: &str, value: &str| {
+            let path = root.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, value).unwrap();
+        };
+        let pl1 = format!("{RAPL}/constraint_0_power_limit_uw");
+        let pl2 = format!("{RAPL}/constraint_1_power_limit_uw");
+        let mmio = format!("{RAPL_MMIO}/constraint_0_power_limit_uw");
+        let state = root.join("settings");
+        let reference = state.with_extension("rapl-firmware");
+        write(&pl1, "200000000");
+        write(&pl2, "191000000");
+        write(&mmio, "55000000");
+        let features = Features::new(&root, &state);
+        assert!(!reference.exists());
+        features.apply(&Command::Power(1)).unwrap();
+        assert!(!reference.exists());
+        assert_eq!(number(&root.join(&pl1)), Some(200_000_000));
+        write(&pl1, "85000000");
+        write(&mmio, "115000000");
+        write("settings.rapl-firmware", "191000000 191000000");
+        features.apply(&Command::Power(0)).unwrap();
+        assert_eq!(number(&root.join(&pl1)), Some(55_000_000));
+        features.apply(&Command::Power(1)).unwrap();
+        assert_eq!(number(&root.join(&pl1)), Some(85_000_000));
+        features
+            .follow_power_reference_at(features.power_probe.get().unwrap().deadline)
+            .unwrap();
+        write(&pl1, "75000000");
+        features.follow_power_reference().unwrap();
+        assert_eq!(read(&reference).unwrap(), "75000000 191000000");
+        features.apply(&Command::Power(2)).unwrap();
+        assert_eq!(number(&root.join(&pl1)), Some(115_000_000));
+        features.apply(&Command::Power(1)).unwrap();
+        assert_eq!(number(&root.join(&pl1)), Some(75_000_000));
+        features
+            .follow_power_reference_at(features.power_probe.get().unwrap().deadline)
+            .unwrap();
+        write(&pl1, "200000000");
+        features.follow_power_reference().unwrap();
+        assert_eq!(read(&reference).unwrap(), "191000000 191000000");
+        write(&pl1, "85000000");
+        use std::os::unix::fs::PermissionsExt;
+        for (path, value) in [
+            (
+                "usr/bin/systemctl",
+                "#!/bin/sh\ntest \"$*\" = 'is-active --quiet thermald.service'\n",
+            ),
+            ("proc/123/comm", "thermald\n"),
+        ] {
+            write(path, value);
+            if path == "usr/bin/systemctl" {
+                fs::set_permissions(root.join(path), fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            let caps = features.caps();
+            assert!(caps.contains("power=0"));
+            assert!(caps.contains("powerwhy=thermald"));
+            assert!(caps.contains("gmode=1"));
+            assert!(features.apply(&Command::Power(0)).is_err());
+            features.follow_power_reference().unwrap();
+            assert_eq!(read(&reference).unwrap(), "191000000 191000000");
+            assert_eq!(number(&root.join(&pl1)), Some(85_000_000));
+            let managed = Features::new(&root, &state);
+            assert!(managed.apply(&Command::Power(2)).is_err());
+            managed.follow_power_reference().unwrap();
+            drop(managed);
+            assert_eq!(read(&reference).unwrap(), "191000000 191000000");
+            fs::remove_file(root.join(path)).unwrap();
+        }
+        features.apply(&Command::Power(0)).unwrap();
+        write("proc/123/comm", "thermald");
+        write(&pl1, "85000000");
+        let before = fs::read(&reference).unwrap();
+        features
+            .follow_power_reference_at(features.power_probe.get().unwrap().deadline)
+            .unwrap();
+        assert!(features.caps().contains("powerwhy=thermald"));
+        assert!(!state.with_file_name("power-managed").exists());
+        assert_eq!(fs::read(&reference).unwrap(), before);
+        drop(features);
+        assert_eq!(number(&root.join(&pl1)), Some(85_000_000));
+        assert_eq!(fs::read(&reference).unwrap(), before);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn firmware_reverts_power_presets() {
+        let root = std::env::temp_dir().join(format!("openg15-power-probe-{}", std::process::id()));
+        let rapl = root.join(RAPL);
+        let mmio = root.join(RAPL_MMIO);
+        fs::create_dir_all(&rapl).unwrap();
+        fs::create_dir_all(&mmio).unwrap();
+        let pl1 = rapl.join("constraint_0_power_limit_uw");
+        let pl2 = rapl.join("constraint_1_power_limit_uw");
+        fs::write(&pl2, "191000000").unwrap();
+        fs::write(mmio.join("constraint_0_power_limit_uw"), "115000000").unwrap();
+        let state = root.join("settings");
+        let marker = state.with_file_name("power-managed");
+        let reference = state.with_extension("rapl-firmware");
+        for (preset, target, reverted) in [
+            (0, 55_000_000, 85_000_000),
+            (2, 115_000_000, 85_000_000),
+            (1, 85_000_000, 95_000_000),
+        ] {
+            fs::write(&pl1, "85000000").unwrap();
+            let features = Features::new(&root, &state);
+            assert!(features.caps().contains("power=1"));
+            if preset == 1 {
+                features.apply(&Command::Power(0)).unwrap();
+                let probe = features.power_probe.get().unwrap();
+                features.follow_power_reference_at(probe.deadline).unwrap();
+                assert!(features.power_probe.get().is_none());
+            }
+            features.apply(&Command::Power(preset)).unwrap();
+            assert_eq!(number(&pl1), Some(target));
+            let probe = features.power_probe.get().unwrap();
+            let before = fs::read(&reference).unwrap();
+            let modified = fs::metadata(&reference).unwrap().modified().unwrap();
+            fs::write(&pl1, reverted.to_string()).unwrap();
+            features
+                .follow_power_reference_at(probe.deadline - Duration::from_secs(2))
+                .unwrap();
+            assert!(features.caps().contains("power=1"));
+            assert!(!marker.exists());
+            assert_eq!(fs::read(&reference).unwrap(), before);
+            if preset == 0 {
+                // A failed marker write must still disable presets and be retried.
+                let tmp = marker.with_extension("tmp");
+                fs::create_dir(&tmp).unwrap();
+                assert!(features.follow_power_reference_at(probe.deadline).is_err());
+                assert!(features.caps().contains("powerwhy=firmware"));
+                assert!(features.apply(&Command::Power(2)).is_err());
+                fs::remove_dir(tmp).unwrap();
+            }
+            features.follow_power_reference_at(probe.deadline).unwrap();
+            assert_eq!(read(&marker).as_deref(), Some("firmware"));
+            let caps = features.caps();
+            assert!(caps.contains("power=0"));
+            assert!(caps.contains("powerwhy=firmware"));
+            assert!(caps.contains("gmode=1"));
+            for preset in 0..=2 {
+                assert!(features.apply(&Command::Power(preset)).is_err());
+            }
+            // A different external limit must survive both shutdown and restart.
+            fs::write(&pl1, "100000000").unwrap();
+            features.follow_power_reference().unwrap();
+            drop(features);
+            let restarted = Features::new(&root, &state);
+            assert!(restarted.caps().contains("powerwhy=firmware"));
+            assert!(restarted.apply(&Command::Power(preset)).is_err());
+            restarted.follow_power_reference().unwrap();
+            drop(restarted);
+            assert_eq!(number(&pl1), Some(100_000_000));
+            assert_eq!(number(&pl2), Some(191_000_000));
+            assert_eq!(fs::read(&reference).unwrap(), before);
+            assert_eq!(
+                fs::metadata(&reference).unwrap().modified().unwrap(),
+                modified
+            );
+            fs::remove_file(&marker).unwrap();
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn thermald_preserves_reference_on_balanced_shutdown() {
+        let root =
+            std::env::temp_dir().join(format!("openg15-thermald-balanced-{}", std::process::id()));
+        let rapl = root.join(RAPL);
+        fs::create_dir_all(&rapl).unwrap();
+        let pl1 = rapl.join("constraint_0_power_limit_uw");
+        fs::write(&pl1, "85000000").unwrap();
+        fs::write(rapl.join("constraint_1_power_limit_uw"), "191000000").unwrap();
+        let state = root.join("settings");
+        let reference = state.with_extension("rapl-firmware");
+        let features = Features::new(&root, &state);
+        features.apply(&Command::Power(0)).unwrap();
+        features.apply(&Command::Power(1)).unwrap();
+        features
+            .follow_power_reference_at(features.power_probe.get().unwrap().deadline)
+            .unwrap();
+        let before = fs::read(&reference).unwrap();
+        let modified = fs::metadata(&reference).unwrap().modified().unwrap();
+        fs::create_dir_all(root.join("proc/123")).unwrap();
+        fs::write(root.join("proc/123/comm"), "thermald").unwrap();
+        fs::write(&pl1, "200000000").unwrap();
+        features.follow_power_reference().unwrap();
+        drop(features);
+        let restarted = Features::new(&root, &state);
+        assert!(restarted.caps().contains("powerwhy=thermald"));
+        assert!(restarted.apply(&Command::Power(1)).is_err());
+        assert!(restarted.apply(&Command::Power(2)).is_err());
+        restarted.follow_power_reference().unwrap();
+        drop(restarted);
+        assert_eq!(fs::read(&reference).unwrap(), before);
+        assert_eq!(
+            fs::metadata(&reference).unwrap().modified().unwrap(),
+            modified
+        );
+        assert_eq!(number(&pl1), Some(200_000_000));
+        fs::remove_file(&reference).unwrap();
+        let managed = Features::new(&root, &state);
+        managed.follow_power_reference().unwrap();
+        assert!(managed.apply(&Command::Power(0)).is_err());
+        drop(managed);
+        assert!(!reference.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn firmware_reference_survives_restarts() {
         let root =
             std::env::temp_dir().join(format!("openg15-rapl-restart-{}", std::process::id()));
@@ -509,7 +922,6 @@ mod tests {
             // Simulate process termination without running the Drop restoration.
             std::mem::forget(features);
             let restarted = Features::new(&root, &state);
-            assert_eq!(restarted.firmware.as_ref().unwrap().pl1, 85_000_000);
             restarted.apply(&Command::Power(preset)).unwrap();
             assert_eq!(number(&pl1), Some(expected));
             drop(restarted);
@@ -525,13 +937,17 @@ mod tests {
         features.apply(&Command::Power(2)).unwrap();
         features
             .firmware
+            .borrow()
             .as_ref()
             .unwrap()
             .save(Some((115_000_000, 55_000_000)))
             .unwrap();
         std::mem::forget(features);
         let restarted = Features::new(&root, &state);
-        assert_eq!(restarted.firmware.as_ref().unwrap().pl1, 85_000_000);
+        assert_eq!(
+            restarted.firmware.borrow().as_ref().unwrap().pl1,
+            85_000_000
+        );
         drop(restarted);
         assert_eq!(number(&pl1), Some(85_000_000));
         // A genuine higher value observed at startup becomes the new reference.

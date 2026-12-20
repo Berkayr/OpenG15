@@ -16,6 +16,7 @@
 //! - `rule-add app=NAME mode=WORD|N` adds or replaces an app rule;
 //!   `rule-del app=NAME` removes it; `battery-rule on|off` sets the battery flag.
 //! - `caps` → `ok caps` with feature flags and supported timeout options.
+//!   `power=0 powerwhy=thermald|firmware` identifies external CPU power management.
 //! - `info` → `ok info` with battery, power and keyboard readings; "-" means unknown.
 //! - `charge start=N stop=N` or `charge mode=standard`; `power preset=silent|balanced|max`.
 //! - `kbd level=0|1|2`; `kbd-timeout ac=V batt=V`; `fnlock on|off`; `gmode on|off`.
@@ -129,7 +130,11 @@ pub enum Request {
 
 impl Request {
     pub fn parse(line: &str) -> Result<Self, String> {
-        if line.len() > MAX_LINE_BYTES || line.trim_end_matches('\n').contains(['\n', '\r']) {
+        let length = line.len();
+        let line = line
+            .strip_suffix('\n')
+            .map_or(line, |line| line.strip_suffix('\r').unwrap_or(line));
+        if length > MAX_LINE_BYTES || line.chars().any(char::is_control) {
             return Err("invalid request line".into());
         }
         let mut words = line.split_ascii_whitespace();
@@ -429,10 +434,18 @@ mod tests {
             "set fan=100",
             "set mode",
             "reboot",
+            "get\r",
+            "get\r\r\n",
+            "get\n\n",
+            "set\tmode=1\n",
+            "get\x00\n",
+            "get\u{0085}\n",
         ] {
             assert!(Request::parse(bad).is_err(), "{bad:?}");
         }
-        assert_eq!(Request::parse("get"), Ok(Request::Get));
+        for line in ["get", "get\n", "get\r\n"] {
+            assert_eq!(Request::parse(line), Ok(Request::Get));
+        }
     }
 
     #[test]

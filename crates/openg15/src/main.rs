@@ -486,6 +486,8 @@ impl State {
         ui.set_cap_health(has("health"));
         ui.set_cap_charge(has("charge"));
         ui.set_cap_power(has("power"));
+        ui.set_power_managed_by_thermald(caps.get("powerwhy") == Some(&"thermald"));
+        ui.set_power_managed_by_firmware(caps.get("powerwhy") == Some(&"firmware"));
         ui.set_cap_kbd(has("kbd"));
         ui.set_cap_timeout(has("timeout"));
         ui.set_cap_fnlock(has("fnlock"));
@@ -508,6 +510,7 @@ impl State {
             _ => 0,
         });
         ui.set_on_ac(value("ac") == "1");
+        ui.set_on_ac_known(matches!(value("ac"), "0" | "1"));
         let charge = (int("start"), int("stop"), value("standard") == "1");
         if self.last_charge != Some(charge) && charge.0 >= 50 && charge.1 >= charge.0 + 5 {
             self.last_charge = Some(charge);
@@ -929,6 +932,72 @@ fn demo_snapshot(n: usize) -> Snapshot {
     }
 }
 
+#[cfg(any(windows, test))]
+fn initial_window_size(client_width: f32, client_height: f32) -> (f32, f32) {
+    let scale = (client_width / 1180.0)
+        .min(client_height / 788.0)
+        .clamp(0.0, 1.0);
+    (
+        (1180.0 * scale).floor().max(900.0),
+        (788.0 * scale).floor().max(600.0),
+    )
+}
+
+#[cfg(windows)]
+fn fit_initial_window(ui: &AppWindow) {
+    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+    };
+    use windows_sys::Win32::UI::HiDpi::{
+        AdjustWindowRectExForDpi, GetDpiForMonitor, GetDpiForSystem, MDT_EFFECTIVE_DPI,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, WS_OVERLAPPEDWINDOW};
+    let mut cursor = POINT::default();
+    let mut monitor = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    let mut frame = RECT::default();
+    // SAFETY: monitor and DPI APIs write to initialized, correctly sized structures.
+    let (area, dpi) = unsafe {
+        GetCursorPos(&mut cursor);
+        let handle = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+        if GetMonitorInfoW(handle, &mut monitor) == 0 {
+            return;
+        }
+        let mut dpi = GetDpiForSystem().max(96);
+        let mut monitor_dpi = 0;
+        let mut dpi_y = 0;
+        if GetDpiForMonitor(handle, MDT_EFFECTIVE_DPI, &mut monitor_dpi, &mut dpi_y) >= 0
+            && monitor_dpi > 0
+        {
+            dpi = monitor_dpi;
+        }
+        if AdjustWindowRectExForDpi(&mut frame, WS_OVERLAPPEDWINDOW, 0, 0, dpi) == 0 {
+            frame = RECT {
+                right: (16 * dpi / 96) as i32,
+                bottom: (48 * dpi / 96) as i32,
+                ..Default::default()
+            };
+        }
+        (monitor.rcWork, dpi)
+    };
+    let scale = dpi as f32 / 96.0;
+    let frame_width = frame.right - frame.left;
+    let frame_height = frame.bottom - frame.top;
+    let (width, height) = initial_window_size(
+        (area.right - area.left - frame_width) as f32 / scale,
+        (area.bottom - area.top - frame_height) as f32 / scale,
+    );
+    let x = area.left
+        + ((area.right - area.left - frame_width - (width * scale).round() as i32) / 2).max(0);
+    let y = area.top
+        + ((area.bottom - area.top - frame_height - (height * scale).round() as i32) / 2).max(0);
+    ui.window().set_position(slint::PhysicalPosition::new(x, y));
+    ui.window().set_size(slint::LogicalSize::new(width, height));
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     #[cfg(windows)]
     if let Err(e) = openg15_core::windows::set_app_id() {
@@ -946,6 +1015,8 @@ fn main() -> Result<(), slint::PlatformError> {
         return Ok(());
     }
     let ui = AppWindow::new()?;
+    #[cfg(windows)]
+    fit_initial_window(&ui);
     ui.set_curves(ModelRc::new(VecModel::from(curves())));
     ui.set_version(env!("CARGO_PKG_VERSION").into());
     let demo = args.iter().any(|a| a == "--demo");
@@ -1372,6 +1443,14 @@ mod tests {
     use slint::Model;
 
     #[test]
+    fn window_fits_scaled_work_area() {
+        assert_eq!(initial_window_size(1920.0, 1040.0), (1180.0, 788.0));
+        let (w, h) = initial_window_size(1536.0 - 16.0, 824.0 - 48.0);
+        assert!(w + 16.0 <= 1536.0 && h + 48.0 <= 824.0);
+        assert_eq!(initial_window_size(944.0, 600.0), (900.0, 600.0));
+    }
+
+    #[test]
     fn path_is_right_aligned_and_clamped() {
         let q: VecDeque<f32> = [50.0, 120.0].into_iter().collect();
         let p = path(&q, 299.0, 200.0, 0.0);
@@ -1785,7 +1864,9 @@ mod tests {
                 assert_eq!(line.trim(), expected);
                 let req = Request::parse(line.trim()).unwrap();
                 let reply = match req {
-                    Request::Feature(Command::Caps) => "ok caps gmode=1 fnlock=1".into(),
+                    Request::Feature(Command::Caps) => {
+                        "ok caps gmode=1 fnlock=1 power=0 powerwhy=firmware".into()
+                    }
                     Request::Feature(Command::Info) => format!(
                         "ok info gmode={} fnlock={} pending={}",
                         u8::from(gmode),
@@ -1851,6 +1932,10 @@ mod tests {
         ui.invoke_feature_command("fnlock on".into());
         assert!(ui.get_fnlock());
         assert!(ui.get_pending_reboot());
+        assert!(ui.get_power_managed_by_firmware());
+        assert!(!ui.get_power_managed_by_thermald());
+        assert!(!ui.get_cap_power());
+        assert!(ui.get_cap_gmode());
         server.join().unwrap();
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -1918,14 +2003,15 @@ mod tests {
             slint::platform::update_timers_and_animations();
             state.borrow().redraw(&ui);
             window.request_redraw();
-            let mut pixels = vec![Rgb8Pixel::default(); 1100 * 760];
+            let size = ui.window().size();
+            let mut pixels = vec![Rgb8Pixel::default(); (size.width * size.height) as usize];
             assert!(window.draw_if_needed(|renderer| {
-                renderer.render(&mut pixels, 1100);
+                renderer.render(&mut pixels, size.width as usize);
             }));
             let bytes: Vec<u8> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
             let file =
                 std::fs::File::create(dir.join(format!("{page}-{status}-{theme}.png"))).unwrap();
-            let mut encoder = png::Encoder::new(file, 1100, 760);
+            let mut encoder = png::Encoder::new(file, size.width, size.height);
             encoder.set_color(png::ColorType::Rgb);
             encoder.set_depth(png::BitDepth::Eight);
             encoder
@@ -2061,6 +2147,56 @@ mod tests {
         assert_tray_state(&ui, &tray, 0, 0, false, false);
         save("home", "tray-silent", "dark");
         ui.invoke_mode_selected(1);
+        ui.window().set_size(slint::PhysicalSize::new(900, 600));
+        ui.set_smart(true);
+        ui.invoke_options_changed();
+        let scroll = |dy| {
+            ui.window()
+                .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+                    position: slint::LogicalPosition::new(700.0, 550.0),
+                    delta_x: 0.0,
+                    delta_y: dy,
+                });
+        };
+        for (page, name) in [
+            (0, "home"),
+            (1, "fans"),
+            (3, "auto-switch"),
+            (4, "health"),
+            (6, "settings"),
+        ] {
+            ui.set_page(page);
+            if page == 1 {
+                ui.invoke_open_editor(1, false);
+            }
+            if page == 3 {
+                ui.invoke_open_rule();
+            }
+            save(name, "compact-900x600", "dark");
+            scroll(-1000.0);
+            save(name, "compact-bottom-900x600", "dark");
+            scroll(1000.0);
+            if page == 1 {
+                ui.invoke_cancel_editor();
+            }
+            if page == 3 {
+                ui.set_adding_rule(false);
+            }
+        }
+        ui.set_page(4);
+        ui.set_cap_charge(false);
+        save("health", "windows-900x600", "dark");
+        ui.set_cap_charge(true);
+        ui.set_page(2);
+        ui.set_cap_power(false);
+        ui.set_power_managed_by_thermald(true);
+        save("performance", "thermald-900x600", "dark");
+        ui.set_power_managed_by_thermald(false);
+        ui.set_power_managed_by_firmware(true);
+        save("performance", "firmware-900x600", "dark");
+        ui.set_power_managed_by_firmware(false);
+        ui.set_cap_power(true);
+        ui.window().set_size(slint::PhysicalSize::new(1100, 760));
         for lang in ["ja", "ru", "de"] {
             ui.invoke_language_changed(preferences::index(&LANGUAGES, lang).unwrap() as i32);
             ui.invoke_smart_changed(true);

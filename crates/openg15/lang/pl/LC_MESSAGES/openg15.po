@@ -558,3 +558,9 @@ msgstr "Nederlands"
 
 msgid "Čeština"
 msgstr "Čeština"
+
+msgid "CPU power is managed by thermald on this system."
+msgstr "Moc procesora w tym systemie jest zarządzana przez thermald."
+
+msgid "CPU power is managed by the laptop firmware on this system."
+msgstr "Moc procesora w tym systemie jest zarządzana przez oprogramowanie układowe laptopa."

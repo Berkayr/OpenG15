@@ -103,6 +103,11 @@ openg15 --lang de                      # language for this run (auto, en, tr, de
 Settings file (`/var/lib/openg15/settings`), rules file format and the socket protocol are the
 public interface of 0.x; see [docs/fan-noise.md](docs/fan-noise.md) for how the curves were chosen.
 
+On Linux, CPU power presets are unavailable while thermald manages the limits. If the laptop
+firmware reverts a preset, OpenG15 disables power presets and records the result in
+`/var/lib/openg15/power-managed`. To allow a new probe, stop the OpenG15 service, delete that file,
+and start the service again. G-Mode remains available.
+
 ## FAQ
 
 **Will it damage my laptop?** It cannot set anything the firmware does not already offer; it only

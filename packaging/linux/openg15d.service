@@ -1,5 +1,6 @@
 [Unit]
 Description=OpenG15 thermal control service
+After=thermald.service
 
 [Service]
 Type=simple
