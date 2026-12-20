@@ -80,11 +80,15 @@ component NavItem inherits Rectangle {
     HorizontalLayout {
         padding-left: 10px;
         spacing: 10px;
-        Image {
-            source: icon;
-            width: 18px;
-            height: 18px;
-            colorize: active ? Theme.text : Theme.muted;
+        // A fixed-size image would sit at the top of the row; center it with the label.
+        VerticalLayout {
+            alignment: center;
+            Image {
+                source: icon;
+                width: 18px;
+                height: 18px;
+                colorize: active ? Theme.text : Theme.muted;
+            }
         }
         Text {
             text: label;

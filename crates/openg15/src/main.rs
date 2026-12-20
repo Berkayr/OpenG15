@@ -1246,6 +1246,16 @@ fn main() -> Result<(), slint::PlatformError> {
             return Ok(());
         }
     }
+    // Desktops match the window to openg15.desktop (icon, name) through the app id / WM_CLASS.
+    #[cfg(target_os = "linux")]
+    slint::BackendSelector::new()
+        .with_winit_window_attributes_hook(|attributes| {
+            use slint::winit_030::winit::platform::{wayland, x11};
+            let attributes =
+                wayland::WindowAttributesExtWayland::with_name(attributes, "openg15", "openg15");
+            x11::WindowAttributesExtX11::with_name(attributes, "openg15", "openg15")
+        })
+        .select()?;
     let ui = AppWindow::new()?;
     ui.set_windows_platform(cfg!(windows));
     #[cfg(windows)]
