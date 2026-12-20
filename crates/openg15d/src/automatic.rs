@@ -1,26 +1,10 @@
 use std::fs;
-use std::io::ErrorKind;
 use std::path::Path;
 use std::time::Duration;
 
-use openg15_core::rules::{self, ProcInfo, Rule};
-
-pub fn load_rules(path: &Path) -> Vec<Rule> {
-    match fs::read_to_string(path) {
-        Ok(text) => {
-            let (rules, errors) = rules::parse_rules(&text);
-            for error in errors {
-                eprintln!("openg15d: {}: {error}", path.display());
-            }
-            rules
-        }
-        Err(e) if e.kind() == ErrorKind::NotFound => rules::default_rules(),
-        Err(e) => {
-            eprintln!("openg15d: {}: {e}", path.display());
-            Vec::new()
-        }
-    }
-}
+#[cfg(test)]
+use openg15_core::rules;
+use openg15_core::rules::ProcInfo;
 
 pub fn scan_processes(root: &Path) -> Vec<ProcInfo> {
     let mut procs = Vec::new();
@@ -166,17 +150,6 @@ mod tests {
         assert_eq!(on_ac(&root.0), None);
         fs::remove_dir_all(root.0.join("sys/class/power_supply/AC2")).unwrap();
         assert_eq!(on_ac(&root.0), None);
-    }
-
-    #[test]
-    fn custom_rules_replace_defaults_even_if_empty() {
-        let root = FakeRoot::new();
-        let path = root.0.join("rules");
-        assert_eq!(load_rules(&path), rules::default_rules());
-        root.write("rules", "bad\neditor = quiet\n");
-        assert_eq!(load_rules(&path), rules::parse_rules("editor = quiet").0);
-        root.write("rules", "# empty\n");
-        assert!(load_rules(&path).is_empty());
     }
 
     #[test]

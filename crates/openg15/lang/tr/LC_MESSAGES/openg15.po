@@ -276,3 +276,81 @@ msgstr "● İşlemci {0}"
 
 msgid "● GPU {0}"
 msgstr "● Ekran kartı {0}"
+
+msgid "Add app"
+msgstr "Uygulama ekle"
+
+msgid "Add point"
+msgstr "Nokta ekle"
+
+msgid "App rules"
+msgstr "Uygulama kuralları"
+
+msgid "Automatic switching is off. Turn on Smart to use these rules."
+msgstr "Otomatik geçiş kapalı. Bu kuralları kullanmak için Akıllı modu aç."
+
+msgid "Cancel"
+msgstr "İptal"
+
+msgid "Choose a running app"
+msgstr "Çalışan bir uygulama seç"
+
+msgid "Could not change rule. Check the process name and service."
+msgstr "Kural değiştirilemedi. İşlem adını ve hizmeti kontrol et."
+
+msgid "Could not save mode. Check the name, curve and service."
+msgstr "Mod kaydedilemedi. Adı, eğriyi ve hizmeti kontrol et."
+
+msgid "Delete"
+msgstr "Sil"
+
+msgid "Drag the points to change temperature and fan power."
+msgstr "Sıcaklığı ve fan gücünü değiştirmek için noktaları sürükle."
+
+msgid "Duplicate"
+msgstr "Çoğalt"
+
+msgid "Edit"
+msgstr "Düzenle"
+
+msgid "Edit fan mode"
+msgstr "Fan modunu düzenle"
+
+msgid "Full speed at 95 °C for safety"
+msgstr "Güvenlik için 95 °C'de tam hız"
+
+msgid "Icon"
+msgstr "Simge"
+
+msgid "Manual: stays on {0}"
+msgstr "Manuel: {0} modunda kalır"
+
+msgid "Mode name"
+msgstr "Mod adı"
+
+msgid "Name (1–24 characters)"
+msgstr "Ad (1–24 karakter)"
+
+msgid "New mode"
+msgstr "Yeni mod"
+
+msgid "None"
+msgstr "Yok"
+
+msgid "Process name"
+msgstr "İşlem adı"
+
+msgid "Remove point"
+msgstr "Noktayı kaldır"
+
+msgid "Save"
+msgstr "Kaydet"
+
+msgid "Smart: switches modes for your apps and on battery"
+msgstr "Akıllı: uygulamalara ve pil kullanımına göre mod değiştirir"
+
+msgid "Switch to Battery when unplugged"
+msgstr "Fiş çekildiğinde Pil moduna geç"
+
+msgid "Turn on Smart"
+msgstr "Akıllı modu aç"

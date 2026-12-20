@@ -7,3 +7,5 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+icu_properties = "2.4"
+unicode-segmentation = "1.14"

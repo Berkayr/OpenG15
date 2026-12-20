@@ -39,42 +39,110 @@ pub fn default_rules() -> Vec<Rule> {
     rules
 }
 
-pub fn parse_rules(text: &str) -> (Vec<Rule>, Vec<String>) {
-    let mut rules = Vec::new();
-    let mut errors = Vec::new();
-    for (index, line) in text.lines().enumerate() {
-        let line = line.split('#').next().unwrap_or_default().trim();
-        if line.is_empty() {
-            continue;
-        }
-        match parse_rule(line) {
-            Ok(rule) => rules.push(rule),
-            Err(error) => errors.push(format!("line {}: {error}", index + 1)),
-        }
-    }
-    (rules, errors)
+pub const BUILTIN_NAMES: [&str; 5] = ["quiet", "balanced", "gaming", "render", "battery"];
+
+pub fn builtin_id(name: &str) -> Option<u8> {
+    BUILTIN_NAMES
+        .iter()
+        .position(|&n| n == name)
+        .map(|i| i as u8)
 }
 
-fn parse_rule(line: &str) -> Result<Rule, String> {
-    let (name, mode) = line.split_once('=').ok_or("missing '='")?;
-    let name = name.trim();
-    if name.is_empty() {
-        return Err("empty process name".into());
+pub fn validate_app(name: &str) -> Result<(), String> {
+    if name == "@battery"
+        || name.is_empty()
+        || name.len() > 64
+        || name.trim() != name
+        || name
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '=' | '#' | '\u{2028}' | '\u{2029}'))
+    {
+        return Err("invalid process name".into());
     }
-    let mode = match mode.trim() {
-        "quiet" => 0,
-        "balanced" => 1,
-        "gaming" => 2,
-        "render" => 3,
-        "battery" => 4,
-        word => return Err(format!("unknown mode {word:?}")),
-    };
-    let kind = if name.eq_ignore_ascii_case("steam-game") {
+    Ok(())
+}
+
+pub fn app_kind(name: &str) -> RuleKind {
+    if name.eq_ignore_ascii_case("steam-game") {
         RuleKind::SteamGame
     } else {
         RuleKind::Process(name.into())
-    };
-    Ok(Rule { kind, mode })
+    }
+}
+
+impl Rule {
+    pub fn app(&self) -> &str {
+        match &self.kind {
+            RuleKind::Process(name) => name,
+            RuleKind::SteamGame => "steam-game",
+        }
+    }
+}
+
+pub fn parse_rules(text: &str) -> (Vec<Rule>, Vec<String>) {
+    let (rules, _, errors) = parse_file(text, &Default::default());
+    (rules, errors)
+}
+
+pub fn parse_file(text: &str, modes: &crate::ipc::CustomModes) -> (Vec<Rule>, bool, Vec<String>) {
+    let mut rules = Vec::new();
+    let mut errors = Vec::new();
+    let mut battery = true;
+    for (index, line) in text.lines().enumerate() {
+        let line = line.split('#').next().unwrap_or_default().trim_ascii();
+        if line.is_empty() {
+            continue;
+        }
+        let result = (|| {
+            let (app, mode) = line.split_once('=').ok_or("missing '='")?;
+            let (app, mode) = (app.trim(), mode.trim_ascii());
+            if app == "@battery" {
+                battery = match mode {
+                    "on" => true,
+                    "off" => false,
+                    _ => return Err("invalid battery flag".into()),
+                };
+                return Ok(());
+            }
+            validate_app(app)?;
+            let id = builtin_id(mode)
+                .or_else(|| {
+                    let name = crate::ipc::decode(mode.strip_prefix("custom:")?).ok()?;
+                    modes
+                        .iter()
+                        .find(|(_, m)| m.name == name)
+                        .map(|(&id, _)| id)
+                })
+                .ok_or_else(|| format!("unknown mode {mode:?}"))?;
+            if rules.len() >= 64 {
+                return Err("rule limit reached".into());
+            }
+            rules.push(Rule {
+                kind: app_kind(app),
+                mode: id,
+            });
+            Ok::<_, String>(())
+        })();
+        if let Err(error) = result {
+            errors.push(format!("line {}: {error}", index + 1));
+        }
+    }
+    (rules, battery, errors)
+}
+
+pub fn save_file(rules: &[Rule], battery: bool, modes: &crate::ipc::CustomModes) -> String {
+    let mut text = format!("@battery = {}\n", if battery { "on" } else { "off" });
+    for rule in rules {
+        let mode = if let Some(name) = BUILTIN_NAMES.get(rule.mode as usize) {
+            name.to_string()
+        } else if let Some(mode) = modes.get(&rule.mode) {
+            format!("custom:{}", crate::ipc::encode(&mode.name))
+        } else {
+            continue;
+        };
+        text.push_str(&format!("{} = {mode}\n", rule.app()));
+    }
+    text
 }
 
 pub fn decide(

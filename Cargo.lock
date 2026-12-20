@@ -3090,6 +3090,10 @@ dependencies = [
 [[package]]
 name = "openg15-core"
 version = "0.1.0"
+dependencies = [
+ "icu_properties",
+ "unicode-segmentation",
+]
 
 [[package]]
 name = "openg15d"

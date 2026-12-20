@@ -9,8 +9,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use openg15_core::ipc::{self, Live, Request, Settings};
+use openg15_core::curve::CustomMode;
+use openg15_core::ipc::{self, Configuration, Live, Request, Settings};
 use openg15_core::linux::{LinuxBackend, Rapl, Snapshot};
+use openg15_core::rules::ProcInfo;
 use openg15_core::{FanCurve, ModePolicy, noise_db};
 use slint::{ModelRc, SharedString, VecModel};
 
@@ -78,7 +80,7 @@ fn curve_paths(c: &FanCurve, w: f32, h: f32) -> (SharedString, SharedString) {
 }
 
 /// One request to the service; `Err` carries a short reason.
-fn ask(socket: &Path, req: Request) -> Result<(Settings, Live), String> {
+fn ask_line(socket: &Path, req: Request) -> Result<String, String> {
     let mut stream = UnixStream::connect(socket).map_err(|e| e.to_string())?;
     stream
         .set_read_timeout(Some(Duration::from_secs(1)))
@@ -90,7 +92,11 @@ fn ask(socket: &Path, req: Request) -> Result<(Settings, Live), String> {
     BufReader::new(&stream)
         .read_line(&mut line)
         .map_err(|e| e.to_string())?;
-    ipc::parse_reply(&line)
+    Ok(line)
+}
+
+fn ask(socket: &Path, req: Request) -> Result<(Settings, Live), String> {
+    ipc::parse_reply(&ask_line(socket, req)?)
 }
 
 // Keep IPC tokens separate from translated user-facing explanations.
@@ -107,13 +113,35 @@ fn reason(why: &str) -> (i32, &str) {
     }
 }
 
-fn show_live(ui: &AppWindow, s: Settings, l: &Live) {
-    ui.set_chosen_mode(i32::from(s.mode.min(ipc::MODES - 1)));
-    ui.set_active_mode(i32::from(l.active.min(ipc::MODES - 1)));
+fn mode_index(data: &Configuration, id: u8) -> i32 {
+    if id < ipc::MODES {
+        return id.into();
+    }
+    data.modes
+        .keys()
+        .position(|&key| key == id)
+        .map_or(1, |i| i as i32 + i32::from(ipc::MODES))
+}
+
+fn mode_id(data: &Configuration, index: i32) -> Option<u8> {
+    let index = usize::try_from(index).ok()?;
+    if index < usize::from(ipc::MODES) {
+        Some(index as u8)
+    } else {
+        data.modes
+            .keys()
+            .nth(index - usize::from(ipc::MODES))
+            .copied()
+    }
+}
+
+fn show_live(ui: &AppWindow, data: &Configuration, s: Settings, l: &Live) {
+    ui.set_chosen_mode(mode_index(data, s.mode));
+    ui.set_active_mode(mode_index(data, if s.auto { l.active } else { s.mode }));
     ui.set_steady(s.steady);
     ui.set_predictive(s.predictive);
     ui.set_smart(s.auto);
-    let (kind, app) = reason(&l.why);
+    let (kind, app) = reason(if s.auto { &l.why } else { "" });
     ui.set_reason_kind(kind);
     ui.set_reason_app(app.into());
     ui.set_service_ok(true);
@@ -122,9 +150,9 @@ fn show_live(ui: &AppWindow, s: Settings, l: &Live) {
 }
 
 /// Shows the service's answer: its settings win over the screen.
-fn show_service(ui: &AppWindow, r: Result<(Settings, Live), String>) {
+fn show_service(ui: &AppWindow, data: &Configuration, r: Result<(Settings, Live), String>) {
     match r {
-        Ok((s, l)) => show_live(ui, s, &l),
+        Ok((s, l)) => show_live(ui, data, s, &l),
         Err(e) => {
             eprintln!("openg15: service: {e}");
             ui.set_service_ok(false);
@@ -134,9 +162,9 @@ fn show_service(ui: &AppWindow, r: Result<(Settings, Live), String>) {
     }
 }
 
-fn screen_request(ui: &AppWindow) -> Request {
+fn screen_request(ui: &AppWindow, data: &Configuration) -> Request {
     Request::Set {
-        mode: u8::try_from(ui.get_chosen_mode()).ok(),
+        mode: mode_id(data, ui.get_chosen_mode()),
         steady: Some(ui.get_steady()),
         predictive: Some(ui.get_predictive()),
         auto: Some(ui.get_smart()),
@@ -158,6 +186,9 @@ struct State {
     prefs: Preferences,
     config: Option<PathBuf>,
     language_override: Option<usize>,
+    data: Configuration,
+    editor: Option<(Option<u8>, CustomMode)>,
+    selected_point: usize,
 }
 
 impl State {
@@ -165,9 +196,18 @@ impl State {
         let (w, h) = (ui.get_plot_width().max(1.0), ui.get_plot_height().max(1.0));
         ui.set_cpu_path(path(&self.cpu, w, h));
         ui.set_gpu_path(path(&self.gpu, w, h));
-        let curve = FanCurve::for_mode(ui.get_active_mode() as usize);
+        let curve = self
+            .data
+            .curve(mode_id(&self.data, ui.get_active_mode()).unwrap_or(1));
         let now = ui.get_cpu_temp().max(ui.get_gpu_temp());
-        let boost = curve.boost_at(now);
+        let boost = if now >= 95.0 {
+            100
+        } else {
+            curve.boost_at(now)
+        };
+        if self.demo {
+            ui.set_service_boost(i32::from(boost));
+        }
         ui.set_curve_boost(f32::from(boost));
         ui.set_curve_noise(noise_db(boost).round() as i32);
     }
@@ -201,6 +241,7 @@ impl State {
             return;
         }
         self.apply_preferences(ui);
+        self.mode_labels(ui);
         if let Some(path) = &self.config
             && let Err(e) = self.prefs.save(path)
         {
@@ -209,11 +250,23 @@ impl State {
     }
 
     fn tick(&mut self, ui: &AppWindow) {
-        if !self.demo {
-            show_service(ui, ask(&self.socket, Request::Get));
+        if self.demo {
+            self.show_demo(ui, self.t0.elapsed());
+        } else {
+            self.refresh(ui);
+            let result = ask(&self.socket, Request::Get);
+            if let Ok((settings, _)) = &result {
+                self.data.settings = *settings;
+            }
+            show_service(ui, &self.data, result);
         }
         let s = if self.demo {
-            demo_snapshot(self.cpu.len())
+            let extra = if self.cpu.len() == HISTORY {
+                self.t0.elapsed().as_secs() as usize / TICK.as_secs() as usize
+            } else {
+                0
+            };
+            demo_snapshot(self.cpu.len() + extra)
         } else if let Some(b) = &self.backend {
             b.snapshot()
         } else {
@@ -265,17 +318,303 @@ impl State {
         );
     }
 
-    /// Sends the on-screen choice to the service.
-    fn send(&self, ui: &AppWindow) {
-        let req = screen_request(ui);
-        if self.demo {
-            ui.set_active_mode(ui.get_chosen_mode());
-            ui.set_reason_kind(0);
+    fn show_demo(&self, ui: &AppWindow, elapsed: Duration) {
+        let procs = if elapsed.as_secs() % 40 < 20 {
+            vec![ProcInfo {
+                comm: "blender".into(),
+                steam: false,
+            }]
         } else {
-            show_service(ui, ask(&self.socket, req));
+            Vec::new()
+        };
+        let (active, why) = self.data.decide(&procs, Some(true));
+        show_live(
+            ui,
+            &self.data,
+            self.data.settings,
+            &Live {
+                active,
+                why,
+                custom: true,
+                boost: ui.get_service_boost() as u8,
+            },
+        );
+    }
+
+    fn mode_labels(&self, ui: &AppWindow) {
+        let labels = (0..ui.get_mode_count())
+            .map(|i| ui.invoke_mode_info(i).title)
+            .collect::<Vec<_>>();
+        ui.set_mode_labels(ModelRc::new(VecModel::from(labels)));
+    }
+
+    fn sync_models(&self, ui: &AppWindow) {
+        let custom = self
+            .data
+            .modes
+            .values()
+            .map(|m| ModeInfo {
+                title: m.name.clone().into(),
+                icon: m.icon.clone().into(),
+                desc: "".into(),
+            })
+            .collect::<Vec<_>>();
+        ui.set_custom_modes(ModelRc::new(VecModel::from(custom)));
+        let mut infos = curves();
+        infos.extend(self.data.modes.values().map(custom_curve_info));
+        ui.set_curves(ModelRc::new(VecModel::from(infos)));
+        self.mode_labels(ui);
+        ui.set_rules(ModelRc::new(VecModel::from(
+            self.data
+                .rules
+                .iter()
+                .map(|r| RuleInfo {
+                    app: r.app().into(),
+                    mode: mode_index(&self.data, r.mode),
+                })
+                .collect::<Vec<_>>(),
+        )));
+        ui.set_battery_rule(self.data.battery);
+    }
+
+    fn refresh(&mut self, ui: &AppWindow) {
+        let before = self.data.clone();
+        if let Ok(modes) =
+            ask_line(&self.socket, Request::Modes).and_then(|line| ipc::parse_modes_reply(&line))
+        {
+            self.data.modes = modes;
+        }
+        if let Ok((rules, battery)) =
+            ask_line(&self.socket, Request::Rules).and_then(|line| ipc::parse_rules_reply(&line))
+        {
+            self.data.rules = rules;
+            self.data.battery = battery;
+        }
+        if before != self.data {
+            let selected = mode_id(&before, ui.get_rule_mode());
+            self.sync_models(ui);
+            if ui.get_adding_rule() {
+                ui.set_rule_mode(selected.map_or(1, |id| mode_index(&self.data, id)));
+            }
+        }
+    }
+
+    fn change(&mut self, ui: &AppWindow, req: Request) -> bool {
+        if self.demo {
+            if let Err(e) = self.data.execute(req) {
+                eprintln!("openg15: {e}");
+                return false;
+            }
+            self.sync_models(ui);
+            self.show_demo(ui, self.t0.elapsed());
+        } else {
+            let edit = !matches!(req, Request::Set { .. });
+            match ask(&self.socket, req) {
+                Ok((s, l)) => {
+                    self.data.settings = s;
+                    if edit {
+                        self.refresh(ui);
+                    }
+                    show_live(ui, &self.data, s, &l);
+                }
+                Err(e) => {
+                    eprintln!("openg15: {e}");
+                    return false;
+                }
+            }
         }
         self.redraw(ui);
+        true
     }
+
+    fn send(&mut self, ui: &AppWindow) {
+        if !self.change(ui, screen_request(ui, &self.data)) {
+            show_service(ui, &self.data, ask(&self.socket, Request::Get));
+        }
+    }
+
+    fn open_editor(&mut self, ui: &AppWindow, index: i32, edit: bool) {
+        let id = mode_id(&self.data, index);
+        let mut mode = id
+            .and_then(|id| self.data.modes.get(&id).cloned())
+            .unwrap_or_else(|| {
+                let curve = self.data.curve(id.unwrap_or(1));
+                CustomMode {
+                    name: String::new(),
+                    icon: if index >= 0 {
+                        ui.invoke_mode_info(index).icon.to_string()
+                    } else {
+                        String::new()
+                    },
+                    points: curve
+                        .points()
+                        .iter()
+                        .map(|p| (p.temp_c as u8, p.boost))
+                        .collect(),
+                }
+            });
+        if !edit {
+            mode.name.clear();
+        }
+        ui.set_edit_name(mode.name.clone().into());
+        ui.set_edit_icon(mode.icon.clone().into());
+        ui.set_editing_existing(edit);
+        ui.set_edit_error(false);
+        self.editor = Some((id.filter(|_| edit), mode));
+        self.selected_point = 0;
+        ui.set_editing(true);
+        self.update_editor(ui);
+    }
+
+    fn update_editor(&self, ui: &AppWindow) {
+        if let Some((_, mode)) = &self.editor {
+            let mut preview = mode.clone();
+            preview.name = "Preview".into();
+            preview.icon.clear();
+            ui.set_edit_curve(custom_curve_info(&preview));
+            ui.set_edit_points(ModelRc::new(VecModel::from(
+                mode.points
+                    .iter()
+                    .map(|&(t, b)| EditPoint {
+                        temp: t.into(),
+                        boost: b.into(),
+                    })
+                    .collect::<Vec<_>>(),
+            )));
+            ui.set_edit_selected(self.selected_point as i32);
+            ui.set_edit_can_add(
+                mode.points.len() < 8
+                    && (mode.points[0].0 > 30
+                        || mode.points.last().unwrap().0 < 100
+                        || mode.points.windows(2).any(|p| p[1].0 - p[0].0 > 1)),
+            );
+            ui.set_edit_can_remove(mode.points.len() > 2);
+        }
+    }
+
+    fn drag(&mut self, ui: &AppWindow, temp: i32, boost: i32, start: bool) {
+        if let Some((_, mode)) = &mut self.editor {
+            if start {
+                self.selected_point = mode
+                    .points
+                    .iter()
+                    .enumerate()
+                    .min_by_key(|(_, p)| {
+                        (i32::from(p.0) - temp).pow(2) * 2 + (i32::from(p.1) - boost).pow(2)
+                    })
+                    .unwrap()
+                    .0;
+                self.update_editor(ui);
+                return;
+            }
+            let i = self.selected_point;
+            let (min_t, min_b) = if i == 0 {
+                (30, 0)
+            } else {
+                (mode.points[i - 1].0 + 1, mode.points[i - 1].1)
+            };
+            let (max_t, max_b) = if i + 1 == mode.points.len() {
+                (100, 100)
+            } else {
+                (mode.points[i + 1].0 - 1, mode.points[i + 1].1)
+            };
+            mode.points[i] = (
+                temp.clamp(min_t.into(), max_t.into()) as u8,
+                boost.clamp(min_b.into(), max_b.into()) as u8,
+            );
+            self.update_editor(ui);
+        }
+    }
+
+    fn add_point(&mut self, ui: &AppWindow) {
+        if let Some((_, mode)) = &mut self.editor
+            && mode.points.len() < 8
+        {
+            let gap = mode
+                .points
+                .windows(2)
+                .enumerate()
+                .max_by_key(|(_, p)| p[1].0 - p[0].0);
+            if let Some((i, p)) = gap.filter(|(_, p)| p[1].0 - p[0].0 > 1) {
+                let point = ((p[0].0 + p[1].0) / 2, (p[0].1 + p[1].1) / 2);
+                mode.points.insert(i + 1, point);
+                self.selected_point = i + 1;
+            } else if mode.points[0].0 > 30 {
+                mode.points.insert(0, (30, mode.points[0].1));
+                self.selected_point = 0;
+            } else if mode.points.last().unwrap().0 < 100 {
+                mode.points.push((100, mode.points.last().unwrap().1));
+                self.selected_point = mode.points.len() - 1;
+            }
+            self.update_editor(ui);
+        }
+    }
+
+    fn remove_point(&mut self, ui: &AppWindow) {
+        if let Some((_, mode)) = &mut self.editor
+            && mode.points.len() > 2
+        {
+            mode.points.remove(self.selected_point);
+            self.selected_point = self.selected_point.min(mode.points.len() - 1);
+            self.update_editor(ui);
+        }
+    }
+}
+
+fn custom_curve_info(mode: &CustomMode) -> CurveInfo {
+    let curve = mode.curve().expect("validated curve");
+    let (line, area) = curve_paths(&curve, 700.0, 100.0);
+    let full = (30..=95)
+        .find(|&t| curve.boost_at(t as f32) == 100)
+        .unwrap_or(95);
+    let ceiling = if full < 95 {
+        mode.points
+            .iter()
+            .rev()
+            .find(|&&(t, b)| i32::from(t) < full && b < 100)
+            .map_or(100, |p| p.1)
+    } else {
+        curve.boost_at(94.0)
+    };
+    CurveInfo {
+        line,
+        area,
+        ceiling: ceiling.into(),
+        noise: noise_db(ceiling).round() as i32,
+        full,
+    }
+}
+
+fn running_apps(demo: bool) -> Vec<SharedString> {
+    if demo {
+        return ["blender", "freecad", "gamescope", "obs", "firefox"]
+            .map(SharedString::from)
+            .to_vec();
+    }
+    let mut apps = std::collections::BTreeSet::new();
+    if let Ok(entries) = std::fs::read_dir("/proc") {
+        for entry in entries.flatten() {
+            if !entry
+                .file_name()
+                .as_encoded_bytes()
+                .iter()
+                .all(u8::is_ascii_digit)
+            {
+                continue;
+            }
+            let path = entry.path();
+            if !std::fs::read(path.join("cmdline")).is_ok_and(|cmd| !cmd.is_empty()) {
+                continue;
+            }
+            if let Ok(comm) = std::fs::read_to_string(path.join("comm")) {
+                let name = comm.trim_end_matches('\n');
+                if openg15_core::rules::validate_app(name).is_ok() {
+                    apps.insert(name.to_string());
+                }
+            }
+        }
+    }
+    apps.into_iter().map(SharedString::from).collect()
 }
 
 /// `--demo`: made-up but plausible readings, for UI work on machines without the driver.
@@ -309,16 +648,10 @@ fn main() -> Result<(), slint::PlatformError> {
         .position(|a| a == "--lang")
         .and_then(|i| args.get(i + 1))
         .and_then(|code| preferences::index(&LANGUAGES, code));
-    // `--mode N` opens with mode N selected (0 Silent … 4 Battery).
-    if let Some(m) = args
+    let initial_mode = args
         .iter()
         .position(|a| a == "--mode")
-        .and_then(|i| args.get(i + 1)?.parse::<i32>().ok())
-        .filter(|m| (0..i32::from(ipc::MODES)).contains(m))
-    {
-        ui.set_chosen_mode(m);
-        ui.set_active_mode(m);
-    }
+        .and_then(|i| args.get(i + 1)?.parse::<u8>().ok());
     // `--page N` opens a page (0 Home, 1 Fans, 2 Auto switch, 3 Settings); used for screenshots.
     if let Some(p) = args
         .iter()
@@ -345,11 +678,18 @@ fn main() -> Result<(), slint::PlatformError> {
         prefs,
         config,
         language_override,
+        data: Configuration::default(),
+        editor: None,
+        selected_point: 0,
     }));
     {
         let mut st = state.borrow_mut();
         st.apply_preferences(&ui);
+        st.sync_models(&ui);
         if demo {
+            if let Some(id) = initial_mode.filter(|&id| st.data.has_mode(id)) {
+                st.data.settings.mode = id;
+            }
             ui.set_service_ok(true);
             ui.set_service_custom(true);
             ui.set_service_boost(12);
@@ -357,6 +697,17 @@ fn main() -> Result<(), slint::PlatformError> {
         // In demo mode pre-fill the chart so the screen looks like after 10 minutes.
         for _ in 0..if demo { HISTORY } else { 1 } {
             st.tick(&ui);
+        }
+        if !demo && let Some(id) = initial_mode.filter(|&id| st.data.has_mode(id)) {
+            st.change(
+                &ui,
+                Request::Set {
+                    mode: Some(id),
+                    steady: None,
+                    predictive: None,
+                    auto: None,
+                },
+            );
         }
     }
 
@@ -393,20 +744,30 @@ fn main() -> Result<(), slint::PlatformError> {
 }
 
 fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
+    ui.on_open_github(|| {
+        std::thread::spawn(|| {
+            if let Err(e) = std::process::Command::new("xdg-open")
+                .arg("https://github.com/Berkayr/OpenG15")
+                .status()
+            {
+                eprintln!("openg15: open GitHub: {e}");
+            }
+        });
+    });
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_mode_selected(move |mode| {
         if let Some(ui) = weak.upgrade() {
-            if !(0..i32::from(ipc::MODES)).contains(&mode) {
+            if mode_id(&st.borrow().data, mode).is_none() {
                 return;
             }
             ui.set_chosen_mode(mode);
-            st.borrow().send(&ui);
+            st.borrow_mut().send(&ui);
         }
     });
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_options_changed(move || {
         if let Some(ui) = weak.upgrade() {
-            st.borrow().send(&ui);
+            st.borrow_mut().send(&ui);
         }
     });
     let (weak, st) = (ui.as_weak(), state.clone());
@@ -421,11 +782,118 @@ fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             st.borrow_mut().change_preference(&ui, false, i);
         }
     });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_open_editor(move |index, edit| {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().open_editor(&ui, index, edit);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_drag_point(move |t, b, start| {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().drag(&ui, t, b, start);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_add_point(move || {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().add_point(&ui);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_remove_point(move || {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().remove_point(&ui);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_save_mode(move |name, icon| {
+        if let Some(ui) = weak.upgrade() {
+            let mut st = st.borrow_mut();
+            if let Some((id, mut mode)) = st.editor.clone() {
+                mode.name = name.to_string();
+                mode.icon = icon.to_string();
+                if st.change(&ui, Request::ModeSave { id, mode }) {
+                    st.editor = None;
+                    ui.set_editing(false);
+                } else {
+                    ui.set_edit_error(true);
+                }
+            }
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_delete_mode(move || {
+        if let Some(ui) = weak.upgrade() {
+            let mut st = st.borrow_mut();
+            if let Some((Some(id), _)) = &st.editor {
+                let id = *id;
+                if st.change(&ui, Request::ModeDel(id)) {
+                    st.editor = None;
+                    ui.set_editing(false);
+                } else {
+                    ui.set_edit_error(true);
+                }
+            }
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_cancel_editor(move || {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().editor = None;
+            ui.set_editing(false);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_open_rule(move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_running_apps(ModelRc::new(VecModel::from(running_apps(st.borrow().demo))));
+            ui.set_rule_app("".into());
+            ui.set_rule_mode(1);
+            ui.set_rule_error(false);
+            ui.set_adding_rule(true);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_save_rule(move |app, index| {
+        if let Some(ui) = weak.upgrade() {
+            let mut st = st.borrow_mut();
+            let ok = mode_id(&st.data, index).is_some_and(|id| {
+                st.change(
+                    &ui,
+                    Request::RuleAdd {
+                        app: app.to_string(),
+                        mode: id.to_string(),
+                    },
+                )
+            });
+            ui.set_rule_error(!ok);
+            if ok {
+                ui.set_adding_rule(false);
+            }
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_delete_rule(move |app| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_rule_error(
+                !st.borrow_mut()
+                    .change(&ui, Request::RuleDel(app.to_string())),
+            );
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_battery_changed(move |on| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_rule_error(!st.borrow_mut().change(&ui, Request::BatteryRule(on)));
+        }
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slint::Model;
 
     #[test]
     fn path_is_right_aligned_and_clamped() {
@@ -508,6 +976,9 @@ mod tests {
             prefs: Preferences::default(),
             config: Some(config.clone()),
             language_override: Some(1),
+            data: Configuration::default(),
+            editor: None,
+            selected_point: 0,
         }));
         state.borrow().apply_preferences(&ui);
         connect_callbacks(&ui, &state);
@@ -540,11 +1011,87 @@ mod tests {
         ui.set_smart(false);
         ui.invoke_options_changed();
         assert_eq!(ui.get_active_mode(), 2);
+        assert!(ui.get_manual_banner());
+        assert_eq!(ui.get_behaviour_status(), "Manual: stays on Gaming");
         for (index, title) in [(2, "Oyun"), (3, "Gaming"), (4, "Juegos"), (5, "Gry")] {
             ui.invoke_language_changed(index);
             assert!(ui.get_override_status().starts_with(title));
         }
         server.join().unwrap();
+        ui.invoke_language_changed(1);
+        {
+            let mut st = state.borrow_mut();
+            st.demo = true;
+            st.data = Configuration::default();
+            st.sync_models(&ui);
+            st.show_demo(&ui, Duration::from_secs(0));
+            assert_eq!(ui.get_active_mode(), 3);
+            assert_eq!(
+                ui.get_override_status(),
+                "Render / 3D because Blender is running"
+            );
+            assert!(!ui.get_manual_banner());
+            assert_eq!(
+                ui.get_behaviour_status(),
+                "Smart: switches modes for your apps and on battery"
+            );
+            st.show_demo(&ui, Duration::from_secs(20));
+            assert_eq!(ui.get_active_mode(), 1);
+        }
+        ui.set_smart(false);
+        ui.invoke_options_changed();
+        assert!(ui.get_manual_banner());
+        assert_eq!(ui.get_reason_kind(), 0);
+        state.borrow().show_demo(&ui, Duration::from_secs(0));
+        assert_eq!(ui.get_active_mode(), 1);
+        ui.set_smart(true);
+        ui.invoke_options_changed();
+        assert!(!ui.get_manual_banner());
+        ui.invoke_open_editor(1, false);
+        assert!(ui.get_editing());
+        let points = ui.get_edit_points().row_count();
+        ui.invoke_add_point();
+        assert_eq!(ui.get_edit_points().row_count(), points + 1);
+        ui.invoke_remove_point();
+        assert_eq!(ui.get_edit_points().row_count(), points);
+        ui.invoke_drag_point(62, 0, true);
+        ui.invoke_drag_point(63, 2, false);
+        assert!(
+            ui.get_edit_points()
+                .row_data(0)
+                .is_some_and(|p| p.temp == 63 && p.boost == 2)
+        );
+        ui.invoke_save_mode("Quiet work".into(), "🌙".into());
+        assert!(!ui.get_editing());
+        assert_eq!(ui.get_mode_count(), 6);
+        assert_eq!(ui.invoke_mode_info(5).title, "Quiet work");
+        ui.invoke_open_rule();
+        ui.invoke_save_rule("my app".into(), 5);
+        assert_eq!(state.borrow().data.rules.last().unwrap().mode, 5);
+        assert!(!ui.get_adding_rule());
+        ui.invoke_delete_rule("my app".into());
+        assert_eq!(state.borrow().data.rules.len(), 7);
+        ui.invoke_battery_changed(false);
+        assert!(!ui.get_battery_rule());
+        ui.set_smart(false);
+        ui.invoke_options_changed();
+        ui.invoke_mode_selected(5);
+        assert_eq!(ui.get_active_mode(), 5);
+        ui.invoke_open_editor(5, true);
+        ui.invoke_delete_mode();
+        assert_eq!(ui.get_mode_count(), 5);
+        assert_eq!(ui.get_chosen_mode(), 1);
+        for i in 0..8 {
+            ui.invoke_open_editor(-1, false);
+            ui.invoke_save_mode(format!("Custom mode {i}").into(), "".into());
+        }
+        assert_eq!(ui.get_mode_count(), 13);
+        ui.window().set_size(slint::PhysicalSize::new(1100, 760));
+        ui.set_page(0);
+        ui.invoke_mode_selected(12);
+        assert_eq!(ui.get_active_mode(), 12);
+        assert!(ui.get_plot_width() > 100.0);
+        assert!(ui.get_plot_height() > 40.0);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

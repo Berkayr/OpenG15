@@ -276,3 +276,81 @@ msgstr "● CPU {0}"
 
 msgid "● GPU {0}"
 msgstr "● GPU {0}"
+
+msgid "Add app"
+msgstr "Dodaj aplikację"
+
+msgid "Add point"
+msgstr "Dodaj punkt"
+
+msgid "App rules"
+msgstr "Reguły aplikacji"
+
+msgid "Automatic switching is off. Turn on Smart to use these rules."
+msgstr "Automatyczna zmiana trybu jest wyłączona. Włącz tryb inteligentny, aby używać tych reguł."
+
+msgid "Cancel"
+msgstr "Anuluj"
+
+msgid "Choose a running app"
+msgstr "Wybierz uruchomioną aplikację"
+
+msgid "Could not change rule. Check the process name and service."
+msgstr "Nie udało się zmienić reguły. Sprawdź nazwę procesu i usługę."
+
+msgid "Could not save mode. Check the name, curve and service."
+msgstr "Nie udało się zapisać trybu. Sprawdź nazwę, krzywą i usługę."
+
+msgid "Delete"
+msgstr "Usuń"
+
+msgid "Drag the points to change temperature and fan power."
+msgstr "Przeciągnij punkty, aby zmienić temperaturę i moc wentylatora."
+
+msgid "Duplicate"
+msgstr "Duplikuj"
+
+msgid "Edit"
+msgstr "Edytuj"
+
+msgid "Edit fan mode"
+msgstr "Edytuj tryb wentylatora"
+
+msgid "Full speed at 95 °C for safety"
+msgstr "Dla bezpieczeństwa pełna prędkość przy 95 °C"
+
+msgid "Icon"
+msgstr "Ikona"
+
+msgid "Manual: stays on {0}"
+msgstr "Ręczny: pozostaje w trybie {0}"
+
+msgid "Mode name"
+msgstr "Nazwa trybu"
+
+msgid "Name (1–24 characters)"
+msgstr "Nazwa (1–24 znaki)"
+
+msgid "New mode"
+msgstr "Nowy tryb"
+
+msgid "None"
+msgstr "Brak"
+
+msgid "Process name"
+msgstr "Nazwa procesu"
+
+msgid "Remove point"
+msgstr "Usuń punkt"
+
+msgid "Save"
+msgstr "Zapisz"
+
+msgid "Smart: switches modes for your apps and on battery"
+msgstr "Inteligentny: zmienia tryby zależnie od aplikacji i zasilania z baterii"
+
+msgid "Switch to Battery when unplugged"
+msgstr "Przełącz na tryb baterii po odłączeniu zasilania"
+
+msgid "Turn on Smart"
+msgstr "Włącz tryb inteligentny"

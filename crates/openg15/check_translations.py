@@ -7,8 +7,6 @@ root = Path(__file__).parent
 messages = set()
 for source in (root / "ui").rglob("*.slint"):
     messages.update(json.loads(m) for m in re.findall(r'@tr\(\s*("(?:\\.|[^"\\])*")', source.read_text()))
-# AboutSlint from the pinned standard widgets also uses this message.
-messages.add("Version {}")
 for language in ("tr", "de", "es", "pl"):
     catalog = root / "lang" / language / "LC_MESSAGES/openg15.po"
     translations = {
