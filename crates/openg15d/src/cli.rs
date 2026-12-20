@@ -1,5 +1,7 @@
 use openg15_core::features::Command;
 use openg15_core::ipc::{self, CustomModes, GpuReadings, GpuState, Live, Request, Settings};
+use std::fmt::Write as _;
+use std::io::Write as _;
 use std::{io, path::Path};
 
 fn mode_name(id: u8, modes: &CustomModes) -> String {
@@ -134,17 +136,22 @@ pub fn get(socket: &Path) -> io::Result<()> {
         CustomModes::new()
     };
     let info = ipc::request_line(socket, Request::Feature(Command::Info)).ok();
-    print!(
-        "{}",
-        format_status(settings, &live, &modes, info.as_deref())
-    );
+    let mut out = format_status(settings, &live, &modes, info.as_deref());
     if !live.unsupported
         && let Ok(line) = ipc::request_line(socket, Request::Gpu)
         && let Ok(gpu) = GpuReadings::parse(&line)
     {
-        print!("{}", format_gpu(&gpu));
+        out.push_str(&format_gpu(&gpu));
     }
-    Ok(())
+    write_stdout(&out)
+}
+
+/// Writes CLI output; a closed pipe (`openg15d get | head`) is not an error.
+fn write_stdout(text: &str) -> io::Result<()> {
+    match io::stdout().lock().write_all(text.as_bytes()) {
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -197,12 +204,17 @@ fn local_time(seconds: u64) -> Option<String> {
 pub fn history(socket: &Path, range: ipc::HistoryRange) -> io::Result<()> {
     let line = ipc::request_line(socket, Request::History(range))?;
     let reply = ipc::HistoryReply::parse(&line).map_err(io::Error::other)?;
-    println!(
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
         "History {} (bucket start, local time; {} min per bucket)",
         range,
         range.bucket_seconds() / 60
     );
-    println!("Time             CPU min/avg/max °C  GPU avg °C  GPU asleep  CPU W    Fan rpm");
+    let _ = writeln!(
+        out,
+        "Time             CPU min/avg/max °C  GPU avg °C  GPU asleep  CPU W    Fan rpm"
+    );
     let display = |v: Option<u16>| v.map_or("-".into(), |v| v.to_string());
     let start = reply.end.saturating_sub(range.seconds());
     for p in reply.points {
@@ -210,7 +222,8 @@ pub fn history(socket: &Path, range: ipc::HistoryRange) -> io::Result<()> {
         let watts = p
             .watts10
             .map_or("-".into(), |w| format!("{:.1}", f32::from(w) / 10.0));
-        println!(
+        let _ = writeln!(
+            out,
             "{:<16} {:<19} {:<11} {:>3}%        {:<8} {}",
             local_time(start + u64::from(p.index) * range.bucket_seconds())
                 .unwrap_or_else(|| "unavailable".into()),
@@ -221,7 +234,8 @@ pub fn history(socket: &Path, range: ipc::HistoryRange) -> io::Result<()> {
             display(p.rpm)
         );
     }
-    println!(
+    let _ = writeln!(
+        out,
         "Cooling: {}",
         match reply.cooling {
             None => "not enough data".into(),
@@ -229,7 +243,7 @@ pub fn history(socket: &Path, range: ipc::HistoryRange) -> io::Result<()> {
             Some(rise) => format!("getting worse (+{rise} °C at equal power)"),
         }
     );
-    Ok(())
+    write_stdout(&out)
 }
 
 #[cfg(test)]
