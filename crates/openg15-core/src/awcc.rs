@@ -2,6 +2,7 @@
 use crate::ThermalProfile;
 
 pub const CUSTOM: u8 = 0;
+pub const GMODE: u8 = 0xab;
 pub const USTT_BALANCED: u8 = 0xa0;
 pub const BALANCED: u8 = 0x97;
 pub const FAN_IDS: std::ops::RangeInclusive<u8> = 0x31..=0x63;
@@ -76,6 +77,7 @@ mod tests {
         assert_eq!(mode_arg(USTT_BALANCED), 0xa001);
         assert_eq!(mode_arg(BALANCED), 0x9701);
         assert_eq!(mode_arg(CUSTOM), 1);
+        assert_eq!(mode_arg(GMODE), 0xab01);
         assert_eq!(boost_arg(0x32, 100), 0x643202);
         assert_eq!(boost_arg(0x32, 255), boost_arg(0x32, 100));
         assert_eq!(sensor_count_arg(0x31), 0x3101);

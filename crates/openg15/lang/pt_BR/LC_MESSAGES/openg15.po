@@ -19,9 +19,6 @@ msgstr "Adicionar app"
 msgid "Add point"
 msgstr "Adicionar ponto"
 
-msgid "Allows up to 115 W sustained CPU power, within firmware limits."
-msgstr "Permite até 115 W de potência contínua da CPU, dentro dos limites do firmware."
-
 msgid "Almost inaudible fan. Study, films, night."
 msgstr "Ventoinha quase inaudível. Estudo, filmes, noite."
 
@@ -217,9 +214,6 @@ msgstr "GPU · em repouso"
 msgid "Gaming"
 msgstr "Jogos"
 
-msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
-msgstr "Modo Jogos com ventoinhas a 100%. Desative para voltar ao modo anterior."
-
 msgid "Health"
 msgstr "Saúde"
 
@@ -255,9 +249,6 @@ msgstr "Últimos 10 minutos"
 
 msgid "Light"
 msgstr "Claro"
-
-msgid "Limits sustained CPU power to 55 W for quieter operation."
-msgstr "Limita a potência contínua da CPU a 55 W para um funcionamento mais silencioso."
 
 msgid "Live temperatures and fans"
 msgstr "Temperaturas e ventoinhas ao vivo"
@@ -438,9 +429,6 @@ msgstr "Desconhecido"
 
 msgid "Updates every 2 s"
 msgstr "Atualiza a cada 2 s"
-
-msgid "Uses the firmware's original sustained CPU power limit."
-msgstr "Usa o limite original de potência contínua da CPU do firmware."
 
 msgid "Using your choice: {0}"
 msgstr "Sua escolha: {0}"
@@ -751,8 +739,14 @@ msgstr "Refrigeração: normal"
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "A refrigeração está piorando: +{0} °C na mesma potência em relação às duas primeiras semanas — limpe as ventoinhas ou renove a pasta térmica"
 
-msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
-msgstr "Associe uma tecla a openg15 --toggle-gmode nas configurações de atalhos de teclado do seu ambiente de trabalho."
+msgid "Silent caps each CPU at 3000 MHz. Balanced restores the original caps. Max uses each CPU's maximum frequency."
+msgstr "Silent limita cada CPU a 3000 MHz. Balanced restaura os limites originais. Max usa a frequência máxima de cada CPU."
 
-msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
-msgstr "Defina uma tecla de atalho nas propriedades do atalho OpenG15 G-Mode do menu Iniciar."
+msgid "Uses firmware G-Mode when supported. Linux uses full fans if firmware G-Mode is unavailable. Turn off to return to your previous mode."
+msgstr "Usa o G-Mode do firmware quando disponível. O Linux usa as ventoinhas na velocidade máxima se esse modo estiver indisponível. Desative para voltar ao modo anterior."
+
+msgid "Press the G key to toggle G-Mode."
+msgstr "Pressione a tecla G para alternar o G-Mode."
+
+msgid "The G key is used by another app"
+msgstr "A tecla G está sendo usada por outro aplicativo"

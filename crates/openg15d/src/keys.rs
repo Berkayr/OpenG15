@@ -1,16 +1,45 @@
-//! Read-only probe for Dell's dedicated hotkey devices.
+//! Read-only evdev G key listener and diagnostic probe.
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::{Duration, Instant};
+
+use crate::Shared;
+use openg15_core::features::Command;
+
+const KEY_PERFORMANCE: u16 = 701;
+const EV_KEY: u16 = 1;
+const RESCAN: Duration = Duration::from_secs(10);
+const DEBOUNCE: Duration = Duration::from_millis(300);
+
+fn performance_bitmap(bitmap: &str, word_bits: usize) -> bool {
+    let code = usize::from(KEY_PERFORMANCE);
+    // Sysfs prints machine words from most significant to least significant.
+    bitmap
+        .split_whitespace()
+        .rev()
+        .nth(code / word_bits)
+        .and_then(|word| u64::from_str_radix(word, 16).ok())
+        .is_some_and(|word| word & (1 << (code % word_bits)) != 0)
+}
 
 fn allowed(name: &str) -> bool {
     matches!(name, "Dell WMI hotkeys" | "Dell Privacy Driver") || name.starts_with("Alienware")
 }
 
-fn devices(sys: &Path, dev: &Path) -> io::Result<Vec<PathBuf>> {
+#[derive(Debug, PartialEq, Eq)]
+struct Device {
+    path: PathBuf,
+    performance_only: bool,
+}
+
+fn devices(sys: &Path, dev: &Path, service: bool) -> io::Result<Vec<Device>> {
     let mut paths = Vec::new();
     for entry in fs::read_dir(sys)? {
         let entry = entry?;
@@ -24,13 +53,19 @@ fn devices(sys: &Path, dev: &Path) -> io::Result<Vec<PathBuf>> {
         if number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()) {
             continue;
         }
-        if fs::read_to_string(entry.path().join("device/name"))
-            .is_ok_and(|name| allowed(name.trim()))
-        {
-            paths.push(dev.join(file_name));
+        let performance = fs::read_to_string(entry.path().join("device/capabilities/key"))
+            .is_ok_and(|s| performance_bitmap(&s, usize::BITS as usize));
+        let dedicated = !service
+            && fs::read_to_string(entry.path().join("device/name"))
+                .is_ok_and(|name| allowed(name.trim()));
+        if performance || dedicated {
+            paths.push(Device {
+                path: dev.join(file_name),
+                performance_only: performance,
+            });
         }
     }
-    paths.sort();
+    paths.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(paths)
 }
 
@@ -56,84 +91,202 @@ fn key_name(code: u16) -> &'static str {
         431 => "KEY_DISPLAYTOGGLE",
         594 => "KEY_EPRIVACY_SCREEN_ON",
         595 => "KEY_EPRIVACY_SCREEN_OFF",
-        // The numeric code is always retained for unrecognized device-specific keys.
+        KEY_PERFORMANCE => "KEY_PERFORMANCE",
         _ => "KEY_UNKNOWN",
     }
 }
 
-fn open_device(path: &Path) -> io::Result<File> {
+struct Input {
+    path: PathBuf,
+    file: File,
+    performance_only: bool,
+}
+
+fn open_device(device: &Device) -> io::Result<Input> {
     let file = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NONBLOCK)
-        .open(path)?;
-    // Recheck the opened descriptor in case event numbers changed during enumeration.
-    let mut name = [0u8; 256];
-    // EVIOCGNAME(256) on Linux's generic ioctl ABI (including x86-64 and AArch64).
-    const EVIOCGNAME: u32 = 0x8100_4506;
-    // SAFETY: name provides the 256 writable bytes encoded in the ioctl request.
-    let length = unsafe { libc::ioctl(file.as_raw_fd(), EVIOCGNAME as _, name.as_mut_ptr()) };
-    if length <= 0
-        || !allowed(
-            String::from_utf8_lossy(&name[..(length as usize).min(name.len())])
-                .trim_end_matches('\0'),
-        )
-    {
-        return Err(io::Error::other("hotkey device changed during enumeration"));
+        .open(&device.path)?;
+    // Recheck the opened descriptor: an event number can be recycled during enumeration.
+    let mut bits = [0u8; 96];
+    // EVIOCGBIT(EV_KEY, 96) on Linux's generic ioctl ABI (x86-64 and AArch64).
+    const KEY_BITS: u32 = 0x8060_4521;
+    // SAFETY: bits has the writable size encoded in the request.
+    let len = unsafe { libc::ioctl(file.as_raw_fd(), KEY_BITS as _, bits.as_mut_ptr()) };
+    let code = usize::from(KEY_PERFORMANCE);
+    let performance = len > (code / 8) as i32 && bits[code / 8] & (1 << (code % 8)) != 0;
+    if device.performance_only && !performance {
+        return Err(io::Error::other("G key device changed during enumeration"));
     }
-    Ok(file)
+    if !performance {
+        let mut name = [0u8; 256];
+        const EVIOCGNAME: u32 = 0x8100_4506;
+        // SAFETY: name provides the writable bytes encoded in the request.
+        let length = unsafe { libc::ioctl(file.as_raw_fd(), EVIOCGNAME as _, name.as_mut_ptr()) };
+        if length <= 0
+            || !allowed(
+                String::from_utf8_lossy(&name[..(length as usize).min(name.len())])
+                    .trim_end_matches('\0'),
+            )
+        {
+            return Err(io::Error::other("hotkey device changed during enumeration"));
+        }
+    }
+    Ok(Input {
+        path: device.path.clone(),
+        file,
+        performance_only: performance,
+    })
 }
 
-fn probe(files: &mut [File], duration: Duration, mut output: impl Write) -> io::Result<()> {
-    let start = Instant::now();
-    let mut polls: Vec<_> = files
+fn poll_events(
+    inputs: &mut [Input],
+    timeout: Duration,
+    mut key: impl FnMut(u16, i32) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut polls: Vec<_> = inputs
         .iter()
-        .map(|file| libc::pollfd {
-            fd: file.as_raw_fd(),
+        .map(|input| libc::pollfd {
+            fd: input.file.as_raw_fd(),
             events: libc::POLLIN,
             revents: 0,
         })
         .collect();
-    let mut bytes = [0u8; std::mem::size_of::<libc::input_event>()];
-    while let Some(remaining) = duration.checked_sub(start.elapsed()) {
-        let timeout = remaining.as_millis().min(1000) as i32;
-        // SAFETY: polls points to initialized descriptors for the duration of poll.
-        if unsafe { libc::poll(polls.as_mut_ptr(), polls.len() as libc::nfds_t, timeout) } < 0 {
-            let err = io::Error::last_os_error();
-            if err.kind() == io::ErrorKind::Interrupted {
-                continue;
-            }
-            return Err(err);
+    // SAFETY: polls points to initialized descriptors for the duration of poll.
+    if unsafe {
+        libc::poll(
+            polls.as_mut_ptr(),
+            polls.len() as libc::nfds_t,
+            timeout.as_millis() as i32,
+        )
+    } < 0
+    {
+        let err = io::Error::last_os_error();
+        return if err.kind() == io::ErrorKind::Interrupted {
+            Ok(())
+        } else {
+            Err(err)
+        };
+    }
+    for (input, poll) in inputs.iter_mut().zip(polls) {
+        if poll.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) != 0 {
+            return Err(io::Error::other("hotkey device disconnected"));
         }
-        for (file, poll) in files.iter_mut().zip(&mut polls) {
-            if poll.revents & libc::POLLIN != 0 {
-                match file.read(&mut bytes) {
-                    Ok(n) if n == bytes.len() => {
-                        // SAFETY: input_event has integer fields and bytes has exactly its size.
-                        let event =
-                            unsafe { bytes.as_ptr().cast::<libc::input_event>().read_unaligned() };
-                        if event.type_ == 1 {
-                            // EV_KEY
-                            writeln!(
-                                output,
-                                "code={} name={} value={}",
-                                event.code,
-                                key_name(event.code),
-                                event.value
-                            )?;
-                            output.flush()?;
-                        }
-                    }
-                    Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
-                    Err(e) => return Err(e),
-                    _ => return Err(io::Error::other("incomplete hotkey event")),
+        if poll.revents & libc::POLLIN == 0 {
+            continue;
+        }
+        let mut bytes = [0u8; std::mem::size_of::<libc::input_event>()];
+        match input.file.read(&mut bytes) {
+            Ok(n) if n == bytes.len() => {
+                // SAFETY: input_event has integer fields and bytes has exactly its size.
+                let event = unsafe { bytes.as_ptr().cast::<libc::input_event>().read_unaligned() };
+                if event.type_ == EV_KEY
+                    && (!input.performance_only || event.code == KEY_PERFORMANCE)
+                {
+                    key(event.code, event.value)?;
                 }
             }
-            if poll.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) != 0 {
-                poll.fd = -1;
-            }
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                ) => {}
+            Err(e) => return Err(e),
+            _ => return Err(io::Error::other("incomplete hotkey event")),
         }
     }
     Ok(())
+}
+
+fn scan(service: bool, mut previous: Vec<Input>) -> io::Result<Vec<Input>> {
+    Ok(devices(
+        Path::new("/sys/class/input"),
+        Path::new("/dev/input"),
+        service,
+    )?
+    .iter()
+    .filter_map(|device| {
+        // Retain live descriptors so a key press queued during a rescan is not lost.
+        let index = previous.iter().position(|input| {
+            input.path == device.path
+                && input
+                    .file
+                    .metadata()
+                    .ok()
+                    .zip(fs::metadata(&device.path).ok())
+                    .is_some_and(|(old, new)| old.dev() == new.dev() && old.ino() == new.ino())
+        });
+        index
+            .map(|i| previous.swap_remove(i))
+            .or_else(|| open_device(device).ok())
+    })
+    .collect())
+}
+
+#[derive(Default)]
+struct Debounce(Option<Instant>);
+
+impl Debounce {
+    fn press(&mut self, value: i32, now: Instant) -> bool {
+        if value != 1
+            || self
+                .0
+                .is_some_and(|last| now.duration_since(last) < DEBOUNCE)
+        {
+            return false;
+        }
+        self.0 = Some(now);
+        true
+    }
+}
+
+pub struct Watch {
+    stop: Arc<AtomicBool>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+pub fn watch(shared: Arc<Mutex<Shared>>) -> Watch {
+    let stop = Arc::new(AtomicBool::new(false));
+    let signal = stop.clone();
+    let worker = std::thread::spawn(move || {
+        let mut debounce = Debounce::default();
+        let mut inputs = Vec::new();
+        while !signal.load(Ordering::SeqCst) {
+            inputs = scan(true, inputs).unwrap_or_default();
+            let start = Instant::now();
+            while start.elapsed() < RESCAN && !signal.load(Ordering::SeqCst) {
+                let result = poll_events(&mut inputs, Duration::from_millis(100), |code, value| {
+                    if code == KEY_PERFORMANCE && debounce.press(value, Instant::now()) {
+                        let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
+                        let command = Command::GMode(!sh.gmode);
+                        if let Err(e) = sh.feature_request(command) {
+                            eprintln!("openg15d: G key: {e}");
+                        }
+                    }
+                    Ok(())
+                });
+                if result.is_err() {
+                    inputs.clear();
+                    // Avoid a tight reopen loop when a device repeatedly fails.
+                    std::thread::sleep(Duration::from_millis(100));
+                    break;
+                }
+            }
+        }
+    });
+    Watch {
+        stop,
+        worker: Some(worker),
+    }
 }
 
 pub fn run(args: &[String]) -> io::Result<()> {
@@ -151,82 +304,127 @@ pub fn run(args: &[String]) -> io::Result<()> {
             "keys requires root",
         ));
     }
-    let mut files = devices(Path::new("/sys/class/input"), Path::new("/dev/input"))?
-        .iter()
-        .map(|path| open_device(path))
-        .collect::<io::Result<Vec<_>>>()?;
-    probe(
-        &mut files,
-        Duration::from_secs(seconds.into()),
-        io::stdout().lock(),
-    )
+    let mut inputs = scan(false, Vec::new())?;
+    let mut output = io::stdout().lock();
+    let start = Instant::now();
+    while let Some(remaining) = Duration::from_secs(seconds.into()).checked_sub(start.elapsed()) {
+        poll_events(
+            &mut inputs,
+            remaining.min(Duration::from_secs(1)),
+            |code, value| {
+                writeln!(
+                    output,
+                    "code={} name={} value={}",
+                    code,
+                    key_name(code),
+                    value
+                )?;
+                output.flush()
+            },
+        )?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn enumeration_uses_names_before_opening_and_events_are_key_only() {
-        use std::os::fd::OwnedFd;
-        use std::os::unix::net::UnixStream;
-        let root = std::env::temp_dir().join(format!("openg15-keys-{}", std::process::id()));
-        let sys = root.join("sys");
-        let dev = root.join("dev");
-        for (event, name) in [
-            ("event0", "AT Translated Set 2 keyboard"),
-            ("event1", "Dell WMI hotkeys"),
-            ("event2", "Dell Privacy Driver"),
-            ("event3", "Alienware special"),
-            ("event4", "Dell USB Keyboard"),
-            ("mouse0", "Dell WMI hotkeys"),
-        ] {
-            let path = sys.join(event).join("device");
-            fs::create_dir_all(&path).unwrap();
-            fs::write(path.join("name"), name).unwrap();
-        }
-        assert_eq!(
-            devices(&sys, &dev).unwrap(),
-            [dev.join("event1"), dev.join("event2"), dev.join("event3")]
-        );
-        fs::remove_dir_all(&root).unwrap();
-        let (reader, mut writer) = UnixStream::pair().unwrap();
-        reader.set_nonblocking(true).unwrap();
-        let mut files = [File::from(OwnedFd::from(reader))];
-        let mut event = [0u8; std::mem::size_of::<libc::input_event>()];
-        let offset = std::mem::offset_of!(libc::input_event, type_);
-        event[offset..offset + 2].copy_from_slice(&0u16.to_ne_bytes()); // EV_SYN
-        writer.write_all(&event).unwrap();
-        event[offset..offset + 2].copy_from_slice(&1u16.to_ne_bytes()); // EV_KEY
-        event[offset + 2..offset + 4].copy_from_slice(&431u16.to_ne_bytes());
-        event[offset + 4..offset + 8].copy_from_slice(&1i32.to_ne_bytes());
-        writer.write_all(&event).unwrap();
-        let mut output = Vec::new();
-        probe(&mut files, Duration::from_millis(20), &mut output).unwrap();
-        assert_eq!(
-            String::from_utf8(output).unwrap(),
-            "code=431 name=KEY_DISPLAYTOGGLE value=1\n"
-        );
+    fn bitmap(bits: usize) -> String {
+        let code = usize::from(KEY_PERFORMANCE);
+        format!("{:x}{}", 1u64 << (code % bits), " 0".repeat(code / bits))
     }
 
     #[test]
-    fn only_dedicated_devices_are_allowed() {
-        for name in [
-            "Dell WMI hotkeys",
-            "Dell Privacy Driver",
-            "Alienware hotkeys",
-        ] {
-            assert!(allowed(name));
+    fn bitmap_and_enumeration() {
+        for bits in [32, 64] {
+            let map = bitmap(bits);
+            assert!(performance_bitmap(&map, bits));
+            assert!(performance_bitmap(&format!("0 0 {map}"), bits));
+            assert!(!performance_bitmap("ffffffff ffffffff", bits));
+            assert!(!performance_bitmap(
+                &format!("0{}", " 0".repeat(701 / bits)),
+                bits
+            ));
         }
-        for name in [
-            "AT Translated Set 2 keyboard",
-            "Dell USB Keyboard",
-            "Dell WMI hotkeys keyboard",
-            "Virtual keyboard",
+        let root = std::env::temp_dir().join(format!("openg15-keys-{}", std::process::id()));
+        for (event, name, perf) in [
+            ("event0", "AT Translated Set 2 keyboard", true),
+            ("event1", "Dell WMI hotkeys", false),
+            ("event2", "Virtual keyboard", false),
+            ("mouse0", "Dell WMI hotkeys", true),
         ] {
-            assert!(!allowed(name));
+            let path = root.join(event).join("device");
+            fs::create_dir_all(path.join("capabilities")).unwrap();
+            fs::write(path.join("name"), name).unwrap();
+            fs::write(
+                path.join("capabilities/key"),
+                if perf {
+                    bitmap(usize::BITS as usize)
+                } else {
+                    "0".into()
+                },
+            )
+            .unwrap();
         }
-        assert_eq!(key_name(431), "KEY_DISPLAYTOGGLE");
-        assert_eq!(key_name(240), "KEY_UNKNOWN");
+        let dev = Path::new("/dev/input");
+        let service = devices(&root, dev, true).unwrap();
+        assert_eq!(
+            service,
+            [Device {
+                path: dev.join("event0"),
+                performance_only: true
+            }]
+        );
+        assert_eq!(devices(&root, dev, false).unwrap().len(), 2);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn performance_only_and_debounce() {
+        use std::os::fd::OwnedFd;
+        use std::os::unix::net::UnixStream;
+        let (reader, mut writer) = UnixStream::pair().unwrap();
+        reader.set_nonblocking(true).unwrap();
+        let mut inputs = [Input {
+            path: PathBuf::new(),
+            file: File::from(OwnedFd::from(reader)),
+            performance_only: true,
+        }];
+        let mut bytes = [0u8; std::mem::size_of::<libc::input_event>()];
+        let offset = std::mem::offset_of!(libc::input_event, type_);
+        let mut got = Vec::new();
+        for (kind, code, value) in [
+            (0u16, 0u16, 0i32),
+            (EV_KEY, 30, 1),
+            (EV_KEY, KEY_PERFORMANCE, 1),
+            (EV_KEY, KEY_PERFORMANCE, 2),
+            (EV_KEY, KEY_PERFORMANCE, 0),
+        ] {
+            bytes[offset..offset + 2].copy_from_slice(&kind.to_ne_bytes());
+            bytes[offset + 2..offset + 4].copy_from_slice(&code.to_ne_bytes());
+            bytes[offset + 4..offset + 8].copy_from_slice(&value.to_ne_bytes());
+            writer.write_all(&bytes).unwrap();
+            poll_events(&mut inputs, Duration::from_millis(20), |code, value| {
+                got.push((code, value));
+                Ok(())
+            })
+            .unwrap();
+        }
+        assert_eq!(
+            got,
+            [
+                (KEY_PERFORMANCE, 1),
+                (KEY_PERFORMANCE, 2),
+                (KEY_PERFORMANCE, 0)
+            ]
+        );
+        let mut debounce = Debounce::default();
+        let t = Instant::now();
+        assert!(!debounce.press(0, t));
+        assert!(debounce.press(1, t));
+        assert!(!debounce.press(1, t + Duration::from_millis(299)));
+        assert!(!debounce.press(2, t + DEBOUNCE));
+        assert!(debounce.press(1, t + DEBOUNCE));
     }
 }

@@ -9,9 +9,9 @@ GitHub.
 
 - The Linux service runs as root to access the kernel thermal, battery, keyboard, firmware and
   CPU power interfaces. It writes the `alienware-wmi` platform profile and fan boost, charge
-  thresholds/type, Intel RAPL package power limits, keyboard brightness, supported keyboard
+  thresholds/type, CPU frequency caps (`scaling_max_freq`), keyboard brightness, supported keyboard
   timeouts and Fn Lock. System-wide data is stored in `/var/lib/openg15` (including saved
-  settings, modes, history and RAPL state) and `/etc/openg15/rules`. The systemd unit allows
+  settings, modes, history and CPU frequency recovery state) and `/etc/openg15/rules`. The systemd unit allows
   atomic replacements in the configuration directories. The service checks ownership and permissions
   of the installed directories and data files before opening them.
 - The Windows service runs as LocalSystem. It controls fans through Dell AWCC WMI and stores
@@ -48,7 +48,7 @@ GitHub.
 ## Hardware changes
 
 - The Linux service runs `systemctl` with fixed arguments to check known fan controllers,
-  thermald and the `nvidia-powerd.service` unit. Its only system service changes are enabling,
+  and the `nvidia-powerd.service` unit. Its only system service changes are enabling,
   disabling, starting or stopping that NVIDIA unit. Enablement is persisted by systemd.
   The service stops the enabled unit on battery. Systemctl calls have bounded execution times.
   No request text reaches a command line.
@@ -64,12 +64,21 @@ GitHub.
   `PROCFREQMAX1` AC/DC indices through the native power API. Original values per changed
   scheme are saved before writing and restored on uninstall.
 - On orderly shutdown or a handled controller error the service attempts to restore the
-  firmware balanced profile and default fan control, and on Linux the original RAPL limits
-  when it still owns them. An abrupt termination or power loss can interrupt cleanup.
+  firmware balanced profile and default fan control, and on Linux the original frequency caps
+  when it still owns them. Caps are journaled before writes, including for newly online CPU
+  policies. Externally changed caps are left alone. Uninstall retries pending recovery before
+  removing the journal. RAPL is read-only except for one-time recovery of an interrupted legacy
+  PL1 transition. An abrupt termination or power loss can interrupt cleanup.
   The installed service managers restart failed services. User battery and keyboard
   settings persist.
 
 ## Data
+
+- The Linux G key listener opens only evdev devices advertising `KEY_PERFORMANCE`, read-only
+  and without grabbing them. It handles only that key's press events and does not log, store
+  or forward other keys. The explicit `keys` diagnostic also reads Dell/Alienware dedicated
+  hotkey devices; devices advertising `KEY_PERFORMANCE` are filtered to that code.
+  The Windows UI registers the single F17 hotkey in the interactive session.
 
 - History stores up to 43,200 minute records (1,036,800 bytes) of wall time, temperatures,
   CPU package power, fan speed, mode and power source. The Linux file has mode 0600; the

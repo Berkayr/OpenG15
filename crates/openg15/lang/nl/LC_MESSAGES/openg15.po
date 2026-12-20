@@ -19,9 +19,6 @@ msgstr "App toevoegen"
 msgid "Add point"
 msgstr "Punt toevoegen"
 
-msgid "Allows up to 115 W sustained CPU power, within firmware limits."
-msgstr "Staat tot 115 W continu CPU-vermogen toe, binnen de firmwarelimieten."
-
 msgid "Almost inaudible fan. Study, films, night."
 msgstr "Bijna onhoorbare ventilator. Studie, films, nacht."
 
@@ -217,9 +214,6 @@ msgstr "GPU · slaapt"
 msgid "Gaming"
 msgstr "Gamen"
 
-msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
-msgstr "Modus Gamen met ventilatoren op 100%. Schakel uit om terug te keren naar je vorige modus."
-
 msgid "Health"
 msgstr "Conditie"
 
@@ -255,9 +249,6 @@ msgstr "Laatste 10 minuten"
 
 msgid "Light"
 msgstr "Licht"
-
-msgid "Limits sustained CPU power to 55 W for quieter operation."
-msgstr "Beperkt het continue CPU-vermogen tot 55 W voor een stillere werking."
 
 msgid "Live temperatures and fans"
 msgstr "Actuele temperaturen en ventilatoren"
@@ -438,9 +429,6 @@ msgstr "Onbekend"
 
 msgid "Updates every 2 s"
 msgstr "Elke 2 s bijgewerkt"
-
-msgid "Uses the firmware's original sustained CPU power limit."
-msgstr "Gebruikt de oorspronkelijke limiet voor continu CPU-vermogen van de firmware."
 
 msgid "Using your choice: {0}"
 msgstr "Jouw keuze: {0}"
@@ -751,8 +739,14 @@ msgstr "Koeling: normaal"
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "De koeling verslechtert: +{0} °C bij hetzelfde vermogen vergeleken met de eerste twee weken — maak de ventilatoren schoon of vervang de koelpasta"
 
-msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
-msgstr "Wijs een toets toe aan openg15 --toggle-gmode in de sneltoetsinstellingen van je bureaubladomgeving."
+msgid "Silent caps each CPU at 3000 MHz. Balanced restores the original caps. Max uses each CPU's maximum frequency."
+msgstr "Silent beperkt elke CPU tot 3000 MHz. Balanced herstelt de oorspronkelijke limieten. Max gebruikt de maximale frequentie van elke CPU."
 
-msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
-msgstr "Stel een sneltoets in via de eigenschappen van de OpenG15 G-Mode-snelkoppeling in het menu Start."
+msgid "Uses firmware G-Mode when supported. Linux uses full fans if firmware G-Mode is unavailable. Turn off to return to your previous mode."
+msgstr "Gebruikt de G-Mode van de firmware indien ondersteund. Linux laat de ventilatoren op volle snelheid draaien als deze modus niet beschikbaar is. Schakel uit om terug te keren naar de vorige modus."
+
+msgid "Press the G key to toggle G-Mode."
+msgstr "Druk op de G-toets om G-Mode in of uit te schakelen."
+
+msgid "The G key is used by another app"
+msgstr "De G-toets wordt door een andere app gebruikt"

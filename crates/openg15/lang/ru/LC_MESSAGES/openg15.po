@@ -19,9 +19,6 @@ msgstr "Добавить приложение"
 msgid "Add point"
 msgstr "Добавить точку"
 
-msgid "Allows up to 115 W sustained CPU power, within firmware limits."
-msgstr "Позволяет до 115 W длительной мощности CPU в пределах прошивки."
-
 msgid "Almost inaudible fan. Study, films, night."
 msgstr "Почти бесшумный вентилятор. Учёба, фильмы, ночь."
 
@@ -217,9 +214,6 @@ msgstr "GPU · спит"
 msgid "Gaming"
 msgstr "Игры"
 
-msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
-msgstr "Режим «Игры» с вентиляторами на 100%. Выключите, чтобы вернуться к прежнему режиму."
-
 msgid "Health"
 msgstr "Состояние"
 
@@ -255,9 +249,6 @@ msgstr "Последние 10 минут"
 
 msgid "Light"
 msgstr "Светлая"
-
-msgid "Limits sustained CPU power to 55 W for quieter operation."
-msgstr "Ограничивает длительную мощность CPU до 55 W для тихой работы."
 
 msgid "Live temperatures and fans"
 msgstr "Текущие температуры и вентиляторы"
@@ -438,9 +429,6 @@ msgstr "Неизвестно"
 
 msgid "Updates every 2 s"
 msgstr "Обновление каждые 2 с"
-
-msgid "Uses the firmware's original sustained CPU power limit."
-msgstr "Использует исходный лимит длительной мощности CPU из прошивки."
 
 msgid "Using your choice: {0}"
 msgstr "Ваш выбор: {0}"
@@ -751,8 +739,14 @@ msgstr "Охлаждение: нормальное"
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "Охлаждение ухудшается: +{0} °C при той же мощности по сравнению с первыми двумя неделями — очистите вентиляторы или замените термопасту"
 
-msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
-msgstr "Назначьте клавишу команде openg15 --toggle-gmode в настройках сочетаний клавиш рабочего стола."
+msgid "Silent caps each CPU at 3000 MHz. Balanced restores the original caps. Max uses each CPU's maximum frequency."
+msgstr "Silent ограничивает частоту каждого ЦП до 3000 МГц. Balanced восстанавливает исходные ограничения. Max использует максимальную частоту каждого ЦП."
 
-msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
-msgstr "Задайте сочетание клавиш в свойствах ярлыка OpenG15 G-Mode в меню «Пуск»."
+msgid "Uses firmware G-Mode when supported. Linux uses full fans if firmware G-Mode is unavailable. Turn off to return to your previous mode."
+msgstr "Использует G-Mode прошивки при наличии поддержки. В Linux вентиляторы работают на полной мощности, если G-Mode прошивки недоступен. Выключите для возврата к предыдущему режиму."
+
+msgid "Press the G key to toggle G-Mode."
+msgstr "Нажмите клавишу G для переключения G-Mode."
+
+msgid "The G key is used by another app"
+msgstr "Клавиша G используется другим приложением"

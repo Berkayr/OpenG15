@@ -537,6 +537,12 @@ fn run(
     );
 
     println!("openg15d: active {} ({})", selection.active, selection.why);
+    #[cfg(windows)]
+    let firmware_gmode = true;
+    #[cfg(not(windows))]
+    let mut firmware_gmode = b.firmware_gmode();
+    #[cfg(target_os = "linux")]
+    let keys = (!dry).then(|| keys::watch(shared.clone()));
     let mut last_log = -60.0;
     while !STOP.load(Ordering::SeqCst) {
         std::thread::sleep(TICK);
@@ -596,7 +602,19 @@ fn run(
         };
         #[cfg(windows)]
         let (cpu_w, load) = (None::<f32>, Load::default());
-        let a = if gmode {
+        #[cfg(not(windows))]
+        if !dry
+            && gmode
+            && firmware_gmode
+            && let Err(e) = firmware.gmode(&b, &s, resumed)
+        {
+            eprintln!("openg15d: firmware G-Mode unavailable: {e}; using full fans");
+            firmware_gmode = false;
+        }
+        let native_gmode = gmode && firmware_gmode;
+        let a = if native_gmode {
+            Action::default()
+        } else if gmode {
             c.full_speed(raw)
         } else {
             c.step_with(now, raw, load)
@@ -609,21 +627,31 @@ fn run(
             );
         }
         if !dry {
-            firmware.tick(&b, &s, a, resumed, elapsed)?;
+            #[cfg(windows)]
+            if native_gmode {
+                firmware.gmode(&b, &s, resumed)?;
+            }
+            if !native_gmode {
+                firmware.tick(&b, &s, a, resumed, elapsed)?;
+            }
         }
         {
             let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
             sh.package_w = cpu_w;
             #[cfg(not(windows))]
             if let Some(features) = &sh.features
-                && let Err(e) = features.follow_power_reference()
+                && let Err(e) = features.follow_power()
             {
-                eprintln!("openg15d: update RAPL reference: {e}");
+                eprintln!("openg15d: update CPU frequency caps: {e}");
             }
             if !sh.changed && sh.gmode == gmode {
                 sh.live = Live {
-                    boost: c.boost(),
-                    custom: c.mode() == Mode::Custom,
+                    boost: if native_gmode {
+                        s.boost.iter().copied().max().unwrap_or(0)
+                    } else {
+                        c.boost()
+                    },
+                    custom: !native_gmode && c.mode() == Mode::Custom,
                     active: if gmode { 2 } else { selection.active },
                     why: if gmode {
                         "gmode".into()
@@ -686,6 +714,8 @@ fn run(
             );
         }
     }
+    #[cfg(target_os = "linux")]
+    drop(keys);
     let mut listener = listener;
     if let Some(listener) = &mut listener {
         listener.finish()?;
@@ -694,6 +724,9 @@ fn run(
     {
         apply(&b, Controller::release(), dry)?;
         restore.armed = false;
+        if let Some(features) = &shared.lock().unwrap_or_else(|e| e.into_inner()).features {
+            features.restore_power()?;
+        }
         let _ = std::fs::remove_file(socket);
     }
     #[cfg(windows)]
@@ -766,6 +799,17 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
         ))?;
         println!("G-Mode {}", if on { "on" } else { "off" });
         return Ok(());
+    }
+    #[cfg(not(windows))]
+    if args.first().is_some_and(|arg| arg == "restore-power") {
+        let state = PathBuf::from(value("--state").unwrap_or_else(|| STATE.into()));
+        storage::check_defaults(
+            &state,
+            Path::new(MODES),
+            Path::new(RULES),
+            Path::new(ipc::SOCKET),
+        )?;
+        return openg15_core::feature_linux::Features::new(Path::new("/"), &state).restore_power();
     }
     #[cfg(windows)]
     if args.first().is_some_and(|arg| arg == "restore-power") {
@@ -1076,16 +1120,11 @@ mod tests {
         use openg15_core::feature_linux::Features;
         let root =
             std::env::temp_dir().join(format!("openg15-power-service-{}", std::process::id()));
-        let rapl = root.join("sys/class/powercap/intel-rapl:0");
-        let mmio = root.join("sys/class/powercap/intel-rapl-mmio:0");
-        std::fs::create_dir_all(&rapl).unwrap();
-        std::fs::create_dir_all(&mmio).unwrap();
-        let pl1 = rapl.join("constraint_0_power_limit_uw");
-        std::fs::write(&pl1, "85000000").unwrap();
-        std::fs::write(rapl.join("constraint_1_power_limit_uw"), "191000000").unwrap();
-        std::fs::write(rapl.join("constraint_0_max_power_uw"), "55000000").unwrap();
-        std::fs::write(mmio.join("constraint_0_power_limit_uw"), "115000000").unwrap();
-        std::fs::write(mmio.join("constraint_1_power_limit_uw"), "191000000").unwrap();
+        let cpu = root.join("sys/devices/system/cpu/cpu0/cpufreq");
+        std::fs::create_dir_all(&cpu).unwrap();
+        let limit = cpu.join("scaling_max_freq");
+        std::fs::write(&limit, "4500000").unwrap();
+        std::fs::write(cpu.join("cpuinfo_max_freq"), "5200000").unwrap();
         let state = root.join("state/settings");
         let open = || {
             let shared = Shared {
@@ -1106,51 +1145,20 @@ mod tests {
             shared.reapply_features();
             shared
         };
-        for (preset, expected) in [(0, "55000000"), (1, "85000000"), (2, "115000000")] {
+        for (preset, expected) in [(0, "3000000"), (1, "4500000"), (2, "5200000")] {
             let mut first = open();
             first
                 .request(Request::Feature(Command::Power(preset)))
                 .unwrap();
-            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), expected);
+            assert_eq!(std::fs::read_to_string(&limit).unwrap(), expected);
             drop(first);
-            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
+            assert_eq!(std::fs::read_to_string(&limit).unwrap(), "4500000");
             let restarted = open();
             assert_eq!(restarted.feature_choices, vec![Command::Power(preset)]);
-            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), expected);
-            assert!(
-                std::fs::read_to_string(state.with_extension("rapl-firmware"))
-                    .unwrap()
-                    .starts_with("85000000 191000000\n")
-            );
+            assert_eq!(std::fs::read_to_string(&limit).unwrap(), expected);
             drop(restarted);
-            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
+            assert_eq!(std::fs::read_to_string(&limit).unwrap(), "4500000");
         }
-        let marker = state.with_file_name("power-managed");
-        std::fs::write(&marker, "firmware\n").unwrap();
-        let reference = state.with_extension("rapl-firmware");
-        let before = std::fs::read(&reference).unwrap();
-        let mut managed = open();
-        assert_eq!(managed.feature_choices, vec![Command::Power(2)]);
-        assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
-        let caps = managed.request(Request::Feature(Command::Caps)).unwrap();
-        assert!(caps.contains("power=0"));
-        assert!(caps.contains("powerwhy=firmware"));
-        assert!(
-            managed
-                .request(Request::Feature(Command::Power(0)))
-                .is_err()
-        );
-        managed
-            .request(Request::Feature(Command::GMode(true)))
-            .unwrap();
-        assert!(managed.gmode);
-        drop(managed);
-        assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
-        assert_eq!(std::fs::read(&reference).unwrap(), before);
-        std::fs::remove_file(marker).unwrap();
-        let restarted = open();
-        assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "115000000");
-        drop(restarted);
         std::fs::remove_dir_all(root).unwrap();
     }
 

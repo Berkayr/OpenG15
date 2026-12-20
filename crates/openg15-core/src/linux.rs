@@ -256,6 +256,34 @@ impl LinuxBackend {
             .unwrap_or_default()
     }
 
+    /// The alienware-wmi driver maps performance to G-Mode on its G-series quirk models.
+    pub fn firmware_gmode(&self) -> bool {
+        let dmi = self.root.join("sys/class/dmi/id");
+        let vendor = read_trim(&dmi.join("sys_vendor")).unwrap_or_default();
+        let model = read_trim(&dmi.join("product_name")).unwrap_or_default();
+        let known = match vendor.as_str() {
+            "Dell Inc." => ["Dell G15", "Dell G16", "G3", "G5"]
+                .iter()
+                .any(|name| model.contains(name)),
+            "Alienware" => {
+                [
+                    "Alienware 16 Area-51",
+                    "Alienware 16X Aurora",
+                    "Alienware 18 Area-51",
+                    "Alienware 16 Aurora",
+                    "Alienware m16 R1",
+                    "Alienware m18",
+                    "Alienware x16",
+                ]
+                .iter()
+                .any(|name| model.contains(name))
+                    && !model.contains("m16 R1 AMD")
+            }
+            _ => false,
+        };
+        known && self.choices().contains(&ThermalProfile::Performance)
+    }
+
     /// Writes the profile only if it differs (each write makes the EC re-plan).
     pub fn set_profile(&self, p: ThermalProfile) -> io::Result<()> {
         if read_trim(&self.profile_file).ok().as_deref() == Some(p.sysfs_name()) {
@@ -341,6 +369,21 @@ mod tests {
         let s = b.snapshot();
         assert_eq!(s.profile, Some(ThermalProfile::Custom));
         assert_eq!(s.boost, vec![100, 100]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn gmode_requires_a_known_quirk_and_performance_choice() {
+        let root = fake_root();
+        let b = LinuxBackend::detect(&root).unwrap();
+        assert!(!b.firmware_gmode());
+        let dmi = root.join("sys/class/dmi/id");
+        fs::create_dir_all(&dmi).unwrap();
+        fs::write(dmi.join("sys_vendor"), "Dell Inc.").unwrap();
+        fs::write(dmi.join("product_name"), "Dell G15 5530").unwrap();
+        assert!(b.firmware_gmode());
+        fs::write(b.profile_file.with_file_name("choices"), "balanced custom").unwrap();
+        assert!(!b.firmware_gmode());
         fs::remove_dir_all(root).unwrap();
     }
 

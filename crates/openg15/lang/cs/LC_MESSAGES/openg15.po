@@ -19,9 +19,6 @@ msgstr "Přidat aplikaci"
 msgid "Add point"
 msgstr "Přidat bod"
 
-msgid "Allows up to 115 W sustained CPU power, within firmware limits."
-msgstr "Umožňuje až 115 W trvalého příkonu CPU v mezích firmwaru."
-
 msgid "Almost inaudible fan. Study, films, night."
 msgstr "Téměř neslyšný ventilátor. Studium, filmy, noc."
 
@@ -217,9 +214,6 @@ msgstr "GPU · spí"
 msgid "Gaming"
 msgstr "Hry"
 
-msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
-msgstr "Režim Hry s ventilátory na 100%. Vypnutím se vrátíte k předchozímu režimu."
-
 msgid "Health"
 msgstr "Kondice"
 
@@ -255,9 +249,6 @@ msgstr "Posledních 10 minut"
 
 msgid "Light"
 msgstr "Světlý"
-
-msgid "Limits sustained CPU power to 55 W for quieter operation."
-msgstr "Omezí trvalý příkon CPU na 55 W pro tišší chod."
 
 msgid "Live temperatures and fans"
 msgstr "Aktuální teploty a ventilátory"
@@ -438,9 +429,6 @@ msgstr "Neznámý"
 
 msgid "Updates every 2 s"
 msgstr "Obnovuje se každé 2 s"
-
-msgid "Uses the firmware's original sustained CPU power limit."
-msgstr "Používá původní limit trvalého příkonu CPU z firmwaru."
 
 msgid "Using your choice: {0}"
 msgstr "Vaše volba: {0}"
@@ -751,8 +739,14 @@ msgstr "Chlazení: normální"
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "Chlazení se zhoršuje: +{0} °C při stejném výkonu oproti prvním dvěma týdnům — vyčistěte ventilátory nebo vyměňte teplovodivou pastu"
 
-msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
-msgstr "Přiřaďte klávesu příkazu openg15 --toggle-gmode v nastavení klávesových zkratek pracovního prostředí."
+msgid "Silent caps each CPU at 3000 MHz. Balanced restores the original caps. Max uses each CPU's maximum frequency."
+msgstr "Silent omezuje každý procesor na 3000 MHz. Balanced obnoví původní limity. Max využívá maximální frekvenci každého procesoru."
 
-msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
-msgstr "Nastavte klávesovou zkratku ve vlastnostech zástupce OpenG15 G-Mode v nabídce Start."
+msgid "Uses firmware G-Mode when supported. Linux uses full fans if firmware G-Mode is unavailable. Turn off to return to your previous mode."
+msgstr "Používá G-Mode firmwaru, pokud je podporován. Linux používá plný výkon ventilátorů, pokud G-Mode firmwaru není dostupný. Vypnutím se vrátíte k předchozímu režimu."
+
+msgid "Press the G key to toggle G-Mode."
+msgstr "Stisknutím klávesy G přepnete G-Mode."
+
+msgid "The G key is used by another app"
+msgstr "Klávesu G používá jiná aplikace"

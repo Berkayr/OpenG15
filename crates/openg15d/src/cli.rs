@@ -50,6 +50,20 @@ fn format_status(
     }
     if let Some(info) = info.and_then(|line| line.trim().strip_prefix("ok info")) {
         status.push_str(&format!("Features:{info}\n"));
+        let fields = openg15_core::features::fields(info);
+        if let Some(count) = fields
+            .get("freqconflict")
+            .and_then(|value| value.parse::<usize>().ok())
+            .filter(|count| *count > 0)
+        {
+            let noun = if count == 1 { "policy" } else { "policies" };
+            let names = fields
+                .get("freqconflictpolicies")
+                .map_or(String::new(), |names| format!(" ({names})"));
+            status.push_str(&format!(
+                "CPU frequency: {count} {noun} changed by another writer{names}\n"
+            ));
+        }
     }
     status
 }
@@ -265,6 +279,15 @@ mod tests {
                 Some("ok info level=1\n")
             ),
             "Mode: Balanced (1)\nSmart: on\nActive mode: Render / 3D (3) (blender is running)\nCPU: 52 °C\nGPU: unavailable\nFan: 0 rpm\nOther fan controller: nbfc\nFeatures: level=1\n"
+        );
+        assert!(
+            format_status(
+                Settings::default(),
+                &live,
+                &CustomModes::new(),
+                Some("ok info freqconflict=1")
+            )
+            .contains("CPU frequency: 1 policy changed by another writer")
         );
         assert!(
             !format_status(

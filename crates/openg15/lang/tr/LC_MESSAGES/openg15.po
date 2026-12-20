@@ -355,9 +355,6 @@ msgstr "Akıllı modu aç"
 msgid "AC connected"
 msgstr "Adaptör bağlı"
 
-msgid "Allows up to 115 W sustained CPU power, within firmware limits."
-msgstr "Ürün yazılımı sınırları içinde 115 W'a kadar sürekli CPU gücü sağlar."
-
 msgid "Apply charge limit"
 msgstr "Şarj sınırını uygula"
 
@@ -427,9 +424,6 @@ msgstr "İşlev tuşları"
 msgid "G-Mode"
 msgstr "G-Modu"
 
-msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
-msgstr "Fanlar %100 hızda çalışırken Oyun modu. Önceki moda dönmek için kapat."
-
 msgid "Health"
 msgstr "Sağlık"
 
@@ -441,9 +435,6 @@ msgstr "Bu cihazda klavye denetimleri mevcut değil."
 
 msgid "Keyboard lights"
 msgstr "Klavye aydınlatması"
-
-msgid "Limits sustained CPU power to 55 W for quieter operation."
-msgstr "Daha sessiz çalışma için sürekli CPU gücünü 55 W ile sınırlar."
 
 msgid "Live temperatures and fans"
 msgstr "Anlık sıcaklıklar ve fanlar"
@@ -501,9 +492,6 @@ msgstr "G-Modunu aç"
 
 msgid "Unknown"
 msgstr "Bilinmiyor"
-
-msgid "Uses the firmware's original sustained CPU power limit."
-msgstr "Ürün yazılımının özgün sürekli CPU güç sınırını kullanır."
 
 msgid "Plugged in (50–60%)"
 msgstr "Prize takılı (50–60%)"
@@ -754,8 +742,14 @@ msgstr "Soğutma normal"
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "Soğutma kötüleşiyor: ilk iki haftaya göre aynı güçte +{0} °C — fanları temizleyin veya termal macunu yenileyin"
 
-msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
-msgstr "Masaüstünüzün klavye kısayolu ayarlarında openg15 --toggle-gmode komutuna bir tuş atayın."
+msgid "Silent caps each CPU at 3000 MHz. Balanced restores the original caps. Max uses each CPU's maximum frequency."
+msgstr "Silent her CPU'yu 3000 MHz ile sınırlar. Balanced özgün sınırları geri yükler. Max her CPU'nun en yüksek frekansını kullanır."
 
-msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
-msgstr "Başlat menüsündeki OpenG15 G-Mode kısayolunun özelliklerinde bir kısayol tuşu belirleyin."
+msgid "Uses firmware G-Mode when supported. Linux uses full fans if firmware G-Mode is unavailable. Turn off to return to your previous mode."
+msgstr "Destekleniyorsa donanım yazılımının G-Mode özelliğini kullanır. Linux, bu özellik kullanılamadığında fanları tam hızda çalıştırır. Önceki modunuza dönmek için kapatın."
+
+msgid "Press the G key to toggle G-Mode."
+msgstr "G-Mode'u açıp kapatmak için G tuşuna basın."
+
+msgid "The G key is used by another app"
+msgstr "G tuşu başka bir uygulama tarafından kullanılıyor"

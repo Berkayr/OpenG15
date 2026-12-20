@@ -9,6 +9,8 @@ pub mod feature_linux;
 #[cfg(any(windows, test))]
 pub mod feature_windows;
 pub mod features;
+#[cfg(not(windows))]
+mod frequency_linux;
 pub mod ipc;
 #[cfg(not(windows))]
 pub mod linux;

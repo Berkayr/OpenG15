@@ -308,6 +308,7 @@ pub struct WindowsBackend {
     fans: Vec<u8>,
     sensors: Vec<u8>,
     balanced: Cell<Option<u8>>,
+    gmode: Cell<bool>,
     trace: bool,
 }
 
@@ -332,6 +333,7 @@ impl WindowsBackend {
             fans: Vec::new(),
             sensors: Vec::new(),
             balanced: Cell::new(None),
+            gmode: Cell::new(false),
             trace,
         };
         for fan in awcc::FAN_IDS {
@@ -441,22 +443,27 @@ impl Backend for WindowsBackend {
     }
 
     fn set_profile(&self, profile: ThermalProfile) -> io::Result<()> {
-        match profile {
+        let result = match profile {
             ThermalProfile::Custom => self.control(awcc::mode_arg(awcc::CUSTOM)),
+            ThermalProfile::Performance => self.control(awcc::mode_arg(awcc::GMODE)),
             ThermalProfile::Balanced => {
                 if let Some(mode) = self.balanced.get() {
-                    return self.control(awcc::mode_arg(mode));
-                }
-                if self.control(awcc::mode_arg(awcc::USTT_BALANCED)).is_ok() {
+                    self.control(awcc::mode_arg(mode))
+                } else if self.control(awcc::mode_arg(awcc::USTT_BALANCED)).is_ok() {
                     self.balanced.set(Some(awcc::USTT_BALANCED));
-                    return Ok(());
+                    Ok(())
+                } else {
+                    self.control(awcc::mode_arg(awcc::BALANCED))?;
+                    self.balanced.set(Some(awcc::BALANCED));
+                    Ok(())
                 }
-                self.control(awcc::mode_arg(awcc::BALANCED))?;
-                self.balanced.set(Some(awcc::BALANCED));
-                Ok(())
             }
             _ => Err(error("unsupported AWCC thermal profile")),
+        };
+        if result.is_ok() {
+            self.gmode.set(profile == ThermalProfile::Performance);
         }
+        result
     }
 
     fn set_boost(&self, boost: u8) -> io::Result<()> {
@@ -469,6 +476,13 @@ impl Backend for WindowsBackend {
     }
 
     fn restore_defaults(&self) -> io::Result<()> {
+        // Leave firmware G-Mode before any manual fan command; Balanced owns the fans.
+        if self.gmode.get()
+            || self.call("Thermal_Information", awcc::CURRENT_MODE).ok()
+                == Some(u32::from(awcc::GMODE))
+        {
+            return self.set_profile(ThermalProfile::Balanced);
+        }
         // Match the reference controller's release order so firmware gets the final say.
         let boost = self.set_boost(0);
         let profile = self.set_profile(ThermalProfile::Balanced);

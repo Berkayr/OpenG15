@@ -166,6 +166,7 @@ pub fn check_defaults(state: &Path, modes: &Path, rules: &Path, socket: &Path) -
                 "modes",
                 "history",
                 "settings.rapl-firmware",
+                "settings.cpufreq",
                 "power-managed",
             ],
         )?;

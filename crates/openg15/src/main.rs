@@ -24,6 +24,8 @@ mod autostart;
 mod display;
 mod first_run;
 mod history;
+#[cfg(windows)]
+mod hotkey;
 mod preferences;
 use preferences::{LANGUAGES, Preferences, THEMES, format_rpm};
 
@@ -1278,6 +1280,14 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         ui.set_page(p);
     }
+    #[cfg(windows)]
+    let _hotkey = if demo {
+        None
+    } else {
+        let hotkey = hotkey::Hotkey::start(socket.clone());
+        ui.set_g_key_unavailable(hotkey.is_none());
+        hotkey
+    };
     let state = Rc::new(RefCell::new(State {
         demo,
         demo_gmode: false,

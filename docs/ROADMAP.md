@@ -5,7 +5,6 @@ Linux and Windows feature matrix. Future work is exploratory.
 
 ## Next
 
-- G key: toggle G-Mode from Dell's hardware hotkey on supported models.
 - Configurable plug/unplug actions for the keyboard light and other settings, and
   optional refresh-rate switching on additional Linux desktops.
 

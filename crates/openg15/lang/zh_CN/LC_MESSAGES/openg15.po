@@ -19,9 +19,6 @@ msgstr "添加应用"
 msgid "Add point"
 msgstr "添加节点"
 
-msgid "Allows up to 115 W sustained CPU power, within firmware limits."
-msgstr "在固件限制内允许最高 115 W 的持续 CPU 功耗。"
-
 msgid "Almost inaudible fan. Study, films, night."
 msgstr "风扇几乎无声。适合学习、看电影、夜间使用。"
 
@@ -217,9 +214,6 @@ msgstr "GPU · 休眠中"
 msgid "Gaming"
 msgstr "游戏"
 
-msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
-msgstr "风扇 100% 满速的游戏模式。关闭即可返回之前的模式。"
-
 msgid "Health"
 msgstr "健康"
 
@@ -255,9 +249,6 @@ msgstr "最近 10 分钟"
 
 msgid "Light"
 msgstr "浅色"
-
-msgid "Limits sustained CPU power to 55 W for quieter operation."
-msgstr "将持续 CPU 功耗限制在 55 W 以降低噪音。"
 
 msgid "Live temperatures and fans"
 msgstr "实时温度与风扇"
@@ -438,9 +429,6 @@ msgstr "未知"
 
 msgid "Updates every 2 s"
 msgstr "每 2 秒更新一次"
-
-msgid "Uses the firmware's original sustained CPU power limit."
-msgstr "使用固件原有的持续 CPU 功耗限制。"
 
 msgid "Using your choice: {0}"
 msgstr "使用你的选择：{0}"
@@ -751,8 +739,14 @@ msgstr "散热：正常"
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "散热性能正在下降：与最初两周相比，相同功率下温度升高 {0} °C — 请清洁风扇或更换导热硅脂"
 
-msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
-msgstr "在桌面环境的键盘快捷键设置中为 openg15 --toggle-gmode 绑定按键。"
+msgid "Silent caps each CPU at 3000 MHz. Balanced restores the original caps. Max uses each CPU's maximum frequency."
+msgstr "Silent 将每个 CPU 的频率限制为 3000 MHz。Balanced 恢复原始上限。Max 使用每个 CPU 的最高频率。"
 
-msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
-msgstr "在开始菜单中 OpenG15 G-Mode 快捷方式的属性中设置快捷键。"
+msgid "Uses firmware G-Mode when supported. Linux uses full fans if firmware G-Mode is unavailable. Turn off to return to your previous mode."
+msgstr "支持时使用固件 G-Mode。如果固件 G-Mode 不可用，Linux 会让风扇全速运行。关闭后返回之前的模式。"
+
+msgid "Press the G key to toggle G-Mode."
+msgstr "按 G 键切换 G-Mode。"
+
+msgid "The G key is used by another app"
+msgstr "G 键正被其他应用使用"

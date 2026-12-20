@@ -17,7 +17,6 @@
 //! - `rule-add app=NAME mode=WORD|N` adds or replaces an app rule;
 //!   `rule-del app=NAME` removes it; `battery-rule on|off` sets the battery flag.
 //! - `caps` → `ok caps` with feature flags and supported timeout options.
-//!   `power=0 powerwhy=thermald|firmware` identifies external CPU power management.
 //!   Linux `dboost=1 dbooston=0|1 dboostactive=0|1` reports availability, enablement and activity.
 //! - `gpu` → `ok gpu state=none|sleep|unknown|on`; only `on` includes
 //!   `power`, `limit` (enforced), `defaultlimit`, `maxlimit` (all mW),
@@ -35,6 +34,8 @@
 //!   Header power (0.1 W) and rpm are averages over all available samples in the range.
 //!   Reply including LF ≤ MAX_REPLY_BYTES. This request is read-only.
 //! - `info` → `ok info` with battery, power and keyboard readings; "-" means unknown.
+//!   Linux `freqconflict` counts frequency policies changed by another writer;
+//!   `freqconflictpolicies` lists up to 64 affected policies.
 //! - `charge start=N stop=N` or `charge mode=standard`; `power preset=silent|balanced|max`.
 //! - `kbd level=0|1|2`; `kbd-timeout ac=V batt=V`; `fnlock on|off`; `gmode on|off`.
 //! - `dboost on|off` enables/disables NVIDIA Dynamic Boost on AC (Linux only).

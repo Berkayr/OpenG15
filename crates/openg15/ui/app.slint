@@ -705,6 +705,7 @@ export component AppWindow inherits Window {
     in property <bool> cap-timeout;
     in property <bool> cap-fnlock;
     in property <bool> cap-gmode;
+    in property <bool> g-key-unavailable;
     in property <bool> cap-dboost;
     in property <bool> dboost-on;
     in property <bool> dboost-active;
@@ -1367,7 +1368,7 @@ export component AppWindow inherits Window {
                 }
                 if root.service-ok && root.cap-power: Card {
                     vertical-stretch: 0;
-                    title: root.windows-platform ? @tr("CPU frequency cap") : @tr("CPU power");
+                    title: @tr("CPU frequency cap");
                     if root.windows-platform: HorizontalLayout {
                         Stat { label: @tr("On AC power"); value: root.freq-ac == "0" ? @tr("Unlimited") : root.freq-ac; unit: root.freq-ac == "0" ? "" : @tr("MHz"); }
                         Stat { label: @tr("On battery"); value: root.freq-dc == "0" ? @tr("Unlimited") : root.freq-dc; unit: root.freq-dc == "0" ? "" : @tr("MHz"); }
@@ -1383,7 +1384,7 @@ export component AppWindow inherits Window {
                         changed(i) => { root.feature-command("power preset=" + (i == 0 ? "silent" : i == 1 ? "balanced" : "max")); }
                     }
                     if root.windows-platform: Text { text: @tr("Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."); color: Theme.muted; wrap: word-wrap; }
-                    if !root.windows-platform: Text { text: root.power-preset == 0 ? @tr("Limits sustained CPU power to 55 W for quieter operation.") : root.power-preset == 1 ? @tr("Uses the firmware's original sustained CPU power limit.") : @tr("Allows up to 115 W sustained CPU power, within firmware limits."); color: Theme.muted; wrap: word-wrap; }
+                    if !root.windows-platform: Text { text: @tr("Silent caps each CPU at 3000 MHz. Balanced restores the original caps. Max uses each CPU's maximum frequency."); color: Theme.muted; wrap: word-wrap; }
                 }
                 if root.service-ok && !root.windows-platform && root.cap-dboost: Card {
                     vertical-stretch: 0;
@@ -1393,10 +1394,11 @@ export component AppWindow inherits Window {
                 }
                 if root.service-ok && root.cap-gmode: Card {
                     vertical-stretch: 0; title: @tr("G-Mode");
-                    Text { text: @tr("Gaming mode with fans at 100%. Turn off to return to your previous mode."); color: Theme.muted; wrap: word-wrap; }
+                    Text { text: @tr("Uses firmware G-Mode when supported. Linux uses full fans if firmware G-Mode is unavailable. Turn off to return to your previous mode."); color: Theme.muted; wrap: word-wrap; }
                     Button { text: root.gmode ? @tr("Turn off G-Mode") : @tr("Turn on G-Mode"); primary: root.gmode; clicked => { root.feature-command(root.gmode ? "gmode off" : "gmode on"); } }
-                    Text { text: root.windows-platform ? @tr("Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut.") : @tr("Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."); color: Theme.muted; wrap: word-wrap; }
+                    Text { text: @tr("Press the G key to toggle G-Mode."); color: Theme.muted; wrap: word-wrap; }
                 }
+                if root.g-key-unavailable: Text { text: @tr("The G key is used by another app"); accessible-role: text; accessible-label: self.text; color: #d9822b; wrap: word-wrap; }
                 if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
                 Rectangle { vertical-stretch: 1; }
             }

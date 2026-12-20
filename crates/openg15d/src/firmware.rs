@@ -8,6 +8,7 @@ pub struct Firmware {
     profile: ThermalProfile,
     boost: u8,
     retry: bool,
+    gmode: bool,
     last_log: Option<Duration>,
 }
 
@@ -17,8 +18,27 @@ impl Firmware {
             profile: ThermalProfile::Balanced,
             boost: 0,
             retry,
+            gmode: false,
             last_log: None,
         }
+    }
+
+    pub fn gmode(
+        &mut self,
+        backend: &impl Backend,
+        snapshot: &Snapshot,
+        resumed: bool,
+    ) -> io::Result<()> {
+        if !self.gmode
+            || resumed
+            || snapshot
+                .profile
+                .is_some_and(|p| p != ThermalProfile::Performance)
+        {
+            backend.set_profile(ThermalProfile::Performance)?;
+        }
+        self.gmode = true;
+        Ok(())
     }
 
     pub fn tick(
@@ -33,7 +53,8 @@ impl Firmware {
             || snapshot.boost.iter().any(|&b| b != self.boost);
         self.profile = action.profile.unwrap_or(self.profile);
         self.boost = action.boost.unwrap_or(self.boost);
-        if changed || resumed || self.retry {
+        let leaving_gmode = std::mem::take(&mut self.gmode);
+        if changed || resumed || self.retry || leaving_gmode {
             // Merge with this tick's decision so a correction cannot undo a new mode or boost.
             action.profile = Some(self.profile);
             action.boost = Some(self.boost);
@@ -207,6 +228,42 @@ mod tests {
             .unwrap();
         assert_eq!(b.profile.get(), ThermalProfile::Custom);
         assert_eq!(firmware.last_log, Some(Duration::from_secs(66)));
+    }
+
+    #[test]
+    fn firmware_gmode_never_writes_boost_and_restores_curve() {
+        let b = FakeBackend {
+            profile: Cell::new(ThermalProfile::Balanced),
+            boost: RefCell::new(vec![0, 0]),
+            writes: Cell::new(0),
+        };
+        let mut firmware = Firmware::new(false);
+        let action = Action {
+            profile: Some(ThermalProfile::Custom),
+            boost: Some(40),
+            ..Action::default()
+        };
+        firmware
+            .tick(&b, &b.snapshot(), action, false, Duration::from_secs(2))
+            .unwrap();
+        firmware.gmode(&b, &b.snapshot(), false).unwrap();
+        assert_eq!(b.profile.get(), ThermalProfile::Performance);
+        assert_eq!(b.writes.get(), 3);
+        b.boost.borrow_mut().fill(100);
+        firmware.gmode(&b, &b.snapshot(), false).unwrap();
+        assert_eq!(b.writes.get(), 3);
+        firmware
+            .tick(
+                &b,
+                &b.snapshot(),
+                Action::default(),
+                false,
+                Duration::from_secs(6),
+            )
+            .unwrap();
+        assert_eq!(b.profile.get(), ThermalProfile::Custom);
+        assert_eq!(*b.boost.borrow(), [40, 40]);
+        assert_eq!(b.writes.get(), 5);
     }
 
     #[test]

@@ -77,12 +77,12 @@ Uninstall stops the installed UI and removes its startup entry for the invoking 
 | Feature | Linux | Windows |
 |---|---|---|
 | Five fan modes (Silent, Balanced, Gaming, Render / 3D, Battery), estimated noise ceilings and eight custom modes with name, emoji and editable curves | Yes | Yes |
-| Smooth fan control, optional Steady and Predictive holds, G-Mode (full fans) | Yes | Yes (Predictive has no CPU power readings) |
+| Smooth fan control, optional Steady and Predictive holds, G-Mode (firmware mode or full fans), G key | Yes (supported evdev devices) | Yes (UI or tray running; Predictive has no CPU power readings) |
 | Smart switching by running app or power source, editable rules, conflict warnings and first-run help | Yes | Yes |
 | Tray mode switching, Smart/G-Mode toggle, start at login, system/light/dark theme | Yes | Yes |
 | Battery health, cycles, charge limits (50–60%, 75–80%, custom or full) | Firmware-dependent | Firmware-dependent |
 | Keyboard brightness (off/low/high), separate AC/battery backlight timeouts and Fn Lock | Firmware-dependent | Firmware-dependent |
-| CPU power presets (Silent, Balanced, Max) | Intel RAPL sustained power (PL1): up to 55 W, original limit, up to 115 W within firmware limits | Frequency cap (AC/DC): 3000 MHz, original caps, unlimited |
+| CPU power presets (Silent, Balanced, Max) | Per-CPU frequency cap: up to 3000 MHz, original caps, hardware maximum | Frequency cap (AC/DC): 3000 MHz, original caps, unlimited |
 | NVIDIA GPU activity, power, clock, VRAM, utilisation, app names and power-limit warning | NVML, while GPU is awake | — |
 | Dynamic Boost on AC | When `nvidia-powerd.service` is available | — |
 | Lower internal-display refresh rate on battery | Optional (KDE Plasma with `kscreen-doctor`) | Optional |
@@ -103,8 +103,11 @@ settings if firmware resets them and restores firmware defaults on orderly servi
 supported. BIOS controls need the corresponding Dell attributes and unset Admin and System BIOS
 passwords. Windows keyboard timeout and Fn Lock changes show a restart-required note until the
 service restarts. Windows brightness setting readback has been tested; visible illumination
-changes still need device confirmation. On Linux, CPU presets are disabled while thermald or
-the firmware manages the limits. Dynamic Boost starts the enabled NVIDIA power daemon on AC
+changes still need device confirmation. On Linux, CPU presets use writable cpufreq policies. Original caps are saved before writes and
+restored on Balanced, service shutdown and uninstall. Newly online CPUs receive the active preset.
+If another writer changes a cap, OpenG15 relinquishes that policy for the current boot and
+`openg15d get` reports affected policies (`freqconflict`, `freqconflictpolicies`). RAPL supplies read-only
+power readings. Dynamic Boost starts the enabled NVIDIA power daemon on AC
 and stops it on battery (it can keep the GPU awake).
 
 **Display (Windows and KDE Plasma).** Settings → **Lower refresh rate on battery** selects 60 Hz
@@ -177,7 +180,12 @@ window keeps the UI in the tray by default. Change it in Settings → **Keep run
 tray**. **Start with the system** launches the UI with `--hidden` at login. Linux needs a
 desktop environment or extension supporting StatusNotifierItem. The hardware service runs independently.
 
-**G-Mode shortcut.** On Linux, bind **Toggle G-Mode** (or the command `openg15 --toggle-gmode`) in your desktop's keyboard shortcut settings. On Windows, set a **Shortcut key** in the properties of the **OpenG15 G-Mode** Start Menu shortcut.
+**G-Mode shortcut.** Press the Dell G key on supported laptops. Linux listens for `KEY_PERFORMANCE`
+in the service. Windows registers F17 in the desktop UI, including while it is in the tray.
+If another Windows app owns the key, the Performance page reports the conflict. G-Mode selects
+firmware G-Mode on supported Linux G-series/Alienware profiles and through AWCC on Windows;
+Linux falls back to full fans when firmware support is unavailable. Turning it off resumes the
+previous fan mode. A custom desktop shortcut can also run `openg15 --toggle-gmode`.
 
 ## Command line
 
@@ -186,7 +194,7 @@ openg15d status                       # hardware detection and current sensors
 openg15d get                          # status and available GPU details from the service
 openg15d gmode toggle                 # toggle G-Mode and print its new state
 openg15d history 24h                  # history in local date/time (24h, 7d, 30d)
-sudo openg15d keys --seconds 20       # Linux: Dell/Alienware hotkey events, read-only
+sudo openg15d keys --seconds 20       # Linux: Dell/Alienware hotkeys and KEY_PERFORMANCE, read-only
 openg15 --demo                        # UI with simulated readings
 openg15 --hidden                      # start in the tray
 openg15 --lang de                     # language for this run
@@ -227,8 +235,9 @@ System data lives in `/var/lib/openg15` (rules in `/etc/openg15`) or
 - **Linux power-profile conflict:** `sudo systemctl disable --now power-profiles-daemon`
   removes the desktop's power-mode menu. Restore it after uninstall with
   `sudo systemctl enable --now power-profiles-daemon`.
-- **Linux CPU power presets disabled by firmware:** to allow another probe, stop the service,
-  remove `/var/lib/openg15/power-managed` and start it again. G-Mode remains available.
+- **Linux CPU frequency caps changed externally:** `openg15d get` reports `freqconflict` when
+  another tool changes a cap. OpenG15 leaves those policies alone for the rest of the boot.
+  Avoid using multiple tools to control CPU frequency.
 
 ## Contributing
 

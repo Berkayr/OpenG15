@@ -126,6 +126,11 @@ EOF
 if [ -f /etc/systemd/system/openg15d.service ]; then
     systemctl disable --now openg15d
 fi
+# Recover caps left by an interrupted daemon before removing its executable or journal.
+if [ -f /var/lib/openg15/settings.cpufreq ] || [ -f /var/lib/openg15/settings.rapl-firmware ]; then
+    /usr/local/bin/openg15d restore-power
+    rm -f /var/lib/openg15/settings.cpufreq
+fi
 rm -f /usr/local/bin/openg15d /usr/local/bin/openg15 \
     /etc/systemd/system/openg15d.service \
     /usr/local/share/applications/openg15.desktop \

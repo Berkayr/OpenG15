@@ -19,9 +19,6 @@ msgstr "앱 추가"
 msgid "Add point"
 msgstr "점 추가"
 
-msgid "Allows up to 115 W sustained CPU power, within firmware limits."
-msgstr "펌웨어 한도 내에서 최대 115 W의 지속 CPU 전력을 허용합니다."
-
 msgid "Almost inaudible fan. Study, films, night."
 msgstr "거의 들리지 않는 팬 소리. 공부, 영화, 야간용."
 
@@ -217,9 +214,6 @@ msgstr "GPU · 절전 중"
 msgid "Gaming"
 msgstr "게임"
 
-msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
-msgstr "팬 출력 100%로 작동하는 게임 모드입니다. 끄면 이전 모드로 돌아갑니다."
-
 msgid "Health"
 msgstr "상태"
 
@@ -255,9 +249,6 @@ msgstr "최근 10분"
 
 msgid "Light"
 msgstr "밝음"
-
-msgid "Limits sustained CPU power to 55 W for quieter operation."
-msgstr "더 조용한 작동을 위해 지속 CPU 전력을 55 W로 제한합니다."
 
 msgid "Live temperatures and fans"
 msgstr "실시간 온도 및 팬"
@@ -438,9 +429,6 @@ msgstr "알 수 없음"
 
 msgid "Updates every 2 s"
 msgstr "2초마다 업데이트"
-
-msgid "Uses the firmware's original sustained CPU power limit."
-msgstr "펌웨어의 기본 지속 CPU 전력 제한을 사용합니다."
 
 msgid "Using your choice: {0}"
 msgstr "선택한 모드: {0}"
@@ -751,8 +739,14 @@ msgstr "냉각: 정상"
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "냉각 성능이 저하되고 있습니다. 처음 2주보다 동일한 전력에서 +{0} °C — 팬을 청소하거나 서멀 페이스트를 교체하세요"
 
-msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
-msgstr "데스크톱의 키보드 단축키 설정에서 openg15 --toggle-gmode 명령에 키를 지정하세요."
+msgid "Silent caps each CPU at 3000 MHz. Balanced restores the original caps. Max uses each CPU's maximum frequency."
+msgstr "Silent는 각 CPU를 3000 MHz로 제한합니다. Balanced는 원래 제한을 복원합니다. Max는 각 CPU의 최대 주파수를 사용합니다."
 
-msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
-msgstr "시작 메뉴의 OpenG15 G-Mode 바로 가기 속성에서 바로 가기 키를 설정하세요."
+msgid "Uses firmware G-Mode when supported. Linux uses full fans if firmware G-Mode is unavailable. Turn off to return to your previous mode."
+msgstr "지원되는 경우 펌웨어 G-Mode를 사용합니다. 펌웨어 G-Mode를 사용할 수 없으면 Linux에서는 팬을 최대 속도로 작동합니다. 끄면 이전 모드로 돌아갑니다."
+
+msgid "Press the G key to toggle G-Mode."
+msgstr "G 키를 눌러 G-Mode를 전환하세요."
+
+msgid "The G key is used by another app"
+msgstr "다른 앱에서 G 키를 사용 중입니다"
