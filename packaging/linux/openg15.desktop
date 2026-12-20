@@ -5,3 +5,8 @@ Exec=openg15
 Icon=openg15
 Categories=Settings;HardwareSettings;
 Terminal=false
+Actions=toggle-gmode;
+
+[Desktop Action toggle-gmode]
+Name=Toggle G-Mode
+Exec=openg15 --toggle-gmode

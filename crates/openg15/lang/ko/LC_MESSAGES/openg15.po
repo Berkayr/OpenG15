@@ -750,3 +750,9 @@ msgstr "냉각: 정상"
 
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "냉각 성능이 저하되고 있습니다. 처음 2주보다 동일한 전력에서 +{0} °C — 팬을 청소하거나 서멀 페이스트를 교체하세요"
+
+msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
+msgstr "데스크톱의 키보드 단축키 설정에서 openg15 --toggle-gmode 명령에 키를 지정하세요."
+
+msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
+msgstr "시작 메뉴의 OpenG15 G-Mode 바로 가기 속성에서 바로 가기 키를 설정하세요."

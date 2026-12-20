@@ -1390,6 +1390,7 @@ export component AppWindow inherits Window {
                     vertical-stretch: 0; title: @tr("G-Mode");
                     Text { text: @tr("Gaming mode with fans at 100%. Turn off to return to your previous mode."); color: Theme.muted; wrap: word-wrap; }
                     Button { text: root.gmode ? @tr("Turn off G-Mode") : @tr("Turn on G-Mode"); primary: root.gmode; clicked => { root.feature-command(root.gmode ? "gmode off" : "gmode on"); } }
+                    Text { text: root.windows-platform ? @tr("Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut.") : @tr("Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."); color: Theme.muted; wrap: word-wrap; }
                 }
                 if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
                 Rectangle { vertical-stretch: 1; }

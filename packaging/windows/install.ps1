@@ -92,13 +92,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not configure service recovery.' }
 
 $programs = [Environment]::GetFolderPath('CommonPrograms')
 Assert-ProtectedItem (Get-Item -LiteralPath $programs -Force) $false $shortcutWriteRights
-$link = Join-Path $programs 'OpenG15.lnk'
-if (Test-Path -LiteralPath $link) { Assert-ProtectedItem (Get-Item -LiteralPath $link -Force) $false $shortcutWriteRights }
 $shell = New-Object -ComObject WScript.Shell
-$shortcut = $shell.CreateShortcut($link)
-$shortcut.TargetPath = Join-Path $install 'openg15.exe'
-$shortcut.WorkingDirectory = $install
-$shortcut.IconLocation = (Join-Path $install 'openg15.ico') + ',0'
-$shortcut.Save()
+foreach ($name in @('OpenG15', 'OpenG15 G-Mode')) {
+    $link = Join-Path $programs ($name + '.lnk')
+    if (Test-Path -LiteralPath $link) { Assert-ProtectedItem (Get-Item -LiteralPath $link -Force) $false $shortcutWriteRights }
+    $shortcut = $shell.CreateShortcut($link)
+    $shortcut.TargetPath = Join-Path $install 'openg15.exe'
+    $shortcut.Arguments = if ($name -eq 'OpenG15 G-Mode') { '--toggle-gmode' } else { '' }
+    $shortcut.WorkingDirectory = $install
+    $shortcut.IconLocation = (Join-Path $install 'openg15.ico') + ',0'
+    $shortcut.Save()
+}
 Start-Service -Name OpenG15
 Write-Host 'OpenG15 installed. Open it from the Start Menu.'

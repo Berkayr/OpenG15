@@ -126,7 +126,7 @@ impl FakeService {
                         "pl1=85000000 pl2=191000000 watts=38".into()
                     };
                     return format!(
-                        "ok info health=94 cycles=126 capacity=78 ac={} start={} stop={} standard={} {power} preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={}\n",
+                        "ok info health=94 cycles=126 capacity=78 ac={} start={} stop={} standard={} {power} preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={} gmode={}\n",
                         self.on_ac.map_or("-", |on| if on { "1" } else { "0" }),
                         self.charge.0,
                         self.charge.1,
@@ -136,7 +136,8 @@ impl FakeService {
                         self.ac,
                         self.batt,
                         if self.fnlock { "Enabled" } else { "Disabled" },
-                        u8::from(self.pending)
+                        u8::from(self.pending),
+                        u8::from(self.gmode)
                     );
                 }
                 command if self.password && command.bios_write() => {

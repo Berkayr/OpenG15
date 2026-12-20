@@ -753,3 +753,9 @@ msgstr "Chłodzenie: normalne"
 
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "Chłodzenie się pogarsza: +{0} °C przy tej samej mocy względem pierwszych dwóch tygodni — wyczyść wentylatory lub wymień pastę termoprzewodzącą"
+
+msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
+msgstr "Przypisz klawisz do polecenia openg15 --toggle-gmode w ustawieniach skrótów klawiszowych środowiska graficznego."
+
+msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
+msgstr "Ustaw klawisz skrótu we właściwościach skrótu OpenG15 G-Mode w menu Start."

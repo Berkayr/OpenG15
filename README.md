@@ -175,11 +175,14 @@ window keeps the UI in the tray by default. Change it in Settings → **Keep run
 tray**. **Start with the system** launches the UI with `--hidden` at login. Linux needs a
 desktop environment or extension supporting StatusNotifierItem. The hardware service runs independently.
 
+**G-Mode shortcut.** On Linux, bind **Toggle G-Mode** (or the command `openg15 --toggle-gmode`) in your desktop's keyboard shortcut settings. On Windows, set a **Shortcut key** in the properties of the **OpenG15 G-Mode** Start Menu shortcut.
+
 ## Command line
 
 ```sh
 openg15d status                       # hardware detection and current sensors
 openg15d get                          # status and available GPU details from the service
+openg15d gmode toggle                 # toggle G-Mode and print its new state
 openg15d history 24h                  # history in local date/time (24h, 7d, 30d)
 sudo openg15d keys --seconds 20       # Linux: Dell/Alienware hotkey events, read-only
 openg15 --demo                        # UI with simulated readings
@@ -199,7 +202,7 @@ openg15d run --dry-run --seconds 60 --socket "$demo_dir/service.sock" --state "$
 
 The controller also accepts `--mode N` (0–4 built-in modes, 5–12 existing custom modes),
 `--steady` and `--predict`. Windows foreground dry runs omit IPC and hardware writes.
-The UI, `get` and `history` accept `--socket PATH` to connect to an alternate local service.
+The UI, `get`, `history` and `gmode toggle` accept `--socket PATH` to connect to an alternate local service.
 Windows also provides `openg15 --display-modes` for internal-display diagnostics and the
 administrator-only `openg15d restore-power` command used by the uninstaller.
 

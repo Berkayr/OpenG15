@@ -2,6 +2,7 @@
 //!
 //! - `openg15d status`: one read-only snapshot.
 //! - `openg15d history 24h|7d|30d`: read-only local history table.
+//! - `openg15d gmode toggle`: toggle G-Mode through the running service.
 //! - `openg15d run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict]
 //!   [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]`: the fan controller loop. With `--dry-run`
 //!   no hardware commands are sent, so it can run next to another fan tool
@@ -754,6 +755,18 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
             range,
         );
     }
+    if args.first().is_some_and(|arg| arg == "gmode") {
+        if args.get(1).map(String::as_str) != Some("toggle") {
+            return Err(io::Error::other(
+                "usage: openg15d gmode toggle [--socket PATH]",
+            ));
+        }
+        let on = ipc::toggle_gmode(Path::new(
+            &value("--socket").unwrap_or_else(|| ipc::SOCKET.into()),
+        ))?;
+        println!("G-Mode {}", if on { "on" } else { "off" });
+        return Ok(());
+    }
     #[cfg(windows)]
     if args.first().is_some_and(|arg| arg == "restore-power") {
         if !Path::new(STATE).with_file_name("power-frequency").exists() {
@@ -836,7 +849,7 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
         }
         _ => {
             eprintln!(
-                "usage: openg15d status | get [--socket PATH] | history 24h|7d|30d [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
+                "usage: openg15d status | get [--socket PATH] | history 24h|7d|30d [--socket PATH] | gmode toggle [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
             );
             std::process::exit(2);
         }

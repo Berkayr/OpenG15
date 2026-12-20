@@ -855,6 +855,20 @@ fn every_control_has_an_effect() {
     let connection = Connection::new();
     let mut failures = Vec::new();
     let mut count = 0;
+    for view in [View::Performance, View::WindowsPerformance] {
+        let fixture = Fixture::new(&connection, view);
+        let ui = &fixture.ui;
+        let tray = AppTray::new().unwrap();
+        fixture.state.borrow_mut().tray = Some(tray.as_weak());
+        for expected in [true, false] {
+            assert_ne!(ui.get_gmode(), expected);
+            assert_eq!(ipc::toggle_gmode(&connection.path).unwrap(), expected);
+            assert_ne!(ui.get_gmode(), expected);
+            fixture.state.borrow_mut().tick(ui);
+            assert_eq!(ui.get_gmode(), expected);
+            assert_eq!(tray.get_gmode(), expected);
+        }
+    }
     for view in [
         View::Home,
         View::Fans,

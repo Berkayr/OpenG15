@@ -117,10 +117,12 @@ if ($service) {
 
 $programs = [Environment]::GetFolderPath('CommonPrograms')
 Assert-ProtectedItem (Get-Item -LiteralPath $programs -Force) $false $shortcutWriteRights
-$shortcut = Join-Path $programs 'OpenG15.lnk'
-if (Test-Path -LiteralPath $shortcut) {
-    Assert-ProtectedItem (Get-Item -LiteralPath $shortcut -Force) $false $shortcutWriteRights
-    Remove-Item -LiteralPath $shortcut -Force
+foreach ($name in @('OpenG15.lnk', 'OpenG15 G-Mode.lnk')) {
+    $shortcut = Join-Path $programs $name
+    if (Test-Path -LiteralPath $shortcut) {
+        Assert-ProtectedItem (Get-Item -LiteralPath $shortcut -Force) $false $shortcutWriteRights
+        Remove-Item -LiteralPath $shortcut -Force
+    }
 }
 if (Test-Path -LiteralPath $install) {
     # The uninstaller can be launched directly from the installed program folder.

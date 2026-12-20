@@ -441,6 +441,45 @@ pub fn request_line(socket: &std::path::Path, req: Request) -> std::io::Result<S
     crate::pipe::request(socket, &format!("{req}\n"))
 }
 
+fn gmode_toggle_request(info: &str) -> Result<crate::features::Command, String> {
+    use crate::features::{Command, fields};
+    if !info.trim().starts_with("ok info ") {
+        return Err(info.trim().to_owned());
+    }
+    match fields(info).get("gmode") {
+        Some(&"0") => Ok(Command::GMode(true)),
+        Some(&"1") => Ok(Command::GMode(false)),
+        _ => Err("G-Mode state unavailable".into()),
+    }
+}
+
+/// Toggle G-Mode using the current service state and return the new state.
+pub fn toggle_gmode(socket: &std::path::Path) -> std::io::Result<bool> {
+    use crate::features::Command;
+    use std::io;
+    // shortcut: simultaneous toggles can read the same state; use an atomic service request if needed.
+    let info = request_line(socket, Request::Feature(Command::Info)).map_err(|e| {
+        io::Error::new(
+            e.kind(),
+            format!("service is not running or reachable: {e}"),
+        )
+    })?;
+    let command = gmode_toggle_request(&info).map_err(io::Error::other)?;
+    let on = command == Command::GMode(true);
+    let reply = request_line(socket, Request::Feature(command))?;
+    let (_, live) = parse_reply(&reply).map_err(io::Error::other)?;
+    if live.unsupported
+        || (live.why == "gmode") != on
+        || !reply.starts_with("ok mode=")
+        || !crate::features::fields(&reply).contains_key("why")
+    {
+        return Err(io::Error::other(
+            "service did not confirm the G-Mode change",
+        ));
+    }
+    Ok(on)
+}
+
 /// The `ok …` reply line (without newline).
 pub fn reply(s: Settings, l: &Live) -> String {
     if l.unsupported {
@@ -585,6 +624,28 @@ pub fn load_line(text: &str) -> Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gmode_toggle_decision_requires_a_known_state() {
+        use crate::features::Command;
+        assert_eq!(
+            gmode_toggle_request("ok info watts=- gmode=0\n"),
+            Ok(Command::GMode(true))
+        );
+        assert_eq!(
+            gmode_toggle_request("ok info gmode=1\n"),
+            Ok(Command::GMode(false))
+        );
+        for reply in [
+            "err hardware unsupported",
+            "ok info watts=-",
+            "ok info gmode=-",
+            "ok info gmode=2",
+            "ok caps gmode=1",
+        ] {
+            assert!(gmode_toggle_request(reply).is_err(), "{reply}");
+        }
+    }
 
     #[test]
     fn set_round_trips_and_keeps_missing_keys() {

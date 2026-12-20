@@ -750,3 +750,9 @@ msgstr "Koeling: normaal"
 
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "De koeling verslechtert: +{0} °C bij hetzelfde vermogen vergeleken met de eerste twee weken — maak de ventilatoren schoon of vervang de koelpasta"
+
+msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
+msgstr "Wijs een toets toe aan openg15 --toggle-gmode in de sneltoetsinstellingen van je bureaubladomgeving."
+
+msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
+msgstr "Stel een sneltoets in via de eigenschappen van de OpenG15 G-Mode-snelkoppeling in het menu Start."

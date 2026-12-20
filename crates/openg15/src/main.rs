@@ -1178,11 +1178,42 @@ fn fit_initial_window(ui: &AppWindow) {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    let args: Vec<String> = std::env::args().collect();
+    let socket = PathBuf::from(
+        args.iter()
+            .position(|a| a == "--socket")
+            .and_then(|i| args.get(i + 1).cloned())
+            .unwrap_or_else(|| ipc::SOCKET.into()),
+    );
+    if args.get(1).is_some_and(|a| a == "--toggle-gmode") {
+        match ipc::toggle_gmode(&socket) {
+            Ok(on) => {
+                if cfg!(target_os = "linux") {
+                    let _ = std::process::Command::new("notify-send")
+                        .args([
+                            "-a",
+                            "OpenG15",
+                            "-t",
+                            "2000",
+                            if on { "G-Mode on" } else { "G-Mode off" },
+                        ])
+                        .stdin(std::process::Stdio::null())
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .spawn();
+                }
+            }
+            Err(e) => {
+                eprintln!("openg15: {e}");
+                std::process::exit(1);
+            }
+        }
+        return Ok(());
+    }
     #[cfg(windows)]
     if let Err(e) = openg15_core::windows::set_app_id() {
         eprintln!("openg15: application ID: {e}");
     }
-    let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
             "Usage: openg15 [--demo] [--hidden] [--page N] [--mode N] [--socket PATH] [--lang CODE]"
@@ -1241,16 +1272,11 @@ fn main() -> Result<(), slint::PlatformError> {
     {
         ui.set_page(p);
     }
-    let socket = args
-        .iter()
-        .position(|a| a == "--socket")
-        .and_then(|i| args.get(i + 1).cloned())
-        .unwrap_or_else(|| ipc::SOCKET.into());
     let state = Rc::new(RefCell::new(State {
         demo,
         demo_gmode: false,
         diagnostics: Default::default(),
-        socket: socket.into(),
+        socket,
         #[cfg(not(windows))]
         backend: (!demo)
             .then(|| LinuxBackend::detect(Path::new("/")).ok())
@@ -2482,6 +2508,9 @@ mod tests {
                         ui.invoke_feature_command("gmode on".into());
                         save(name, "gmode", theme);
                         ui.invoke_feature_command("gmode off".into());
+                        ui.set_windows_platform(true);
+                        save(name, "windows-shortcut", theme);
+                        ui.set_windows_platform(false);
                     }
                     3 => {
                         ui.invoke_open_rule();

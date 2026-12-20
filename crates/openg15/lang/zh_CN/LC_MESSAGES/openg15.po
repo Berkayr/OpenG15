@@ -750,3 +750,9 @@ msgstr "散热：正常"
 
 msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
 msgstr "散热性能正在下降：与最初两周相比，相同功率下温度升高 {0} °C — 请清洁风扇或更换导热硅脂"
+
+msgid "Bind openg15 --toggle-gmode to a key in your desktop's keyboard shortcut settings."
+msgstr "在桌面环境的键盘快捷键设置中为 openg15 --toggle-gmode 绑定按键。"
+
+msgid "Set a Shortcut key in the properties of the OpenG15 G-Mode Start Menu shortcut."
+msgstr "在开始菜单中 OpenG15 G-Mode 快捷方式的属性中设置快捷键。"
