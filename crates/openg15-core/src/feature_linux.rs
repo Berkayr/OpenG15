@@ -1,17 +1,19 @@
 use crate::features::{Command, TIMEOUTS};
 use std::{
     fs, io,
+    io::Write,
     path::{Path, PathBuf},
 };
 
 const BAT: &str = "sys/class/power_supply/BAT0";
 const RAPL: &str = "sys/class/powercap/intel-rapl:0";
+const RAPL_MMIO: &str = "sys/class/powercap/intel-rapl-mmio:0";
 const LED: &str = "sys/class/leds/dell::kbd_backlight";
 const BIOS: &str = "sys/class/firmware-attributes/dell-wmi-sysman";
 
 pub struct Features {
     root: PathBuf,
-    firmware: Option<(u64, u64)>,
+    firmware: Option<FirmwarePower>,
 }
 
 fn read(path: &Path) -> Option<String> {
@@ -52,17 +54,115 @@ fn transaction(writes: &[(PathBuf, String)]) -> io::Result<()> {
     Ok(())
 }
 
+struct FirmwarePower {
+    path: PathBuf,
+    pl1: u64,
+    pl2: u64,
+    ceiling: u64,
+    boot: String,
+}
+
+impl FirmwarePower {
+    fn load(root: &Path, state: &Path, current: (u64, u64)) -> io::Result<Self> {
+        let path = state.with_extension("rapl-firmware");
+        let boot = read(&root.join("proc/sys/kernel/random/boot_id")).unwrap_or_else(|| "-".into());
+        let mut pl1 = current.0;
+        let mut pl2 = current.1;
+        let mut applied = None;
+        match fs::read_to_string(&path) {
+            Ok(text) => {
+                let mut fields = text.split_whitespace();
+                let invalid = || {
+                    io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        "invalid RAPL firmware reference",
+                    )
+                };
+                let old_pl1: u64 = fields
+                    .next()
+                    .and_then(|v| v.parse().ok())
+                    .filter(|v| *v > 0)
+                    .ok_or_else(invalid)?;
+                let old_pl2: u64 = fields
+                    .next()
+                    .and_then(|v| v.parse().ok())
+                    .filter(|v| *v > 0)
+                    .ok_or_else(invalid)?;
+                // A preset left by an interrupted run in this boot is not a firmware change.
+                if let Some(previous) = fields.next() {
+                    let previous = previous.parse::<u64>().map_err(|_| invalid())?;
+                    let target = fields
+                        .next()
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .ok_or_else(invalid)?;
+                    let saved_boot = fields.next().ok_or_else(invalid)?;
+                    if saved_boot == boot && (previous == current.0 || target == current.0) {
+                        applied = Some((current.0, current.0));
+                    }
+                }
+                pl1 = if applied.is_some() {
+                    old_pl1
+                } else {
+                    old_pl1.max(current.0)
+                };
+                pl2 = old_pl2.max(current.1);
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+        let mmio = number(&root.join(RAPL_MMIO).join("constraint_0_power_limit_uw")).unwrap_or(pl1);
+        let firmware = Self {
+            path,
+            pl1,
+            pl2,
+            ceiling: pl1.max(mmio).min(115_000_000),
+            boot,
+        };
+        firmware.save(applied)?;
+        Ok(firmware)
+    }
+
+    fn save(&self, applied: Option<(u64, u64)>) -> io::Result<()> {
+        if let Some(parent) = self.path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let mut text = format!("{} {}\n", self.pl1, self.pl2);
+        if let Some((previous, target)) = applied {
+            text.push_str(&format!("{previous} {target} {}\n", self.boot));
+        }
+        let tmp = self.path.with_extension("rapl-firmware.tmp");
+        let mut file = fs::File::create(&tmp)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        fs::rename(tmp, &self.path)?;
+        if let Some(parent) = self.path.parent() {
+            fs::File::open(if parent.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                parent
+            })?
+            .sync_all()?;
+        }
+        Ok(())
+    }
+}
+
 impl Features {
-    pub fn new(root: &Path) -> Self {
+    pub fn new(root: &Path, state: &Path) -> Self {
         let path = |i| {
             root.join(RAPL)
                 .join(format!("constraint_{i}_power_limit_uw"))
         };
-        let firmware = number(&path(0)).zip(number(&path(1))).filter(|_| {
-            writable(&path(0))
-                && writable(&path(1))
-                && number(&root.join(RAPL).join("constraint_0_max_power_uw")).is_some()
-        });
+        let firmware = number(&path(0))
+            .zip(number(&path(1)))
+            .filter(|&(pl1, pl2)| pl1 > 0 && pl2 > 0 && writable(&path(0)) && writable(&path(1)))
+            .and_then(|current| match FirmwarePower::load(root, state, current) {
+                Ok(firmware) => Some(firmware),
+                Err(e) => {
+                    eprintln!("openg15d: cannot preserve RAPL firmware reference: {e}");
+                    None
+                }
+            });
         Self {
             root: root.into(),
             firmware,
@@ -201,18 +301,20 @@ impl Features {
                 writes.push((self.path(BAT, "charge_types"), "Standard".into()))
             }
             Command::Power(preset @ 0..=2) if supported("power") => {
-                let max =
-                    number(&self.path(RAPL, "constraint_0_max_power_uw")).ok_or_else(invalid)?;
+                let firmware = self.firmware.as_ref().unwrap();
                 let pl1 = match preset {
-                    0 => 55_000_000,
-                    1 => self.firmware.unwrap().0,
-                    _ => 115_000_000,
+                    0 => 55_000_000.min(firmware.pl1),
+                    1 => firmware.pl1,
+                    _ => firmware.ceiling,
+                };
+                let path = self.path(RAPL, "constraint_0_power_limit_uw");
+                if number(&path) == Some(pl1) {
+                    return Ok(());
                 }
-                .min(max);
-                writes.push((
-                    self.path(RAPL, "constraint_0_power_limit_uw"),
-                    pl1.to_string(),
-                ));
+                let previous = number(&path).ok_or_else(invalid)?;
+                // Record both values before the write, so an interrupted transition can be recognized.
+                firmware.save(Some((previous, pl1)))?;
+                return transaction(&[(path, pl1.to_string())]);
             }
             Command::Keyboard(level @ 0..=2) if supported("kbd") => {
                 writes.push((self.path(LED, "brightness"), level.to_string()))
@@ -242,14 +344,19 @@ impl Features {
 }
 impl Drop for Features {
     fn drop(&mut self) {
-        if let Some((pl1, pl2)) = self.firmware {
-            for (i, value) in [(0, pl1), (1, pl2)] {
+        if let Some(firmware) = &self.firmware {
+            let mut restored = true;
+            for (i, value) in [(0, firmware.pl1), (1, firmware.pl2)] {
                 let path = self.path(RAPL, &format!("constraint_{i}_power_limit_uw"));
                 if number(&path) != Some(value)
                     && let Err(e) = fs::write(path, value.to_string())
                 {
+                    restored = false;
                     eprintln!("openg15d: restore RAPL: {e}");
                 }
+            }
+            if restored && let Err(e) = firmware.save(None) {
+                eprintln!("openg15d: save RAPL firmware reference: {e}");
             }
         }
     }
@@ -283,7 +390,9 @@ mod tests {
             ("sys/class/power_supply/AC", "online", "1"),
             (RAPL, "constraint_0_power_limit_uw", "85000000"),
             (RAPL, "constraint_1_power_limit_uw", "191000000"),
-            (RAPL, "constraint_0_max_power_uw", "100000000"),
+            (RAPL, "constraint_0_max_power_uw", "55000000"),
+            (RAPL_MMIO, "constraint_0_power_limit_uw", "115000000"),
+            (RAPL_MMIO, "constraint_1_power_limit_uw", "191000000"),
             (LED, "brightness", "1"),
             (LED, "max_brightness", "2"),
             (BIOS, "pending_reboot", "0"),
@@ -301,7 +410,7 @@ mod tests {
         }
         let get = |dir: &str, name: &str| read(&root.join(dir).join(name)).unwrap();
         {
-            let features = Features::new(&root);
+            let features = Features::new(&root, &root.join("settings"));
             assert!(
                 features
                     .caps()
@@ -325,7 +434,7 @@ mod tests {
             features.apply(&Command::Power(1)).unwrap();
             assert_eq!(get(RAPL, "constraint_0_power_limit_uw"), "85000000");
             features.apply(&Command::Power(2)).unwrap();
-            assert_eq!(get(RAPL, "constraint_0_power_limit_uw"), "100000000");
+            assert_eq!(get(RAPL, "constraint_0_power_limit_uw"), "115000000");
             assert_eq!(get(RAPL, "constraint_1_power_limit_uw"), "191000000");
             features.apply(&Command::Keyboard(2)).unwrap();
             assert_eq!(get(LED, "brightness"), "2");
@@ -356,6 +465,8 @@ mod tests {
                 get(&format!("{BIOS}/attributes/FnLock"), "current_value"),
                 "Enabled"
             );
+            write(BIOS, "pending_reboot", "1");
+            assert!(features.info().contains("pending=1"));
             features.apply(&Command::FnLock(false)).unwrap();
             assert!(features.info().len() + 40 < 256);
             write(RAPL, "constraint_1_power_limit_uw", "180000000");
@@ -366,6 +477,91 @@ mod tests {
         }
         assert_eq!(get(RAPL, "constraint_0_power_limit_uw"), "85000000");
         assert_eq!(get(RAPL, "constraint_1_power_limit_uw"), "191000000");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn firmware_reference_survives_restarts() {
+        let root =
+            std::env::temp_dir().join(format!("openg15-rapl-restart-{}", std::process::id()));
+        let rapl = root.join(RAPL);
+        let mmio = root.join(RAPL_MMIO);
+        fs::create_dir_all(&rapl).unwrap();
+        fs::create_dir_all(&mmio).unwrap();
+        let pl1 = rapl.join("constraint_0_power_limit_uw");
+        let pl2 = rapl.join("constraint_1_power_limit_uw");
+        let mmio_pl1 = mmio.join("constraint_0_power_limit_uw");
+        fs::write(&pl1, "85000000").unwrap();
+        fs::write(&pl2, "191000000").unwrap();
+        fs::write(rapl.join("constraint_0_max_power_uw"), "55000000").unwrap();
+        fs::write(&mmio_pl1, "115000000").unwrap();
+        fs::write(mmio.join("constraint_1_power_limit_uw"), "191000000").unwrap();
+        let state = root.join("settings");
+        let reference = state.with_extension("rapl-firmware");
+        for (preset, expected) in [(0, 55_000_000), (1, 85_000_000), (2, 115_000_000)] {
+            let features = Features::new(&root, &state);
+            let before = fs::metadata(&pl1).unwrap().modified().unwrap();
+            features.apply(&Command::Power(preset)).unwrap();
+            assert_eq!(number(&pl1), Some(expected));
+            if preset == 1 {
+                assert_eq!(fs::metadata(&pl1).unwrap().modified().unwrap(), before);
+            }
+            // Simulate process termination without running the Drop restoration.
+            std::mem::forget(features);
+            let restarted = Features::new(&root, &state);
+            assert_eq!(restarted.firmware.as_ref().unwrap().pl1, 85_000_000);
+            restarted.apply(&Command::Power(preset)).unwrap();
+            assert_eq!(number(&pl1), Some(expected));
+            drop(restarted);
+            assert_eq!(number(&pl1), Some(85_000_000));
+            assert_eq!(number(&pl2), Some(191_000_000));
+            assert_eq!(
+                fs::read_to_string(&reference).unwrap(),
+                "85000000 191000000\n"
+            );
+        }
+        // Termination between recording a new preset and writing it keeps the original reference.
+        let features = Features::new(&root, &state);
+        features.apply(&Command::Power(2)).unwrap();
+        features
+            .firmware
+            .as_ref()
+            .unwrap()
+            .save(Some((115_000_000, 55_000_000)))
+            .unwrap();
+        std::mem::forget(features);
+        let restarted = Features::new(&root, &state);
+        assert_eq!(restarted.firmware.as_ref().unwrap().pl1, 85_000_000);
+        drop(restarted);
+        assert_eq!(number(&pl1), Some(85_000_000));
+        // A genuine higher value observed at startup becomes the new reference.
+        fs::write(&pl1, "95000000").unwrap();
+        fs::write(&pl2, "200000000").unwrap();
+        fs::write(&mmio_pl1, "130000000").unwrap();
+        let features = Features::new(&root, &state);
+        features.apply(&Command::Power(1)).unwrap();
+        assert_eq!(number(&pl1), Some(95_000_000));
+        features.apply(&Command::Power(2)).unwrap();
+        assert_eq!(number(&pl1), Some(115_000_000));
+        drop(features);
+        assert_eq!(number(&pl1), Some(95_000_000));
+        fs::remove_file(mmio_pl1).unwrap();
+        let features = Features::new(&root, &state);
+        features.apply(&Command::Power(2)).unwrap();
+        assert_eq!(number(&pl1), Some(95_000_000));
+        drop(features);
+        fs::remove_file(&reference).unwrap();
+        fs::write(&pl1, "45000000").unwrap();
+        let features = Features::new(&root, &state);
+        features.apply(&Command::Power(0)).unwrap();
+        assert_eq!(number(&pl1), Some(45_000_000));
+        drop(features);
+        fs::write(&reference, "corrupt").unwrap();
+        let unavailable = Features::new(&root, &state);
+        assert!(unavailable.caps().contains("power=0"));
+        assert!(unavailable.apply(&Command::Power(2)).is_err());
+        assert_eq!(number(&pl1), Some(45_000_000));
+        drop(unavailable);
         fs::remove_dir_all(root).unwrap();
     }
 }

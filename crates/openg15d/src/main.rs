@@ -195,6 +195,17 @@ fn saved_features(state: &Path) -> Vec<Command> {
 }
 
 impl Shared {
+    #[cfg(not(windows))]
+    fn reapply_features(&self) {
+        if let Some(features) = &self.features {
+            for command in &self.feature_choices {
+                if let Err(e) = features.apply(command) {
+                    eprintln!("openg15d: reapply {command}: {e}");
+                }
+            }
+        }
+    }
+
     fn feature_request(&mut self, command: Command) -> Result<String, String> {
         #[cfg(not(windows))]
         if let Some(hardware) = &self.features {
@@ -229,6 +240,9 @@ impl Shared {
                         let (active, why) = self
                             .gmode_previous
                             .take()
+                            .filter(|(active, _)| {
+                                self.data.settings.auto && self.data.has_mode(*active)
+                            })
                             .unwrap_or((self.data.settings.mode, String::new()));
                         self.live.active = active;
                         self.live.why = why;
@@ -364,7 +378,7 @@ fn run(
     let cfg = config(&data, selection.active);
     let feature_choices = saved_features(&state);
     #[cfg(not(windows))]
-    let features = (!dry).then(|| openg15_core::feature_linux::Features::new(root));
+    let features = (!dry).then(|| openg15_core::feature_linux::Features::new(root, &state));
     let shared = Arc::new(Mutex::new(Shared {
         data,
         live: Live {
@@ -416,16 +430,10 @@ fn run(
         b.restore_defaults()?;
     }
     #[cfg(not(windows))]
-    {
-        let sh = shared.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(features) = &sh.features {
-            for command in &sh.feature_choices {
-                if let Err(e) = features.apply(command) {
-                    eprintln!("openg15d: reapply {command}: {e}");
-                }
-            }
-        }
-    }
+    shared
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .reapply_features();
     println!(
         "openg15d: run{} start {first:.0} °C {settings:?}",
         if dry { " (dry-run)" } else { "" }
@@ -817,7 +825,10 @@ mod tests {
             #[cfg(not(windows))]
             gmode_previous: None,
             package_w: None,
-            features: Some(openg15_core::feature_linux::Features::new(&root)),
+            features: Some(openg15_core::feature_linux::Features::new(
+                &root,
+                &root.join("settings"),
+            )),
         });
         let send = |line| exchange(&shared, line);
         assert!(send("caps\n").contains("charge=1"));
@@ -845,6 +856,62 @@ mod tests {
         assert!(send("gmode off\n").starts_with("ok"));
         assert!(send("info\n").contains("gmode=0"));
         drop(shared);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn power_presets_reapply_on_service_restart() {
+        use openg15_core::feature_linux::Features;
+        let root =
+            std::env::temp_dir().join(format!("openg15-power-service-{}", std::process::id()));
+        let rapl = root.join("sys/class/powercap/intel-rapl:0");
+        let mmio = root.join("sys/class/powercap/intel-rapl-mmio:0");
+        std::fs::create_dir_all(&rapl).unwrap();
+        std::fs::create_dir_all(&mmio).unwrap();
+        let pl1 = rapl.join("constraint_0_power_limit_uw");
+        std::fs::write(&pl1, "85000000").unwrap();
+        std::fs::write(rapl.join("constraint_1_power_limit_uw"), "191000000").unwrap();
+        std::fs::write(rapl.join("constraint_0_max_power_uw"), "55000000").unwrap();
+        std::fs::write(mmio.join("constraint_0_power_limit_uw"), "115000000").unwrap();
+        std::fs::write(mmio.join("constraint_1_power_limit_uw"), "191000000").unwrap();
+        let state = root.join("state/settings");
+        let open = || {
+            let shared = Shared {
+                data: Configuration::default(),
+                live: Live::default(),
+                changed: false,
+                feature_choices: saved_features(&state),
+                gmode: false,
+                gmode_previous: None,
+                package_w: None,
+                features: Some(Features::new(&root, &state)),
+                state: state.clone(),
+                modes: root.join("modes"),
+                rules: root.join("rules"),
+            };
+            shared.reapply_features();
+            shared
+        };
+        for (preset, expected) in [(0, "55000000"), (1, "85000000"), (2, "115000000")] {
+            let mut first = open();
+            first
+                .request(Request::Feature(Command::Power(preset)))
+                .unwrap();
+            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), expected);
+            drop(first);
+            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
+            let restarted = open();
+            assert_eq!(restarted.feature_choices, vec![Command::Power(preset)]);
+            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), expected);
+            assert!(
+                std::fs::read_to_string(state.with_extension("rapl-firmware"))
+                    .unwrap()
+                    .starts_with("85000000 191000000\n")
+            );
+            drop(restarted);
+            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
+        }
         std::fs::remove_dir_all(root).unwrap();
     }
 

@@ -1,0 +1,557 @@
+msgid ""
+msgstr ""
+"Language: nl\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "AC connected"
+msgstr "Adapter aangesloten"
+
+msgid "About"
+msgstr "Over"
+
+msgid "Active"
+msgstr "Actief"
+
+msgid "Add app"
+msgstr "App toevoegen"
+
+msgid "Add point"
+msgstr "Punt toevoegen"
+
+msgid "Allows up to 115 W sustained CPU power, within firmware limits."
+msgstr "Staat tot 115 W continu CPU-vermogen toe, binnen de firmwarelimieten."
+
+msgid "Almost inaudible fan. Study, films, night."
+msgstr "Bijna onhoorbare ventilator. Studie, films, nacht."
+
+msgid "App rules"
+msgstr "App-regels"
+
+msgid "Apply charge limit"
+msgstr "Laadlimiet toepassen"
+
+msgid "Auto"
+msgstr "Automatisch"
+
+msgid "Auto switch"
+msgstr "Auto-wissel"
+
+msgid "Automatic switching is off. Turn on Smart to use these rules."
+msgstr "Automatisch wisselen staat uit. Schakel Slim in om deze regels te gebruiken."
+
+msgid "Backlight timeout"
+msgstr "Verlichtingsduur"
+
+msgid "Balanced"
+msgstr "Gebalanceerd"
+
+msgid "Balanced (75–80%)"
+msgstr "Gebalanceerd (75–80%)"
+
+msgid "Battery"
+msgstr "Accu"
+
+msgid "Battery capacity has declined"
+msgstr "De accucapaciteit is afgenomen"
+
+msgid "Battery health"
+msgstr "Accuconditie"
+
+msgid "Battery health is good"
+msgstr "De accuconditie is goed"
+
+msgid "Battery health is unavailable"
+msgstr "Accuconditie niet beschikbaar"
+
+msgid "Battery information is unavailable on this machine."
+msgstr "Accu-informatie is niet beschikbaar op dit apparaat."
+
+msgid "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+msgstr "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+
+msgid "Brightness"
+msgstr "Helderheid"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "CPU and GPU temperatures"
+msgstr "CPU- en GPU-temperatuur"
+
+msgid "CPU power"
+msgstr "CPU-vermogen"
+
+msgid "CPU power controls are unavailable on this machine."
+msgstr "Regeling van CPU-vermogen is niet beschikbaar op dit apparaat."
+
+msgid "Cancel"
+msgstr "Annuleren"
+
+msgid "Charge"
+msgstr "Accuniveau"
+
+msgid "Charge cycles"
+msgstr "Laadcycli"
+
+msgid "Charge limit"
+msgstr "Laadlimiet"
+
+msgid "Charging"
+msgstr "Opladen"
+
+msgid "Choose a running app"
+msgstr "Kies een actieve app"
+
+msgid "Computer is cool; Dell's own settings control the fan"
+msgstr "Computer is koel; Dell regelt zelf de ventilator"
+
+msgid "Could not change hardware settings."
+msgstr "Kon hardware-instellingen niet wijzigen."
+
+msgid "Could not change rule. Check the process name and service."
+msgstr "Kon regel niet wijzigen. Controleer de procesnaam en de service."
+
+msgid "Could not change startup settings."
+msgstr "Kon opstartinstellingen niet wijzigen."
+
+msgid "Could not save mode. Check the name, curve and service."
+msgstr "Kon modus niet opslaan. Controleer de naam, de curve en de service."
+
+msgid "Custom charge limit"
+msgstr "Aangepaste laadlimiet"
+
+msgid "Dark"
+msgstr "Donker"
+
+msgid "Default rules"
+msgstr "Standaardregels"
+
+msgid "Delete"
+msgstr "Verwijderen"
+
+msgid "Dell/Alienware driver not found; readings unavailable"
+msgstr "Dell/Alienware-stuurprogramma niet gevonden; geen metingen"
+
+msgid "Deutsch"
+msgstr "Deutsch"
+
+msgid "Discharging"
+msgstr "Ontladen"
+
+msgid "Drag the points to change temperature and fan power."
+msgstr "Versleep de punten om temperatuur en ventilatorvermogen aan te passen."
+
+msgid "Duplicate"
+msgstr "Dupliceren"
+
+msgid "Edit"
+msgstr "Bewerken"
+
+msgid "Edit /etc/openg15/rules to change them."
+msgstr "Bewerk /etc/openg15/rules om ze aan te passen."
+
+msgid "Edit fan mode"
+msgstr "Ventilatormodus bewerken"
+
+msgid "English"
+msgstr "English"
+
+msgid "Español"
+msgstr "Español"
+
+msgid "Everyday use. Balanced heat and noise."
+msgstr "Dagelijks gebruik. Balans tussen warmte en geluid."
+
+msgid "Fan"
+msgstr "Ventilator"
+
+msgid "Fan behaviour"
+msgstr "Ventilatorgedrag"
+
+msgid "Fan curve · {0}"
+msgstr "Ventilatorcurve · {0}"
+
+msgid "Fans"
+msgstr "Ventilatoren"
+
+msgid "Fans at full power; check ventilation"
+msgstr "Ventilatoren op volle kracht; controleer de ventilatie"
+
+msgid "Fn Lock"
+msgstr "Fn-vergrendeling"
+
+msgid "Full"
+msgstr "Vol"
+
+msgid "Full GPU power, fans start early."
+msgstr "Volledig GPU-vermogen, ventilatoren starten vroeg."
+
+msgid "Full charge (100%)"
+msgstr "Volledig opladen (100%)"
+
+msgid "Full charge enabled"
+msgstr "Volledig opladen ingeschakeld"
+
+msgid "Full speed at 95 °C for safety"
+msgstr "Volle snelheid bij 95 °C voor de veiligheid"
+
+msgid "Full speed at {0} °C"
+msgstr "Volle snelheid bij {0} °C"
+
+msgid "Function keys"
+msgstr "Functietoetsen"
+
+msgid "G-Mode"
+msgstr "G-modus"
+
+msgid "GPU"
+msgstr "GPU"
+
+msgid "GPU active"
+msgstr "GPU actief"
+
+msgid "GPU asleep when idle (battery friendly)"
+msgstr "GPU in slaapstand bij rust (accuvriendelijk)"
+
+msgid "Gaming"
+msgstr "Gamen"
+
+msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
+msgstr "Modus Gamen met ventilatoren op 100%. Schakel uit om terug te keren naar je vorige modus."
+
+msgid "Health"
+msgstr "Conditie"
+
+msgid "High"
+msgstr "Hoog"
+
+msgid "Home"
+msgstr "Start"
+
+msgid "Icon"
+msgstr "Pictogram"
+
+msgid "Keep running in the tray"
+msgstr "Blijven draaien in het systeemvak"
+
+msgid "Keep steady"
+msgstr "Constant houden"
+
+msgid "Keeps fan speed steady when temperature drops a few degrees; no noise fluctuations."
+msgstr "Houdt het toerental stabiel bij kleine temperatuurdalingen; geen wisselend geluid."
+
+msgid "Keyboard controls are unavailable on this machine."
+msgstr "Toetsenbordbediening is niet beschikbaar op dit apparaat."
+
+msgid "Keyboard lights"
+msgstr "Toetsenbordverlichting"
+
+msgid "Language"
+msgstr "Taal"
+
+msgid "Last 10 minutes"
+msgstr "Laatste 10 minuten"
+
+msgid "Light"
+msgstr "Licht"
+
+msgid "Limits sustained CPU power to 55 W for quieter operation."
+msgstr "Beperkt het continue CPU-vermogen tot 55 W voor een stillere werking."
+
+msgid "Live temperatures and fans"
+msgstr "Actuele temperaturen en ventilatoren"
+
+msgid "Longest time away from the socket."
+msgstr "Langste gebruiksduur zonder stopcontact."
+
+msgid "Low"
+msgstr "Laag"
+
+msgid "MIT License"
+msgstr "MIT-licentie"
+
+msgid "Maintains fan speed while CPU and GPU load continues, slows down very gradually afterwards."
+msgstr "Behoudt het toerental tijdens CPU- en GPU-belasting en vertraagt daarna heel geleidelijk."
+
+msgid "Manual"
+msgstr "Handmatig"
+
+msgid "Manual: stays on {0}"
+msgstr "Handmatig: blijft op {0}"
+
+msgid "Max"
+msgstr "Maximaal"
+
+msgid "Mode name"
+msgstr "Modusnaam"
+
+msgid "Name (1–24 characters)"
+msgstr "Naam (1–24 tekens)"
+
+msgid "New mode"
+msgstr "Nieuwe modus"
+
+msgid "None"
+msgstr "Geen"
+
+msgid "Normal heating, fans are on"
+msgstr "Normale opwarming, ventilatoren draaien"
+
+msgid "Not charging"
+msgstr "Laadt niet op"
+
+msgid "Now"
+msgstr "Nu"
+
+msgid "Now: {0}"
+msgstr "Nu: {0}"
+
+msgid "Off"
+msgstr "Uit"
+
+msgid "On AC power"
+msgstr "Op netstroom"
+
+msgid "On battery"
+msgstr "Op accu"
+
+msgid "Open OpenG15"
+msgstr "OpenG15 openen"
+
+msgid "OpenG15"
+msgstr "OpenG15"
+
+msgid "OpenG15 controls the fan · fan power {0}%"
+msgstr "OpenG15 regelt de ventilator · vermogen {0}%"
+
+msgid "OpenG15 service is not running; choices change on screen only"
+msgstr "OpenG15-service draait niet; keuzes veranderen alleen op het scherm"
+
+msgid "OpenG15 {0}"
+msgstr "OpenG15 {0}"
+
+msgid "OpenG15 · {0} · CPU {1} °C"
+msgstr "OpenG15 · {0} · CPU {1} °C"
+
+msgid "PL1"
+msgstr "PL1"
+
+msgid "PL2"
+msgstr "PL2"
+
+msgid "Package power"
+msgstr "CPU-pakketvermogen"
+
+msgid "Performance"
+msgstr "Prestaties"
+
+msgid "Plugged in (50–60%)"
+msgstr "Aan netstroom (50–60%)"
+
+msgid "Plugged in most of the time (50–60%)"
+msgstr "Meestal aan netstroom (50–60%)"
+
+msgid "Polski"
+msgstr "Polski"
+
+msgid "Predictive"
+msgstr "Voorspellend"
+
+msgid "Process name"
+msgstr "Procesnaam"
+
+msgid "Quit"
+msgstr "Afsluiten"
+
+msgid "Remove point"
+msgstr "Punt verwijderen"
+
+msgid "Render / 3D"
+msgstr "Render / 3D"
+
+msgid "Restart required to apply firmware settings."
+msgstr "Herstart vereist om firmware-instellingen toe te passen."
+
+msgid "Save"
+msgstr "Opslaan"
+
+msgid "Sensor readings unavailable"
+msgstr "Sensormetingen niet beschikbaar"
+
+msgid "Settings"
+msgstr "Instellingen"
+
+msgid "Silent"
+msgstr "Stil"
+
+msgid "Smart"
+msgstr "Slim"
+
+msgid "Smart: switches modes for your apps and on battery"
+msgstr "Slim: wisselt van modus voor je apps en op accu"
+
+msgid "Start at {0}%"
+msgstr "Starten bij {0}%"
+
+msgid "Start with the system"
+msgstr "Opstarten met het systeem"
+
+msgid "Steady speed under sustained load; no slowdown as it heats up."
+msgstr "Constante snelheid bij langdurige belasting, geen vertraging bij opwarming."
+
+msgid "Steam games, gamescope"
+msgstr "Steam-spellen, gamescope"
+
+msgid "Stop at {0}%"
+msgstr "Stoppen bij {0}%"
+
+msgid "Switch the function keys between F1–F12 and media controls."
+msgstr "Schakelt de functietoetsen om tussen F1–F12 en mediabediening."
+
+msgid "Switch to Battery when unplugged"
+msgstr "Schakel naar Accu wanneer losgekoppeld"
+
+msgid "System"
+msgstr "Systeem"
+
+msgid "Temperatures are normal"
+msgstr "Temperaturen zijn normaal"
+
+msgid "Theme"
+msgstr "Thema"
+
+msgid "This model has a single white lighting zone."
+msgstr "Dit model heeft één witte verlichtingszone."
+
+msgid "Turn off G-Mode"
+msgstr "G-modus uitschakelen"
+
+msgid "Turn on G-Mode"
+msgstr "G-modus inschakelen"
+
+msgid "Turn on Smart"
+msgstr "Slim inschakelen"
+
+msgid "Türkçe"
+msgstr "Türkçe"
+
+msgid "Unknown"
+msgstr "Onbekend"
+
+msgid "Updates every 2 s"
+msgstr "Elke 2 s bijgewerkt"
+
+msgid "Uses the firmware's original sustained CPU power limit."
+msgstr "Gebruikt de oorspronkelijke limiet voor continu CPU-vermogen van de firmware."
+
+msgid "Using your choice: {0}"
+msgstr "Jouw keuze: {0}"
+
+msgid "W"
+msgstr "W"
+
+msgid "Your computer is comfortable"
+msgstr "Je computer heeft het rustig"
+
+msgid "Your computer is very hot"
+msgstr "Je computer is erg heet"
+
+msgid "Your computer is working"
+msgstr "Je computer is aan het werk"
+
+msgid "a Steam game is running"
+msgstr "er draait een Steam-spel"
+
+msgid "automatic switching"
+msgstr "automatisch wisselen"
+
+msgid "fan quiet"
+msgstr "ventilator stil"
+
+msgid "fan speed by temperature"
+msgstr "toerental op basis van temperatuur"
+
+msgid "fans spinning"
+msgstr "ventilatoren draaien"
+
+msgid "fans stopped"
+msgstr "ventilatoren staan stil"
+
+msgid "good"
+msgstr "goed"
+
+msgid "https://github.com/Berkayr/OpenG15"
+msgstr "https://github.com/Berkayr/OpenG15"
+
+msgid "noise ceiling ≈{0} dB"
+msgstr "geluidsgrens ≈{0} dB"
+
+msgid "now {0}° · {1}"
+msgstr "nu {0}° · {1}"
+
+msgid "rpm"
+msgstr "rpm"
+
+msgid "running on battery"
+msgstr "de laptop werkt op accu"
+
+msgid "{0} because {1}"
+msgstr "{0}, want {1}"
+
+msgid "{0} is running"
+msgstr "{0} draait"
+
+msgid "{0} · {1}"
+msgstr "{0} · {1}"
+
+msgid "{0}%"
+msgstr "{0}%"
+
+msgid "{0}°"
+msgstr "{0}°"
+
+msgid "°C"
+msgstr "°C"
+
+msgid "–"
+msgstr "–"
+
+msgid "≈{0} dB"
+msgstr "≈{0} dB"
+
+msgid "● CPU {0}"
+msgstr "● CPU {0}"
+
+msgid "● GPU {0}"
+msgstr "● GPU {0}"
+
+msgid "Français"
+msgstr "Français"
+
+msgid "Italiano"
+msgstr "Italiano"
+
+msgid "Português (Brasil)"
+msgstr "Português (Brasil)"
+
+msgid "Русский"
+msgstr "Русский"
+
+msgid "Українська"
+msgstr "Українська"
+
+msgid "日本語"
+msgstr "日本語"
+
+msgid "简体中文"
+msgstr "简体中文"
+
+msgid "한국어"
+msgstr "한국어"
+
+msgid "Nederlands"
+msgstr "Nederlands"
+
+msgid "Čeština"
+msgstr "Čeština"

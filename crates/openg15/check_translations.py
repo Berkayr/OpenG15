@@ -7,7 +7,7 @@ root = Path(__file__).parent
 messages = set()
 for source in (root / "ui").rglob("*.slint"):
     messages.update(json.loads(m) for m in re.findall(r'@tr\(\s*("(?:\\.|[^"\\])*")', source.read_text()))
-for language in ("tr", "de", "es", "pl"):
+for language in ("tr", "de", "es", "pl", "fr", "it", "pt_BR", "ru", "uk", "ja", "zh_CN", "ko", "nl", "cs"):
     catalog = root / "lang" / language / "LC_MESSAGES/openg15.po"
     translations = {
         json.loads(msg): json.loads(value)

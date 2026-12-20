@@ -190,6 +190,7 @@ fn show_live(ui: &AppWindow, data: &Configuration, s: Settings, l: &Live) {
     ui.set_steady(s.steady);
     ui.set_predictive(s.predictive);
     ui.set_smart(s.auto);
+    ui.set_gmode(l.why == "gmode");
     let (kind, app) = reason(if s.auto { &l.why } else { "" });
     ui.set_reason_kind(kind);
     ui.set_reason_app(app.into());
@@ -207,6 +208,7 @@ fn show_service(ui: &AppWindow, data: &Configuration, r: Result<(Settings, Live)
             ui.set_service_ok(false);
             ui.set_active_mode(ui.get_chosen_mode());
             ui.set_reason_kind(0);
+            ui.set_gmode(false);
         }
     }
 }
@@ -226,6 +228,7 @@ fn temp(s: &Snapshot, label: &str) -> Option<f32> {
 
 struct State {
     demo: bool,
+    demo_gmode: bool,
     socket: PathBuf,
     #[cfg(not(windows))]
     backend: Option<LinuxBackend>,
@@ -427,7 +430,7 @@ impl State {
         } else {
             Vec::new()
         };
-        let (active, why) = if ui.get_gmode() {
+        let (active, why) = if self.demo_gmode {
             (2, "gmode".into())
         } else {
             self.data.decide(&procs, Some(true))
@@ -522,7 +525,6 @@ impl State {
         ui.set_pl2(watts("pl2"));
         ui.set_package_watts(display("watts"));
         ui.set_power_preset(value("preset").parse().unwrap_or(1));
-        ui.set_gmode(value("gmode") == "1");
         ui.set_keyboard_level(int("level"));
         ui.set_timeout_ac(display("timeoutac"));
         ui.set_timeout_batt(display("timeoutbatt"));
@@ -568,9 +570,14 @@ impl State {
                     ui.set_timeout_ac(a.into());
                     ui.set_timeout_batt(b.into());
                 }
-                Command::FnLock(on) => ui.set_fnlock(on),
+                Command::FnLock(on) => {
+                    if ui.get_fnlock() != on {
+                        ui.set_pending_reboot(true);
+                    }
+                    ui.set_fnlock(on);
+                }
                 Command::GMode(on) => {
-                    ui.set_gmode(on);
+                    self.demo_gmode = on;
                     self.show_demo(ui, self.t0.elapsed());
                     self.redraw(ui);
                 }
@@ -591,6 +598,7 @@ impl State {
                     ui.set_charge_adjusted(false);
                 }
                 self.refresh_features(ui);
+                self.redraw(ui);
             }
         }
         self.sync_tray(ui);
@@ -671,11 +679,14 @@ impl State {
 
     fn change(&mut self, ui: &AppWindow, req: Request) -> bool {
         if self.demo {
+            let edit = !matches!(req, Request::Set { .. });
             if let Err(e) = self.data.execute(req) {
                 eprintln!("openg15: {e}");
                 return false;
             }
-            self.sync_models(ui);
+            if edit {
+                self.sync_models(ui);
+            }
             self.show_demo(ui, self.t0.elapsed());
         } else {
             let edit = !matches!(req, Request::Set { .. });
@@ -700,7 +711,13 @@ impl State {
 
     fn send(&mut self, ui: &AppWindow) {
         if !self.change(ui, screen_request(ui, &self.data)) {
-            show_service(ui, &self.data, ask(&self.socket, Request::Get));
+            let result = ask(&self.socket, Request::Get);
+            if let Ok((settings, _)) = &result {
+                self.data.settings = *settings;
+            }
+            show_service(ui, &self.data, result);
+            self.redraw(ui);
+            self.sync_tray(ui);
         }
     }
 
@@ -917,10 +934,20 @@ fn main() -> Result<(), slint::PlatformError> {
     if let Err(e) = openg15_core::windows::set_app_id() {
         eprintln!("openg15: application ID: {e}");
     }
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!(
+            "Usage: openg15 [--demo] [--hidden] [--page N] [--mode N] [--socket PATH] [--lang CODE]"
+        );
+        println!(
+            "  --lang CODE  Language for this run ({})",
+            LANGUAGES.join(", ")
+        );
+        return Ok(());
+    }
     let ui = AppWindow::new()?;
     ui.set_curves(ModelRc::new(VecModel::from(curves())));
     ui.set_version(env!("CARGO_PKG_VERSION").into());
-    let args: Vec<String> = std::env::args().collect();
     let demo = args.iter().any(|a| a == "--demo");
     let config = preferences::config_path();
     let prefs = config.as_deref().map(Preferences::load).unwrap_or_default();
@@ -948,6 +975,7 @@ fn main() -> Result<(), slint::PlatformError> {
         .unwrap_or_else(|| ipc::SOCKET.into());
     let state = Rc::new(RefCell::new(State {
         demo,
+        demo_gmode: false,
         socket: socket.into(),
         #[cfg(not(windows))]
         backend: (!demo)
@@ -1089,6 +1117,16 @@ fn main() -> Result<(), slint::PlatformError> {
     Ok(())
 }
 
+fn tray_action(weak: &slint::Weak<AppWindow>, action: impl FnOnce(AppWindow) + 'static) {
+    // Let Slint finish the native menu activation before updating the window and menu.
+    let weak = weak.clone();
+    slint::Timer::single_shot(Duration::ZERO, move || {
+        if let Some(ui) = weak.upgrade() {
+            action(ui);
+        }
+    });
+}
+
 fn connect_tray(
     tray: &AppTray,
     ui: &AppWindow,
@@ -1097,31 +1135,26 @@ fn connect_tray(
 ) {
     let weak = ui.as_weak();
     tray.on_select_mode(move |mode| {
-        if let Some(ui) = weak.upgrade() {
-            ui.invoke_mode_selected(mode);
-        }
+        tray_action(&weak, move |ui| ui.invoke_mode_selected(mode));
     });
     let weak = ui.as_weak();
     tray.on_toggle_smart(move || {
-        if let Some(ui) = weak.upgrade() {
-            ui.set_smart(!ui.get_smart());
-            ui.invoke_options_changed();
-        }
+        tray_action(&weak, |ui| ui.invoke_smart_changed(!ui.get_smart()));
     });
     let weak = ui.as_weak();
     tray.on_toggle_gmode(move || {
-        if let Some(ui) = weak.upgrade()
-            && ui.get_cap_gmode()
-        {
-            ui.invoke_feature_command(
-                if ui.get_gmode() {
-                    "gmode off"
-                } else {
-                    "gmode on"
-                }
-                .into(),
-            );
-        }
+        tray_action(&weak, |ui| {
+            if ui.get_cap_gmode() {
+                ui.invoke_feature_command(
+                    if ui.get_gmode() {
+                        "gmode off"
+                    } else {
+                        "gmode on"
+                    }
+                    .into(),
+                );
+            }
+        });
     });
     let weak = ui.as_weak();
     tray.on_open_window(move || {
@@ -1171,6 +1204,13 @@ fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
                 return;
             }
             ui.set_chosen_mode(mode);
+            st.borrow_mut().send(&ui);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_smart_changed(move |on| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_smart(on);
             st.borrow_mut().send(&ui);
         }
     });
@@ -1419,6 +1459,7 @@ mod tests {
         let config = dir.join("ui.conf");
         let state = Rc::new(RefCell::new(State {
             demo: false,
+            demo_gmode: false,
             socket,
             backend: None,
             rapl: None,
@@ -1602,9 +1643,41 @@ mod tests {
         assert_eq!(ui.get_timeout_batt(), "5s");
         ui.invoke_feature_command("fnlock on".into());
         assert!(ui.get_fnlock());
+        assert!(ui.get_pending_reboot());
         state.borrow_mut().tick(&ui);
         assert_eq!(ui.get_keyboard_level(), 2);
         assert_eq!(ui.get_pl1(), "55");
+    }
+
+    fn assert_tray_state(
+        ui: &AppWindow,
+        tray: &AppTray,
+        chosen: i32,
+        active: i32,
+        smart: bool,
+        gmode: bool,
+    ) {
+        assert_eq!(ui.get_chosen_mode(), chosen);
+        assert_eq!(ui.get_active_mode(), active);
+        assert_eq!(ui.get_smart(), smart);
+        assert_eq!(ui.get_gmode(), gmode);
+        assert_eq!(tray.get_active_mode(), active);
+        assert_eq!(tray.get_smart(), smart);
+        assert_eq!(tray.get_gmode(), gmode);
+        assert_eq!(tray.get_cap_gmode(), ui.get_cap_gmode());
+        assert_eq!(
+            tray.get_status_text(),
+            format!(
+                "OpenG15 · {} · CPU {} °C",
+                ui.invoke_mode_info(active).title,
+                tray.get_cpu_reading()
+            )
+        );
+        assert_eq!(ui.get_manual_banner(), !smart);
+        if !smart {
+            assert_eq!(ui.get_reason_kind(), 0);
+            assert_eq!(ui.get_override_status(), ui.invoke_mode_info(active).title);
+        }
     }
 
     #[test]
@@ -1616,30 +1689,170 @@ mod tests {
         let quit = Rc::new(Cell::new(false));
         let flag = quit.clone();
         connect_tray(&tray, &ui, || {}, move || flag.set(true));
+        let flush = slint::platform::update_timers_and_animations;
+        assert_tray_state(&ui, &tray, 1, 3, true, false);
+        assert_eq!(
+            ui.get_override_status(),
+            "Render / 3D because Blender is running"
+        );
         tray.invoke_toggle_smart();
-        assert!(!ui.get_smart());
-        assert!(!tray.get_smart());
+        flush();
+        assert_tray_state(&ui, &tray, 1, 1, false, false);
         tray.invoke_select_mode(0);
-        assert_eq!(ui.get_chosen_mode(), 0);
-        assert_eq!(tray.get_active_mode(), 0);
+        flush();
+        assert_tray_state(&ui, &tray, 0, 0, false, false);
+        assert_eq!(ui.get_behaviour_status(), "Manual: stays on Silent");
         ui.invoke_open_editor(1, false);
         ui.invoke_save_mode("Custom mode".into(), "".into());
         tray.invoke_select_mode(5);
-        assert_eq!(tray.get_active_mode(), 5);
+        flush();
+        assert_tray_state(&ui, &tray, 5, 5, false, false);
         assert_eq!(tray.get_mode_labels().row_data(5).unwrap(), "Custom mode");
         tray.invoke_toggle_gmode();
-        assert!(tray.get_gmode());
-        assert_eq!(tray.get_active_mode(), 2);
+        flush();
+        assert_tray_state(&ui, &tray, 5, 2, false, true);
         tray.invoke_toggle_gmode();
-        assert!(!tray.get_gmode());
-        assert_eq!(tray.get_active_mode(), 5);
-        assert!(tray.get_status_text().contains("Custom mode · CPU"));
+        flush();
+        assert_tray_state(&ui, &tray, 5, 5, false, false);
+        ui.invoke_mode_selected(1);
+        assert_tray_state(&ui, &tray, 1, 1, false, false);
+        ui.invoke_smart_changed(true);
+        assert_tray_state(&ui, &tray, 1, 3, true, false);
+        ui.invoke_feature_command("gmode on".into());
+        assert_tray_state(&ui, &tray, 1, 2, true, true);
+        ui.invoke_feature_command("gmode off".into());
+        assert_tray_state(&ui, &tray, 1, 3, true, false);
+        state.borrow_mut().tick(&ui);
+        assert_tray_state(&ui, &tray, 1, 3, true, false);
         tray.invoke_quit();
         assert!(quit.get());
         ui.invoke_keep_in_tray_changed(false);
         assert!(!ui.get_keep_in_tray());
         ui.invoke_start_with_system_changed(true);
         assert!(ui.get_start_with_system());
+    }
+
+    #[test]
+    fn all_bundled_languages_selectable() {
+        let (ui, state, _) = demo_window();
+        for (index, code) in LANGUAGES.iter().enumerate().skip(1) {
+            ui.invoke_language_changed(index as i32);
+            assert_eq!(ui.get_language_index(), index as i32);
+            assert_eq!(
+                state.borrow().effective_preferences().language_code(),
+                *code
+            );
+        }
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn service_tray_callbacks() {
+        use std::os::unix::net::UnixListener;
+        let (ui, state, _) = demo_window();
+        let dir = std::env::temp_dir().join(format!("openg15-tray-service-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let socket = dir.join("service.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let server = std::thread::spawn(move || {
+            let mut settings = Settings::default();
+            let mut gmode = false;
+            let mut fnlock = false;
+            for expected in [
+                "set mode=1 steady=0 predict=0 auto=0",
+                "set mode=0 steady=0 predict=0 auto=0",
+                "gmode on",
+                "caps",
+                "info",
+                "gmode off",
+                "caps",
+                "info",
+                "set mode=1 steady=0 predict=0 auto=0",
+                "set mode=1 steady=0 predict=0 auto=1",
+                "gmode on",
+                "caps",
+                "info",
+                "gmode off",
+                "caps",
+                "info",
+                "fnlock on",
+                "caps",
+                "info",
+            ] {
+                let (mut client, _) = listener.accept().unwrap();
+                let mut line = String::new();
+                BufReader::new(&client).read_line(&mut line).unwrap();
+                assert_eq!(line.trim(), expected);
+                let req = Request::parse(line.trim()).unwrap();
+                let reply = match req {
+                    Request::Feature(Command::Caps) => "ok caps gmode=1 fnlock=1".into(),
+                    Request::Feature(Command::Info) => format!(
+                        "ok info gmode={} fnlock={} pending={}",
+                        u8::from(gmode),
+                        if fnlock { "Enabled" } else { "Disabled" },
+                        u8::from(fnlock)
+                    ),
+                    req => {
+                        match req {
+                            Request::Feature(Command::GMode(on)) => gmode = on,
+                            Request::Feature(Command::FnLock(on)) => fnlock = on,
+                            req => req.apply(&mut settings),
+                        }
+                        let (active, why) = if gmode {
+                            (2, "gmode")
+                        } else if settings.auto {
+                            (3, "app:blender")
+                        } else {
+                            (settings.mode, "")
+                        };
+                        ipc::reply(
+                            settings,
+                            &Live {
+                                active,
+                                why: why.into(),
+                                ..Live::default()
+                            },
+                        )
+                    }
+                };
+                writeln!(client, "{reply}").unwrap();
+            }
+        });
+        {
+            let mut st = state.borrow_mut();
+            st.demo = false;
+            st.socket = socket;
+        }
+        let tray = AppTray::new().unwrap();
+        state.borrow_mut().tray = Some(tray.as_weak());
+        state.borrow().sync_tray(&ui);
+        connect_tray(&tray, &ui, || {}, || {});
+        let flush = slint::platform::update_timers_and_animations;
+        tray.invoke_toggle_smart();
+        flush();
+        assert_tray_state(&ui, &tray, 1, 1, false, false);
+        tray.invoke_select_mode(0);
+        flush();
+        assert_tray_state(&ui, &tray, 0, 0, false, false);
+        tray.invoke_toggle_gmode();
+        flush();
+        assert_tray_state(&ui, &tray, 0, 2, false, true);
+        tray.invoke_toggle_gmode();
+        flush();
+        assert_tray_state(&ui, &tray, 0, 0, false, false);
+        ui.invoke_mode_selected(1);
+        assert_tray_state(&ui, &tray, 1, 1, false, false);
+        ui.invoke_smart_changed(true);
+        assert_tray_state(&ui, &tray, 1, 3, true, false);
+        ui.invoke_feature_command("gmode on".into());
+        assert_tray_state(&ui, &tray, 1, 2, true, true);
+        ui.invoke_feature_command("gmode off".into());
+        assert_tray_state(&ui, &tray, 1, 3, true, false);
+        ui.invoke_feature_command("fnlock on".into());
+        assert!(ui.get_fnlock());
+        assert!(ui.get_pending_reboot());
+        server.join().unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     fn demo_window() -> (
@@ -1663,6 +1876,7 @@ mod tests {
         ui.set_service_ok(true);
         let state = Rc::new(RefCell::new(State {
             demo: true,
+            demo_gmode: false,
             socket: PathBuf::new(),
             #[cfg(not(windows))]
             backend: None,
@@ -1785,8 +1999,44 @@ mod tests {
                         ui.invoke_feature_command("kbd level=2".into());
                         save(name, "high", theme);
                         ui.invoke_feature_command("kbd level=1".into());
+                        ui.invoke_feature_command("fnlock on".into());
+                        save(name, "restart-required", theme);
+                        ui.invoke_feature_command("fnlock off".into());
+                        ui.set_pending_reboot(false);
                     }
                     6 => {
+                        use slint::platform::{PointerEventButton, WindowEvent};
+                        let click = |x, y| {
+                            let position = slint::LogicalPosition::new(x, y);
+                            ui.window().dispatch_event(WindowEvent::PointerPressed {
+                                position,
+                                button: PointerEventButton::Left,
+                            });
+                            ui.window().dispatch_event(WindowEvent::PointerReleased {
+                                position,
+                                button: PointerEventButton::Left,
+                            });
+                        };
+                        click(1040.0, 129.0);
+                        save(name, "language-menu", theme);
+                        if theme == "dark" {
+                            let scroll = |delta_y| {
+                                ui.window().dispatch_event(WindowEvent::PointerScrolled {
+                                    position: slint::LogicalPosition::new(700.0, 300.0),
+                                    delta_x: 0.0,
+                                    delta_y,
+                                });
+                            };
+                            scroll(-240.0);
+                            save(name, "language-menu-middle", theme);
+                            scroll(-600.0);
+                            save(name, "language-menu-end", theme);
+                            click(340.0, 333.0);
+                            assert_eq!(ui.get_language_index(), 15);
+                            ui.invoke_language_changed(1);
+                        } else {
+                            click(240.0, 40.0);
+                        }
                         ui.invoke_keep_in_tray_changed(false);
                         ui.invoke_start_with_system_changed(true);
                         save(name, "startup", theme);
@@ -1795,6 +2045,29 @@ mod tests {
                     }
                     _ => {}
                 }
+            }
+        }
+        ui.invoke_theme_changed(2);
+        ui.set_page(0);
+        ui.invoke_smart_changed(true);
+        let tray = AppTray::new().unwrap();
+        state.borrow_mut().tray = Some(tray.as_weak());
+        state.borrow().sync_tray(&ui);
+        connect_tray(&tray, &ui, || {}, || {});
+        tray.invoke_toggle_smart();
+        slint::platform::update_timers_and_animations();
+        tray.invoke_select_mode(0);
+        slint::platform::update_timers_and_animations();
+        assert_tray_state(&ui, &tray, 0, 0, false, false);
+        save("home", "tray-silent", "dark");
+        ui.invoke_mode_selected(1);
+        for lang in ["ja", "ru", "de"] {
+            ui.invoke_language_changed(preferences::index(&LANGUAGES, lang).unwrap() as i32);
+            ui.invoke_smart_changed(true);
+            state.borrow().show_demo(&ui, Duration::ZERO);
+            for (page, name) in [(0, "home"), (1, "fans"), (4, "health")] {
+                ui.set_page(page);
+                save(name, lang, "dark");
             }
         }
     }

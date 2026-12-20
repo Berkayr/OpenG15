@@ -100,15 +100,15 @@ component ModeCard inherits Rectangle {
     in property <bool> active;
     in property <bool> chosen;
     callback clicked;
-    min-height: 140px;
+    min-height: 148px;
     clip: true;
     border-radius: 14px;
     background: active ? Theme.accent-soft : Theme.card;
     border-width: active ? 2px : 1px;
     border-color: active || chosen ? Theme.accent : (touch.has-hover ? Theme.muted : Theme.line);
     VerticalLayout {
-        padding: 14px;
-        spacing: 6px;
+        padding: 12px;
+        spacing: 4px;
         alignment: start;
         Text {
             text: info.icon;
@@ -592,6 +592,7 @@ export component AppWindow inherits Window {
     in-out property <bool> smart: true;
     in-out property <bool> steady;
     in-out property <bool> predictive;
+    callback smart-changed(bool);
     callback options-changed();
     in property <bool> service-ok;
     in property <bool> service-custom;
@@ -620,7 +621,7 @@ export component AppWindow inherits Window {
 
     HorizontalLayout {
         Rectangle {
-            width: 212px;
+            width: 224px;
             background: Theme.side;
             VerticalLayout {
                 padding: 14px;
@@ -663,18 +664,20 @@ export component AppWindow inherits Window {
                 visible: root.page == 0;
                 padding: 26px;
                 padding-top: 24px;
-                spacing: 18px;
+                spacing: 12px;
                 HorizontalLayout {
                     VerticalLayout {
                         spacing: 3px;
                         Text {
                             text: root.headline;
+                            wrap: word-wrap;
                             font-size: 22px;
                             font-weight: 700;
                             color: Theme.text;
                         }
                         Text {
                             text: root.subline;
+                            wrap: word-wrap;
                             font-size: 13px;
                             color: Theme.muted;
                         }
@@ -691,21 +694,20 @@ export component AppWindow inherits Window {
                         labels: [@tr("Manual"), @tr("Smart")];
                         selected: root.smart ? 1 : 0;
                         changed(i) => {
-                            root.smart = i == 1;
-                            root.options-changed();
+                            root.smart-changed(i == 1);
                         }
                     }
                 }
 
                 ScrollView {
-                    height: 140px;
+                    height: 148px;
                     vertical-stretch: 0;
-                    content-width: max(self.width, root.mode-count * 154px);
-                    content-height: 140px;
+                    content-width: max(self.width, root.mode-count * 164px);
+                    content-height: 148px;
                     vertical-scrollbar-policy: always-off;
                     HorizontalLayout {
                         width: parent.content-width;
-                        height: 140px;
+                        height: 148px;
                         spacing: 12px;
                         for i in root.mode-count: ModeCard {
                             preferred-width: 1px;
@@ -739,6 +741,7 @@ export component AppWindow inherits Window {
                             spacing: 8px;
                             Text {
                                 text: @tr("Fan curve · {0}", root.active-title);
+                                wrap: word-wrap;
                                 font-size: 14px;
                                 font-weight: 650;
                                 color: Theme.text;
@@ -896,11 +899,11 @@ export component AppWindow inherits Window {
                                 padding: 16px;
                                 spacing: 20px;
                                 VerticalLayout {
-                                    width: 190px;
+                                    width: 225px;
                                     alignment: center;
                                     spacing: 6px;
-                                    Text { text: root.mode-info(i).icon + " " + root.mode-info(i).title; font-size: 16px; font-weight: 650; color: Theme.text; }
-                                    Text { text: @tr("Full speed at {0} °C", root.curves[i].full); color: Theme.muted; }
+                                    Text { text: root.mode-info(i).icon + " " + root.mode-info(i).title; font-size: 16px; font-weight: 650; color: Theme.text; wrap: word-wrap; }
+                                    Text { text: @tr("Full speed at {0} °C", root.curves[i].full); color: Theme.muted; wrap: word-wrap; }
                                     if root.active-mode == i: Text { text: @tr("Active"); color: Theme.accent; }
                                     Button { text: i < 5 ? @tr("Duplicate") : @tr("Edit"); enabled: i >= 5 || root.mode-count < 13; clicked => { root.open-editor(i, i >= 5); } }
                                 }
@@ -1106,11 +1109,11 @@ export component AppWindow inherits Window {
                     }
                     Text { text: root.standard-charge ? @tr("Full charge enabled") : @tr("Custom charge limit"); color: Theme.accent; }
                     HorizontalLayout {
-                        Text { text: @tr("Start at {0}%", root.charge-start); width: 120px; color: Theme.text; vertical-alignment: center; }
+                        Text { text: @tr("Start at {0}%", root.charge-start); width: 190px; color: Theme.text; vertical-alignment: center; wrap: word-wrap; }
                         Slider { minimum: 50; maximum: 95; value: root.charge-start; changed(v) => { root.charge-adjusted = true; root.charge-start = round(v); root.charge-stop = max(root.charge-stop, root.charge-start + 5); } }
                     }
                     HorizontalLayout {
-                        Text { text: @tr("Stop at {0}%", root.charge-stop); width: 120px; color: Theme.text; vertical-alignment: center; }
+                        Text { text: @tr("Stop at {0}%", root.charge-stop); width: 190px; color: Theme.text; vertical-alignment: center; wrap: word-wrap; }
                         Slider { minimum: 55; maximum: 100; value: root.charge-stop; changed(v) => { root.charge-adjusted = true; root.charge-stop = round(v); root.charge-start = min(root.charge-start, root.charge-stop - 5); } }
                     }
                     Button { text: @tr("Apply charge limit"); clicked => { root.feature-command("charge start=" + root.charge-start + " stop=" + root.charge-stop); } }
@@ -1152,7 +1155,7 @@ export component AppWindow inherits Window {
                     vertical-stretch: 0; title: @tr("Function keys");
                     Option { title: @tr("Fn Lock"); detail: @tr("Switch the function keys between F1–F12 and media controls."); on: root.fnlock; toggled => { root.feature-command(root.fnlock ? "fnlock off" : "fnlock on"); } }
                 }
-                if root.pending-reboot: Text { text: @tr("Restart required to apply firmware settings."); color: Theme.accent; }
+                if root.pending-reboot: Text { text: @tr("Restart required to apply firmware settings."); color: Theme.accent; wrap: word-wrap; }
                 if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
                 Rectangle { vertical-stretch: 1; }
             }
@@ -1164,10 +1167,12 @@ export component AppWindow inherits Window {
                 Card {
                     vertical-stretch: 0;
                     title: @tr("Language");
-                    Choices {
-                        labels: [@tr("Auto"), @tr("English"), @tr("Türkçe"), @tr("Deutsch"), @tr("Español"), @tr("Polski")];
-                        selected: root.language-index;
-                        changed(i) => { root.language-changed(i); }
+                    ComboBox {
+                        model: [@tr("Auto"), @tr("English"), @tr("Türkçe"), @tr("Deutsch"), @tr("Español"), @tr("Polski"),
+                            @tr("Français"), @tr("Italiano"), @tr("Português (Brasil)"), @tr("Русский"), @tr("Українська"),
+                            @tr("日本語"), @tr("简体中文"), @tr("한국어"), @tr("Nederlands"), @tr("Čeština")];
+                        current-index <=> root.language-index;
+                        selected(v) => { root.language-changed(self.current-index); }
                     }
                 }
                 Card {

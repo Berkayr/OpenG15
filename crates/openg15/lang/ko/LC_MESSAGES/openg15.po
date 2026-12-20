@@ -1,0 +1,557 @@
+msgid ""
+msgstr ""
+"Language: ko\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "AC connected"
+msgstr "어댑터 연결됨"
+
+msgid "About"
+msgstr "정보"
+
+msgid "Active"
+msgstr "활성"
+
+msgid "Add app"
+msgstr "앱 추가"
+
+msgid "Add point"
+msgstr "점 추가"
+
+msgid "Allows up to 115 W sustained CPU power, within firmware limits."
+msgstr "펌웨어 한도 내에서 최대 115 W의 지속 CPU 전력을 허용합니다."
+
+msgid "Almost inaudible fan. Study, films, night."
+msgstr "거의 들리지 않는 팬 소리. 공부, 영화, 야간용."
+
+msgid "App rules"
+msgstr "앱 규칙"
+
+msgid "Apply charge limit"
+msgstr "충전 제한 적용"
+
+msgid "Auto"
+msgstr "자동"
+
+msgid "Auto switch"
+msgstr "자동 전환"
+
+msgid "Automatic switching is off. Turn on Smart to use these rules."
+msgstr "자동 전환이 꺼져 있습니다. 이 규칙을 사용하려면 스마트 모드를 켜세요."
+
+msgid "Backlight timeout"
+msgstr "조명 꺼짐 시간"
+
+msgid "Balanced"
+msgstr "균형"
+
+msgid "Balanced (75–80%)"
+msgstr "균형 (75–80%)"
+
+msgid "Battery"
+msgstr "배터리"
+
+msgid "Battery capacity has declined"
+msgstr "배터리 용량이 감소함"
+
+msgid "Battery health"
+msgstr "배터리 상태"
+
+msgid "Battery health is good"
+msgstr "배터리 상태 양호"
+
+msgid "Battery health is unavailable"
+msgstr "배터리 상태를 확인할 수 없음"
+
+msgid "Battery information is unavailable on this machine."
+msgstr "이 기기에서는 배터리 정보를 사용할 수 없습니다."
+
+msgid "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+msgstr "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+
+msgid "Brightness"
+msgstr "밝기"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "CPU and GPU temperatures"
+msgstr "CPU 및 GPU 온도"
+
+msgid "CPU power"
+msgstr "CPU 전력"
+
+msgid "CPU power controls are unavailable on this machine."
+msgstr "이 기기에서는 CPU 전력 제어를 사용할 수 없습니다."
+
+msgid "Cancel"
+msgstr "취소"
+
+msgid "Charge"
+msgstr "충전량"
+
+msgid "Charge cycles"
+msgstr "충전 사이클"
+
+msgid "Charge limit"
+msgstr "충전 제한"
+
+msgid "Charging"
+msgstr "충전 중"
+
+msgid "Choose a running app"
+msgstr "실행 중인 앱 선택"
+
+msgid "Computer is cool; Dell's own settings control the fan"
+msgstr "컴퓨터가 시원함 · Dell 기본 설정이 팬을 제어 중"
+
+msgid "Could not change hardware settings."
+msgstr "하드웨어 설정을 변경할 수 없습니다."
+
+msgid "Could not change rule. Check the process name and service."
+msgstr "규칙을 변경할 수 없습니다. 프로세스 이름과 서비스를 확인하세요."
+
+msgid "Could not change startup settings."
+msgstr "시작 설정을 변경할 수 없습니다."
+
+msgid "Could not save mode. Check the name, curve and service."
+msgstr "모드를 저장할 수 없습니다. 이름, 곡선 및 서비스를 확인하세요."
+
+msgid "Custom charge limit"
+msgstr "사용자 지정 충전 제한"
+
+msgid "Dark"
+msgstr "어두움"
+
+msgid "Default rules"
+msgstr "기본 규칙"
+
+msgid "Delete"
+msgstr "삭제"
+
+msgid "Dell/Alienware driver not found; readings unavailable"
+msgstr "Dell/Alienware 드라이버 없음 · 측정값 사용 불가"
+
+msgid "Deutsch"
+msgstr "Deutsch"
+
+msgid "Discharging"
+msgstr "방전 중"
+
+msgid "Drag the points to change temperature and fan power."
+msgstr "점을 드래그하여 온도와 팬 출력을 변경하세요."
+
+msgid "Duplicate"
+msgstr "복제"
+
+msgid "Edit"
+msgstr "편집"
+
+msgid "Edit /etc/openg15/rules to change them."
+msgstr "변경하려면 /etc/openg15/rules 파일을 편집하세요."
+
+msgid "Edit fan mode"
+msgstr "팬 모드 편집"
+
+msgid "English"
+msgstr "English"
+
+msgid "Español"
+msgstr "Español"
+
+msgid "Everyday use. Balanced heat and noise."
+msgstr "일상 사용. 발열과 소음의 균형을 맞춥니다."
+
+msgid "Fan"
+msgstr "팬"
+
+msgid "Fan behaviour"
+msgstr "팬 동작 방식"
+
+msgid "Fan curve · {0}"
+msgstr "팬 곡선 · {0}"
+
+msgid "Fans"
+msgstr "팬"
+
+msgid "Fans at full power; check ventilation"
+msgstr "팬 최대 작동 중 · 통풍 상태를 확인하세요"
+
+msgid "Fn Lock"
+msgstr "Fn 잠금"
+
+msgid "Full"
+msgstr "충전 완료"
+
+msgid "Full GPU power, fans start early."
+msgstr "GPU 최대 성능, 팬이 일찍 작동합니다."
+
+msgid "Full charge (100%)"
+msgstr "완전 충전 (100%)"
+
+msgid "Full charge enabled"
+msgstr "완전 충전 사용 중"
+
+msgid "Full speed at 95 °C for safety"
+msgstr "안전을 위해 95 °C에서 최대 속도"
+
+msgid "Full speed at {0} °C"
+msgstr "{0} °C에서 최대 속도"
+
+msgid "Function keys"
+msgstr "기능 키"
+
+msgid "G-Mode"
+msgstr "G 모드"
+
+msgid "GPU"
+msgstr "GPU"
+
+msgid "GPU active"
+msgstr "GPU 작동 중"
+
+msgid "GPU asleep when idle (battery friendly)"
+msgstr "유휴 시 GPU 절전 (배터리 절약)"
+
+msgid "Gaming"
+msgstr "게임"
+
+msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
+msgstr "팬 출력 100%로 작동하는 게임 모드입니다. 끄면 이전 모드로 돌아갑니다."
+
+msgid "Health"
+msgstr "상태"
+
+msgid "High"
+msgstr "높음"
+
+msgid "Home"
+msgstr "홈"
+
+msgid "Icon"
+msgstr "아이콘"
+
+msgid "Keep running in the tray"
+msgstr "시스템 트레이에서 계속 실행"
+
+msgid "Keep steady"
+msgstr "일정 유지"
+
+msgid "Keeps fan speed steady when temperature drops a few degrees; no noise fluctuations."
+msgstr "온도가 몇 도 내려가도 팬 속도를 유지해 소음 변화를 막습니다."
+
+msgid "Keyboard controls are unavailable on this machine."
+msgstr "이 기기에서는 키보드 제어를 사용할 수 없습니다."
+
+msgid "Keyboard lights"
+msgstr "키보드 조명"
+
+msgid "Language"
+msgstr "언어"
+
+msgid "Last 10 minutes"
+msgstr "최근 10분"
+
+msgid "Light"
+msgstr "밝음"
+
+msgid "Limits sustained CPU power to 55 W for quieter operation."
+msgstr "더 조용한 작동을 위해 지속 CPU 전력을 55 W로 제한합니다."
+
+msgid "Live temperatures and fans"
+msgstr "실시간 온도 및 팬"
+
+msgid "Longest time away from the socket."
+msgstr "전원 연결 없이 가장 오래 사용합니다."
+
+msgid "Low"
+msgstr "낮음"
+
+msgid "MIT License"
+msgstr "MIT 라이선스"
+
+msgid "Maintains fan speed while CPU and GPU load continues, slows down very gradually afterwards."
+msgstr "CPU와 GPU 부하가 계속되는 동안 속도를 유지하고 이후 천천히 줄입니다."
+
+msgid "Manual"
+msgstr "수동"
+
+msgid "Manual: stays on {0}"
+msgstr "수동: {0} 모드 유지"
+
+msgid "Max"
+msgstr "최대"
+
+msgid "Mode name"
+msgstr "모드 이름"
+
+msgid "Name (1–24 characters)"
+msgstr "이름 (1–24자)"
+
+msgid "New mode"
+msgstr "새 모드"
+
+msgid "None"
+msgstr "없음"
+
+msgid "Normal heating, fans are on"
+msgstr "정상 발열, 팬 작동 중"
+
+msgid "Not charging"
+msgstr "충전 안 함"
+
+msgid "Now"
+msgstr "지금"
+
+msgid "Now: {0}"
+msgstr "지금: {0}"
+
+msgid "Off"
+msgstr "꺼짐"
+
+msgid "On AC power"
+msgstr "전원 연결 시"
+
+msgid "On battery"
+msgstr "배터리 사용 시"
+
+msgid "Open OpenG15"
+msgstr "OpenG15 열기"
+
+msgid "OpenG15"
+msgstr "OpenG15"
+
+msgid "OpenG15 controls the fan · fan power {0}%"
+msgstr "OpenG15가 팬을 제어 중 · 팬 출력 {0}%"
+
+msgid "OpenG15 service is not running; choices change on screen only"
+msgstr "OpenG15 서비스가 실행 중이 아님 · 화면에서만 변경됩니다"
+
+msgid "OpenG15 {0}"
+msgstr "OpenG15 {0}"
+
+msgid "OpenG15 · {0} · CPU {1} °C"
+msgstr "OpenG15 · {0} · CPU {1} °C"
+
+msgid "PL1"
+msgstr "PL1"
+
+msgid "PL2"
+msgstr "PL2"
+
+msgid "Package power"
+msgstr "CPU 패키지 전력"
+
+msgid "Performance"
+msgstr "성능"
+
+msgid "Plugged in (50–60%)"
+msgstr "전원 연결됨 (50–60%)"
+
+msgid "Plugged in most of the time (50–60%)"
+msgstr "대부분 전원에 연결됨 (50–60%)"
+
+msgid "Polski"
+msgstr "Polski"
+
+msgid "Predictive"
+msgstr "예측"
+
+msgid "Process name"
+msgstr "프로세스 이름"
+
+msgid "Quit"
+msgstr "종료"
+
+msgid "Remove point"
+msgstr "점 제거"
+
+msgid "Render / 3D"
+msgstr "렌더링 / 3D"
+
+msgid "Restart required to apply firmware settings."
+msgstr "펌웨어 설정을 적용하려면 다시 시작해야 합니다."
+
+msgid "Save"
+msgstr "저장"
+
+msgid "Sensor readings unavailable"
+msgstr "센서 측정값을 볼 수 없음"
+
+msgid "Settings"
+msgstr "설정"
+
+msgid "Silent"
+msgstr "저소음"
+
+msgid "Smart"
+msgstr "스마트"
+
+msgid "Smart: switches modes for your apps and on battery"
+msgstr "스마트: 실행 앱과 배터리 사용에 따라 모드 전환"
+
+msgid "Start at {0}%"
+msgstr "{0}%에서 시작"
+
+msgid "Start with the system"
+msgstr "시스템 시작 시 자동 실행"
+
+msgid "Steady speed under sustained load; no slowdown as it heats up."
+msgstr "장시간 부하에도 일정한 속도를 유지하며 발열로 느려지지 않습니다."
+
+msgid "Steam games, gamescope"
+msgstr "Steam 게임, gamescope"
+
+msgid "Stop at {0}%"
+msgstr "{0}%에서 중지"
+
+msgid "Switch the function keys between F1–F12 and media controls."
+msgstr "기능 키를 F1–F12와 미디어 제어 간에 전환합니다."
+
+msgid "Switch to Battery when unplugged"
+msgstr "전원 분리 시 배터리 모드로 전환"
+
+msgid "System"
+msgstr "시스템"
+
+msgid "Temperatures are normal"
+msgstr "온도가 정상입니다"
+
+msgid "Theme"
+msgstr "테마"
+
+msgid "This model has a single white lighting zone."
+msgstr "이 모델은 단일 흰색 조명 구역을 지원합니다."
+
+msgid "Turn off G-Mode"
+msgstr "G 모드 끄기"
+
+msgid "Turn on G-Mode"
+msgstr "G 모드 켜기"
+
+msgid "Turn on Smart"
+msgstr "스마트 켜기"
+
+msgid "Türkçe"
+msgstr "Türkçe"
+
+msgid "Unknown"
+msgstr "알 수 없음"
+
+msgid "Updates every 2 s"
+msgstr "2초마다 업데이트"
+
+msgid "Uses the firmware's original sustained CPU power limit."
+msgstr "펌웨어의 기본 지속 CPU 전력 제한을 사용합니다."
+
+msgid "Using your choice: {0}"
+msgstr "선택한 모드: {0}"
+
+msgid "W"
+msgstr "W"
+
+msgid "Your computer is comfortable"
+msgstr "컴퓨터가 쾌적합니다"
+
+msgid "Your computer is very hot"
+msgstr "컴퓨터가 매우 뜨겁습니다"
+
+msgid "Your computer is working"
+msgstr "컴퓨터가 작업 중입니다"
+
+msgid "a Steam game is running"
+msgstr "Steam 게임 실행 중"
+
+msgid "automatic switching"
+msgstr "자동 전환"
+
+msgid "fan quiet"
+msgstr "팬 조용함"
+
+msgid "fan speed by temperature"
+msgstr "온도에 따른 팬 속도"
+
+msgid "fans spinning"
+msgstr "팬 회전 중"
+
+msgid "fans stopped"
+msgstr "팬 멈춤"
+
+msgid "good"
+msgstr "양호"
+
+msgid "https://github.com/Berkayr/OpenG15"
+msgstr "https://github.com/Berkayr/OpenG15"
+
+msgid "noise ceiling ≈{0} dB"
+msgstr "소음 상한 ≈{0} dB"
+
+msgid "now {0}° · {1}"
+msgstr "지금 {0}° · {1}"
+
+msgid "rpm"
+msgstr "rpm"
+
+msgid "running on battery"
+msgstr "배터리 사용 중"
+
+msgid "{0} because {1}"
+msgstr "{0} ({1}이므로)"
+
+msgid "{0} is running"
+msgstr "{0} 실행 중"
+
+msgid "{0} · {1}"
+msgstr "{0} · {1}"
+
+msgid "{0}%"
+msgstr "{0}%"
+
+msgid "{0}°"
+msgstr "{0}°"
+
+msgid "°C"
+msgstr "°C"
+
+msgid "–"
+msgstr "–"
+
+msgid "≈{0} dB"
+msgstr "≈{0} dB"
+
+msgid "● CPU {0}"
+msgstr "● CPU {0}"
+
+msgid "● GPU {0}"
+msgstr "● GPU {0}"
+
+msgid "Français"
+msgstr "Français"
+
+msgid "Italiano"
+msgstr "Italiano"
+
+msgid "Português (Brasil)"
+msgstr "Português (Brasil)"
+
+msgid "Русский"
+msgstr "Русский"
+
+msgid "Українська"
+msgstr "Українська"
+
+msgid "日本語"
+msgstr "日本語"
+
+msgid "简体中文"
+msgstr "简体中文"
+
+msgid "한국어"
+msgstr "한국어"
+
+msgid "Nederlands"
+msgstr "Nederlands"
+
+msgid "Čeština"
+msgstr "Čeština"

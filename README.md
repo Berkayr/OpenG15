@@ -55,7 +55,7 @@ sudo sh packaging/linux/install.sh
 - **Safe by design.** Uses only the kernel's `alienware-wmi` interface. If the service stops or
   crashes, the firmware's own balanced profile is restored. 95 °C always means full speed.
 - **Light.** The service uses about 3 MB of RAM; the window opens only when you want it.
-- **Your language.** English, Türkçe, Deutsch, Español, Polski.
+- **Your language.** English, Türkçe, Deutsch, Español, Polski, Français, Italiano, Português (Brasil), Русский, Українська, 日本語, 简体中文, 한국어, Nederlands, Čeština. For Japanese, Chinese and Korean on Linux, install system fonts covering those languages (for example Noto Sans CJK).
 
 ## Rules
 
@@ -97,7 +97,7 @@ openg15d status                        # sensors, fans, profile (read-only)
 openg15d run --dry-run --seconds 60    # decide but do not write to the hardware
 openg15 --demo                         # UI with made-up readings
 openg15 --hidden                       # start in the system tray
-openg15 --lang de                      # language for this run (en, tr, de, es, pl)
+openg15 --lang de                      # language for this run (auto, en, tr, de, es, pl, fr, it, pt_BR, ru, uk, ja, zh_CN, ko, nl, cs)
 ```
 
 Settings file (`/var/lib/openg15/settings`), rules file format and the socket protocol are the

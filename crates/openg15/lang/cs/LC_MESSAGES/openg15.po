@@ -1,0 +1,557 @@
+msgid ""
+msgstr ""
+"Language: cs\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "AC connected"
+msgstr "Adaptér připojen"
+
+msgid "About"
+msgstr "O aplikaci"
+
+msgid "Active"
+msgstr "Aktivní"
+
+msgid "Add app"
+msgstr "Přidat aplikaci"
+
+msgid "Add point"
+msgstr "Přidat bod"
+
+msgid "Allows up to 115 W sustained CPU power, within firmware limits."
+msgstr "Umožňuje až 115 W trvalého příkonu CPU v mezích firmwaru."
+
+msgid "Almost inaudible fan. Study, films, night."
+msgstr "Téměř neslyšný ventilátor. Studium, filmy, noc."
+
+msgid "App rules"
+msgstr "Pravidla aplikací"
+
+msgid "Apply charge limit"
+msgstr "Použít limit nabíjení"
+
+msgid "Auto"
+msgstr "Automaticky"
+
+msgid "Auto switch"
+msgstr "Automatika"
+
+msgid "Automatic switching is off. Turn on Smart to use these rules."
+msgstr "Automatické přepínání je vypnuté. Pro použití těchto pravidel zapněte režim Chytrý."
+
+msgid "Backlight timeout"
+msgstr "Doba podsvícení"
+
+msgid "Balanced"
+msgstr "Vyvážený"
+
+msgid "Balanced (75–80%)"
+msgstr "Vyvážený (75–80%)"
+
+msgid "Battery"
+msgstr "Baterie"
+
+msgid "Battery capacity has declined"
+msgstr "Kapacita baterie klesla"
+
+msgid "Battery health"
+msgstr "Kondice baterie"
+
+msgid "Battery health is good"
+msgstr "Baterie je v dobré kondici"
+
+msgid "Battery health is unavailable"
+msgstr "Kondice baterie není dostupná"
+
+msgid "Battery information is unavailable on this machine."
+msgstr "Informace o baterii nejsou na tomto zařízení dostupné."
+
+msgid "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+msgstr "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+
+msgid "Brightness"
+msgstr "Jas"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "CPU and GPU temperatures"
+msgstr "Teploty CPU a GPU"
+
+msgid "CPU power"
+msgstr "Příkon CPU"
+
+msgid "CPU power controls are unavailable on this machine."
+msgstr "Řízení příkonu CPU není na tomto zařízení dostupné."
+
+msgid "Cancel"
+msgstr "Zrušit"
+
+msgid "Charge"
+msgstr "Nabití"
+
+msgid "Charge cycles"
+msgstr "Nabíjecí cykly"
+
+msgid "Charge limit"
+msgstr "Limit nabíjení"
+
+msgid "Charging"
+msgstr "Nabíjí se"
+
+msgid "Choose a running app"
+msgstr "Vyberte běžící aplikaci"
+
+msgid "Computer is cool; Dell's own settings control the fan"
+msgstr "Počítač je chladný; ventilátor řídí nastavení Dell"
+
+msgid "Could not change hardware settings."
+msgstr "Nepodařilo se změnit nastavení hardwaru."
+
+msgid "Could not change rule. Check the process name and service."
+msgstr "Nepodařilo se změnit pravidlo. Zkontrolujte název procesu a službu."
+
+msgid "Could not change startup settings."
+msgstr "Nepodařilo se změnit nastavení spouštění."
+
+msgid "Could not save mode. Check the name, curve and service."
+msgstr "Nepodařilo se uložit režim. Zkontrolujte název, křivku a službu."
+
+msgid "Custom charge limit"
+msgstr "Vlastní limit nabíjení"
+
+msgid "Dark"
+msgstr "Tmavý"
+
+msgid "Default rules"
+msgstr "Výchozí pravidla"
+
+msgid "Delete"
+msgstr "Smazat"
+
+msgid "Dell/Alienware driver not found; readings unavailable"
+msgstr "Ovladač Dell/Alienware nenalezen; údaje nejsou dostupné"
+
+msgid "Deutsch"
+msgstr "Deutsch"
+
+msgid "Discharging"
+msgstr "Vybíjí se"
+
+msgid "Drag the points to change temperature and fan power."
+msgstr "Přetažením bodů změníte teplotu a výkon ventilátoru."
+
+msgid "Duplicate"
+msgstr "Duplikovat"
+
+msgid "Edit"
+msgstr "Upravit"
+
+msgid "Edit /etc/openg15/rules to change them."
+msgstr "Změníte je úpravou souboru /etc/openg15/rules."
+
+msgid "Edit fan mode"
+msgstr "Upravit režim ventilátoru"
+
+msgid "English"
+msgstr "English"
+
+msgid "Español"
+msgstr "Español"
+
+msgid "Everyday use. Balanced heat and noise."
+msgstr "Běžné použití. Rovnováha tepla a hluku."
+
+msgid "Fan"
+msgstr "Ventilátor"
+
+msgid "Fan behaviour"
+msgstr "Chování ventilátoru"
+
+msgid "Fan curve · {0}"
+msgstr "Křivka ventilátoru · {0}"
+
+msgid "Fans"
+msgstr "Ventilátory"
+
+msgid "Fans at full power; check ventilation"
+msgstr "Ventilátory jedou naplno; zkontrolujte větrání"
+
+msgid "Fn Lock"
+msgstr "Zámek Fn"
+
+msgid "Full"
+msgstr "Nabito"
+
+msgid "Full GPU power, fans start early."
+msgstr "Plný výkon GPU, ventilátory se spouštějí brzy."
+
+msgid "Full charge (100%)"
+msgstr "Plné nabití (100%)"
+
+msgid "Full charge enabled"
+msgstr "Plné nabití zapnuto"
+
+msgid "Full speed at 95 °C for safety"
+msgstr "Pro bezpečnost plné otáčky při 95 °C"
+
+msgid "Full speed at {0} °C"
+msgstr "Plné otáčky při {0} °C"
+
+msgid "Function keys"
+msgstr "Funkční klávesy"
+
+msgid "G-Mode"
+msgstr "Režim G"
+
+msgid "GPU"
+msgstr "GPU"
+
+msgid "GPU active"
+msgstr "GPU aktivní"
+
+msgid "GPU asleep when idle (battery friendly)"
+msgstr "GPU v nečinnosti spí (šetří baterii)"
+
+msgid "Gaming"
+msgstr "Hry"
+
+msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
+msgstr "Režim Hry s ventilátory na 100%. Vypnutím se vrátíte k předchozímu režimu."
+
+msgid "Health"
+msgstr "Kondice"
+
+msgid "High"
+msgstr "Vysoký"
+
+msgid "Home"
+msgstr "Domů"
+
+msgid "Icon"
+msgstr "Ikona"
+
+msgid "Keep running in the tray"
+msgstr "Běžet dál v oznamovací oblasti"
+
+msgid "Keep steady"
+msgstr "Držet stabilně"
+
+msgid "Keeps fan speed steady when temperature drops a few degrees; no noise fluctuations."
+msgstr "Udržuje otáčky při poklesu teploty o pár stupňů; žádné kolísání hluku."
+
+msgid "Keyboard controls are unavailable on this machine."
+msgstr "Ovládání klávesnice není na tomto zařízení dostupné."
+
+msgid "Keyboard lights"
+msgstr "Podsvícení klávesnice"
+
+msgid "Language"
+msgstr "Jazyk"
+
+msgid "Last 10 minutes"
+msgstr "Posledních 10 minut"
+
+msgid "Light"
+msgstr "Světlý"
+
+msgid "Limits sustained CPU power to 55 W for quieter operation."
+msgstr "Omezí trvalý příkon CPU na 55 W pro tišší chod."
+
+msgid "Live temperatures and fans"
+msgstr "Aktuální teploty a ventilátory"
+
+msgid "Longest time away from the socket."
+msgstr "Nejdelší výdrž mimo zásuvku."
+
+msgid "Low"
+msgstr "Nízký"
+
+msgid "MIT License"
+msgstr "Licence MIT"
+
+msgid "Maintains fan speed while CPU and GPU load continues, slows down very gradually afterwards."
+msgstr "Udržuje otáčky při zátěži CPU a GPU, poté zpomaluje velmi pozvolna."
+
+msgid "Manual"
+msgstr "Ručně"
+
+msgid "Manual: stays on {0}"
+msgstr "Ručně: zůstává režim {0}"
+
+msgid "Max"
+msgstr "Maximum"
+
+msgid "Mode name"
+msgstr "Název režimu"
+
+msgid "Name (1–24 characters)"
+msgstr "Název (1–24 znaků)"
+
+msgid "New mode"
+msgstr "Nový režim"
+
+msgid "None"
+msgstr "Žádné"
+
+msgid "Normal heating, fans are on"
+msgstr "Běžné zahřívání, ventilátory běží"
+
+msgid "Not charging"
+msgstr "Nenabíjí se"
+
+msgid "Now"
+msgstr "Nyní"
+
+msgid "Now: {0}"
+msgstr "Nyní: {0}"
+
+msgid "Off"
+msgstr "Vypnuto"
+
+msgid "On AC power"
+msgstr "Ze sítě"
+
+msgid "On battery"
+msgstr "Na baterii"
+
+msgid "Open OpenG15"
+msgstr "Otevřít OpenG15"
+
+msgid "OpenG15"
+msgstr "OpenG15"
+
+msgid "OpenG15 controls the fan · fan power {0}%"
+msgstr "OpenG15 řídí ventilátor · výkon {0}%"
+
+msgid "OpenG15 service is not running; choices change on screen only"
+msgstr "Služba OpenG15 neběží; volby se mění jen na obrazovce"
+
+msgid "OpenG15 {0}"
+msgstr "OpenG15 {0}"
+
+msgid "OpenG15 · {0} · CPU {1} °C"
+msgstr "OpenG15 · {0} · CPU {1} °C"
+
+msgid "PL1"
+msgstr "PL1"
+
+msgid "PL2"
+msgstr "PL2"
+
+msgid "Package power"
+msgstr "Příkon pouzdra CPU"
+
+msgid "Performance"
+msgstr "Výkon"
+
+msgid "Plugged in (50–60%)"
+msgstr "V zásuvce (50–60%)"
+
+msgid "Plugged in most of the time (50–60%)"
+msgstr "Většinou v zásuvce (50–60%)"
+
+msgid "Polski"
+msgstr "Polski"
+
+msgid "Predictive"
+msgstr "Prediktivní"
+
+msgid "Process name"
+msgstr "Název procesu"
+
+msgid "Quit"
+msgstr "Ukončit"
+
+msgid "Remove point"
+msgstr "Odebrat bod"
+
+msgid "Render / 3D"
+msgstr "Render / 3D"
+
+msgid "Restart required to apply firmware settings."
+msgstr "Pro použití nastavení firmwaru je nutný restart."
+
+msgid "Save"
+msgstr "Uložit"
+
+msgid "Sensor readings unavailable"
+msgstr "Údaje ze senzorů nejsou dostupné"
+
+msgid "Settings"
+msgstr "Nastavení"
+
+msgid "Silent"
+msgstr "Tichý"
+
+msgid "Smart"
+msgstr "Chytrý"
+
+msgid "Smart: switches modes for your apps and on battery"
+msgstr "Chytrý: přepíná režimy podle aplikací a provozu na baterii"
+
+msgid "Start at {0}%"
+msgstr "Začít na {0}%"
+
+msgid "Start with the system"
+msgstr "Spouštět se systémem"
+
+msgid "Steady speed under sustained load; no slowdown as it heats up."
+msgstr "Stabilní rychlost při dlouhé zátěži, bez zpomalení při zahřátí."
+
+msgid "Steam games, gamescope"
+msgstr "Hry ze Steamu, gamescope"
+
+msgid "Stop at {0}%"
+msgstr "Ukončit na {0}%"
+
+msgid "Switch the function keys between F1–F12 and media controls."
+msgstr "Přepíná funkční klávesy mezi F1–F12 a ovládáním médií."
+
+msgid "Switch to Battery when unplugged"
+msgstr "Po odpojení ze sítě přepnout na Baterie"
+
+msgid "System"
+msgstr "Systémový"
+
+msgid "Temperatures are normal"
+msgstr "Teploty jsou v normě"
+
+msgid "Theme"
+msgstr "Motiv"
+
+msgid "This model has a single white lighting zone."
+msgstr "Tento model má jednu zónu bílého podsvícení."
+
+msgid "Turn off G-Mode"
+msgstr "Vypnout režim G"
+
+msgid "Turn on G-Mode"
+msgstr "Zapnout režim G"
+
+msgid "Turn on Smart"
+msgstr "Zapnout Chytrý"
+
+msgid "Türkçe"
+msgstr "Türkçe"
+
+msgid "Unknown"
+msgstr "Neznámý"
+
+msgid "Updates every 2 s"
+msgstr "Obnovuje se každé 2 s"
+
+msgid "Uses the firmware's original sustained CPU power limit."
+msgstr "Používá původní limit trvalého příkonu CPU z firmwaru."
+
+msgid "Using your choice: {0}"
+msgstr "Vaše volba: {0}"
+
+msgid "W"
+msgstr "W"
+
+msgid "Your computer is comfortable"
+msgstr "Váš počítač pracuje v klidu"
+
+msgid "Your computer is very hot"
+msgstr "Váš počítač je velmi horký"
+
+msgid "Your computer is working"
+msgstr "Váš počítač pracuje"
+
+msgid "a Steam game is running"
+msgstr "běží hra ve Steamu"
+
+msgid "automatic switching"
+msgstr "automatické přepínání"
+
+msgid "fan quiet"
+msgstr "tichý ventilátor"
+
+msgid "fan speed by temperature"
+msgstr "otáčky podle teploty"
+
+msgid "fans spinning"
+msgstr "ventilátory se točí"
+
+msgid "fans stopped"
+msgstr "ventilátory stojí"
+
+msgid "good"
+msgstr "dobré"
+
+msgid "https://github.com/Berkayr/OpenG15"
+msgstr "https://github.com/Berkayr/OpenG15"
+
+msgid "noise ceiling ≈{0} dB"
+msgstr "limit hluku ≈{0} dB"
+
+msgid "now {0}° · {1}"
+msgstr "nyní {0}° · {1}"
+
+msgid "rpm"
+msgstr "rpm"
+
+msgid "running on battery"
+msgstr "běží na baterii"
+
+msgid "{0} because {1}"
+msgstr "{0}, protože {1}"
+
+msgid "{0} is running"
+msgstr "{0} běží"
+
+msgid "{0} · {1}"
+msgstr "{0} · {1}"
+
+msgid "{0}%"
+msgstr "{0}%"
+
+msgid "{0}°"
+msgstr "{0}°"
+
+msgid "°C"
+msgstr "°C"
+
+msgid "–"
+msgstr "–"
+
+msgid "≈{0} dB"
+msgstr "≈{0} dB"
+
+msgid "● CPU {0}"
+msgstr "● CPU {0}"
+
+msgid "● GPU {0}"
+msgstr "● GPU {0}"
+
+msgid "Français"
+msgstr "Français"
+
+msgid "Italiano"
+msgstr "Italiano"
+
+msgid "Português (Brasil)"
+msgstr "Português (Brasil)"
+
+msgid "Русский"
+msgstr "Русский"
+
+msgid "Українська"
+msgstr "Українська"
+
+msgid "日本語"
+msgstr "日本語"
+
+msgid "简体中文"
+msgstr "简体中文"
+
+msgid "한국어"
+msgstr "한국어"
+
+msgid "Nederlands"
+msgstr "Nederlands"
+
+msgid "Čeština"
+msgstr "Čeština"
