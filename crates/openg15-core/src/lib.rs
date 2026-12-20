@@ -18,6 +18,7 @@ pub mod pipe;
 pub mod processes_windows;
 pub mod profile;
 pub mod rules;
+pub mod storage;
 #[cfg(windows)]
 pub mod windows;
 

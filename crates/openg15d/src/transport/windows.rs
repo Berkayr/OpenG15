@@ -9,13 +9,14 @@ use openg15_core::pipe::Server;
 
 pub struct Listener {
     stop: Arc<AtomicBool>,
-    worker: Option<JoinHandle<()>>,
+    workers: Vec<JoinHandle<()>>,
+    _servers: Vec<Arc<Server>>,
 }
 
 impl Listener {
     pub fn finish(&mut self) -> io::Result<()> {
         self.stop.store(true, Ordering::SeqCst);
-        if let Some(worker) = self.worker.take() {
+        for worker in self.workers.drain(..) {
             worker
                 .join()
                 .map_err(|_| io::Error::other("named pipe thread panicked"))?;
@@ -32,32 +33,30 @@ impl Drop for Listener {
 
 pub fn listen(
     path: &Path,
-    handle: impl Fn(&str) -> String + Send + std::panic::RefUnwindSafe + 'static,
+    handle: impl Fn(&str) -> String + Send + Sync + std::panic::RefUnwindSafe + 'static,
 ) -> io::Result<Listener> {
-    let server = Server::create(path)?;
-    let stop = Arc::new(AtomicBool::new(false));
-    let stopping = stop.clone();
-    let worker = std::thread::Builder::new().spawn(move || {
-        let result = std::panic::catch_unwind(|| {
-            while !stopping.load(Ordering::SeqCst) {
-                if let Err(e) = server.serve(&handle)
-                    && e.kind() != io::ErrorKind::TimedOut
-                {
-                    eprintln!("openg15d: pipe client: {e}");
+    let servers: Vec<_> = Server::pool(path)?.into_iter().map(Arc::new).collect();
+    let mut listener = Listener {
+        stop: Arc::new(AtomicBool::new(false)),
+        workers: Vec::new(),
+        _servers: servers,
+    };
+    let handle = Arc::new(super::limited(handle));
+    for server in &listener._servers {
+        let (server, stopping, handle) = (server.clone(), listener.stop.clone(), handle.clone());
+        listener
+            .workers
+            .push(std::thread::Builder::new().spawn(move || {
+                let result = std::panic::catch_unwind(|| {
+                    while !stopping.load(Ordering::SeqCst) {
+                        let _ = server.serve(&*handle);
+                    }
+                });
+                if let Err(panic) = result {
+                    STOP.store(true, Ordering::SeqCst);
+                    std::panic::resume_unwind(panic);
                 }
-            }
-        });
-        if let Err(panic) = result {
-            STOP.store(true, Ordering::SeqCst);
-            // Keep the exclusive pipe handle until the controller releases the hardware.
-            while !stopping.load(Ordering::SeqCst) {
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
-            std::panic::resume_unwind(panic);
-        }
-    })?;
-    Ok(Listener {
-        stop,
-        worker: Some(worker),
-    })
+            })?);
+    }
+    Ok(listener)
 }

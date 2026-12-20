@@ -354,14 +354,66 @@ fn flag(v: &str) -> Result<bool, String> {
     }
 }
 
+/// A full Unix accept queue must fail promptly instead of blocking the caller.
+#[cfg(target_os = "linux")]
+pub fn connect_local(path: &std::path::Path) -> std::io::Result<std::os::unix::net::UnixStream> {
+    use std::{
+        io,
+        os::unix::{
+            ffi::OsStrExt,
+            io::{AsRawFd, FromRawFd},
+            net::UnixStream,
+        },
+    };
+    // SAFETY: sockaddr_un is a plain C struct; zero fills its path terminator.
+    let mut address: libc::sockaddr_un = unsafe { std::mem::zeroed() };
+    let bytes = path.as_os_str().as_bytes();
+    if bytes.is_empty() || bytes.len() >= address.sun_path.len() || bytes.contains(&0) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid socket path",
+        ));
+    }
+    address.sun_family = libc::AF_UNIX as libc::sa_family_t;
+    for (slot, &byte) in address.sun_path.iter_mut().zip(bytes) {
+        *slot = byte as libc::c_char;
+    }
+    // SAFETY: socket creates an owned fd, and connect receives an initialized address.
+    let fd = unsafe {
+        libc::socket(
+            libc::AF_UNIX,
+            libc::SOCK_STREAM | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC,
+            0,
+        )
+    };
+    if fd < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let stream = unsafe { UnixStream::from_raw_fd(fd) };
+    if unsafe {
+        libc::connect(
+            stream.as_raw_fd(),
+            (&address as *const libc::sockaddr_un).cast(),
+            std::mem::size_of_val(&address) as libc::socklen_t,
+        )
+    } != 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    stream.set_nonblocking(false)?;
+    Ok(stream)
+}
+
 /// One bounded request to the local service, shared by the UI and CLI.
 #[cfg(not(windows))]
 pub fn request_line(socket: &std::path::Path, req: Request) -> std::io::Result<String> {
     use std::io::{self, BufRead, BufReader, Read, Write};
-    use std::os::unix::net::UnixStream;
     use std::time::Duration;
 
-    let mut stream = UnixStream::connect(socket)?;
+    #[cfg(target_os = "linux")]
+    let mut stream = connect_local(socket)?;
+    #[cfg(not(target_os = "linux"))]
+    let mut stream = std::os::unix::net::UnixStream::connect(socket)?;
     let timeout = if matches!(
         req,
         Request::Feature(crate::features::Command::DynamicBoost(_))
@@ -693,6 +745,37 @@ mod tests {
         assert_eq!(parsed.conflict, live.conflict);
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn saturated_accept_queue_does_not_block_client() {
+        use std::{
+            os::unix::{io::AsRawFd, net::UnixListener},
+            time::{Duration, Instant},
+        };
+        let path =
+            std::env::temp_dir().join(format!("openg15-backlog-{}.sock", std::process::id()));
+        let listener = UnixListener::bind(&path).unwrap();
+        // SAFETY: reset the backlog of this live test socket to a small fixed bound.
+        assert_eq!(unsafe { libc::listen(listener.as_raw_fd(), 2) }, 0);
+        let mut clients = Vec::new();
+        let start = Instant::now();
+        let mut saturated = false;
+        for _ in 0..16 {
+            match connect_local(&path) {
+                Ok(client) => clients.push(client),
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    saturated = true;
+                    break;
+                }
+                Err(e) => panic!("{e}"),
+            }
+        }
+        assert!(saturated);
+        assert!(request_line(&path, Request::Get).is_err());
+        assert!(start.elapsed() < Duration::from_secs(2));
+        std::fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn settings_file_round_trips_and_survives_garbage() {
         let s = Settings {
@@ -995,6 +1078,10 @@ mod configuration_tests {
             "mode-save name=x icon= points=40:50,60:10",
             "mode-save name=x icon= points=40:0,60:101",
             "mode-save name=x%0A icon= points=40:0,60:10",
+            "mode-save name=x%0D icon= points=40:0,60:10",
+            "mode-save name=x%00 icon= points=40:0,60:10",
+            "mode-save name=x%C2%85 icon= points=40:0,60:10",
+            "mode-save name=x%E2%80%A8 icon= points=40:0,60:10",
             "mode-save name=x%3D icon= points=40:0,60:10",
             "mode-save name=%FF icon= points=40:0,60:10",
             "mode-save name=x icon= points=40:0,60:10 extra=1",
@@ -1094,5 +1181,116 @@ mod configuration_tests {
         );
         data.execute(Request::RuleDel("app63".into())).unwrap();
         assert_eq!(data.rules.len(), 63);
+    }
+}
+
+#[cfg(test)]
+mod property_tests {
+    use super::*;
+
+    fn next(seed: &mut u64) -> usize {
+        *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+        (*seed >> 32) as usize
+    }
+
+    fn bytes(seed: &mut u64) -> Vec<u8> {
+        let len = next(seed) % 320;
+        (0..len).map(|_| next(seed) as u8).collect()
+    }
+
+    fn request_round_trip(line: &str) {
+        if let Ok(request) = Request::parse(line) {
+            assert_eq!(
+                Request::parse(&request.to_string()),
+                Ok(request),
+                "{line:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn generated_request_bytes_and_escaped_fields() {
+        let mut seed = 42;
+        let templates = [
+            "get",
+            "set mode=",
+            "charge start=50 stop=",
+            "kbd level=",
+            "power preset=",
+            "rule-add app=",
+            "mode-save name=",
+            "history range=",
+        ];
+        for _ in 0..10000 {
+            let raw = bytes(&mut seed);
+            if let Ok(line) = std::str::from_utf8(&raw) {
+                request_round_trip(line);
+            }
+            let lossy = String::from_utf8_lossy(&raw);
+            request_round_trip(&lossy);
+            let token = encode(&lossy);
+            assert_eq!(decode(&token).unwrap(), lossy);
+            request_round_trip(&format!(
+                "{}{}",
+                templates[next(&mut seed) % templates.len()],
+                token
+            ));
+            request_round_trip(&format!("mode-save name={token} icon= points=40:0,60:10"));
+            request_round_trip(&format!("rule-add app={token} mode=1"));
+            let _ = decode(&lossy);
+        }
+    }
+
+    fn config_round_trip(modes: &CustomModes, input: &str) {
+        let (parsed, battery, _) = rules::parse_file(input, modes);
+        let saved = rules::save_file(&parsed, battery, modes);
+        let (again, again_battery, errors) = rules::parse_file(&saved, modes);
+        assert!(errors.is_empty(), "{saved:?}: {errors:?}");
+        assert_eq!((again, again_battery), (parsed, battery));
+    }
+
+    #[test]
+    fn generated_stored_modes_and_rules_round_trip() {
+        let mut seed = 123456;
+        let alphabet = [
+            'a', ' ', '#', '|', '%', ':', '/', '\\', 'é', '🌙', '\u{a0}', '\n', '=', '\u{2028}',
+            '\0',
+        ];
+        let mut accepted = 0;
+        for _ in 0..5000 {
+            let raw = bytes(&mut seed);
+            let text = String::from_utf8_lossy(&raw);
+            if let Ok(parsed) = parse_modes(&text) {
+                assert_eq!(parse_modes(&modes_text(&parsed)), Ok(parsed));
+            }
+            let name: String = (0..1 + next(&mut seed) % 24)
+                .map(|_| alphabet[next(&mut seed) % alphabet.len()])
+                .collect();
+            let line = format!(
+                "mode-save id=5 name={} icon=🌙 points=40:0,60:10",
+                encode(&name)
+            );
+            let modes = match parse_modes(&line) {
+                Ok(modes) => {
+                    accepted += 1;
+                    assert_eq!(parse_modes(&modes_text(&modes)), Ok(modes.clone()));
+                    modes
+                }
+                Err(_) => CustomModes::new(),
+            };
+            config_round_trip(&modes, &text);
+            config_round_trip(
+                &modes,
+                &format!(
+                    "@battery = off\napp = custom:{}\n{} = balanced\n",
+                    encode(&name),
+                    text
+                ),
+            );
+        }
+        assert!(
+            accepted > 100,
+            "generator must exercise valid persisted records"
+        );
     }
 }

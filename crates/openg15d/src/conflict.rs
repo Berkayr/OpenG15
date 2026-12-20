@@ -32,12 +32,7 @@ fn detect<'a>(names: impl IntoIterator<Item = &'a str>, windows: bool) -> Option
 
 #[cfg(not(windows))]
 fn active_services(root: &Path) -> Vec<String> {
-    let systemctl = if root == Path::new("/") {
-        "systemctl".into()
-    } else {
-        root.join("usr/bin/systemctl")
-    };
-    let Ok(output) = std::process::Command::new(systemctl)
+    let Ok(output) = openg15_core::linux::systemctl(root, 2)
         .args([
             "list-units",
             "--type=service",

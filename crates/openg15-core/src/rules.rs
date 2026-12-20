@@ -1,5 +1,8 @@
 //! Automatic mode selection from process names and power source.
 
+pub const PROCESS_SCAN_LIMIT: usize = 16384;
+pub const PROCESS_SCAN_TIME: std::time::Duration = std::time::Duration::from_millis(200);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {
     pub kind: RuleKind,

@@ -1,6 +1,67 @@
 use crate::Shared;
 use openg15_core::ipc::{self, Request};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+#[cfg(not(windows))]
+const CLIENTS: usize = 4;
+// The UI sends about three requests per second; leave room for several sessions and the CLI.
+const BURST: u32 = 40;
+const REFILL: Duration = Duration::from_millis(50);
+// Ordinary requests take milliseconds; a short wait keeps concurrent UI/CLI polls from failing
+// while a stuck driver still cannot queue work without bound (at most CLIENTS waiters).
+const LOCK_WAIT: Duration = Duration::from_millis(1500);
+
+struct Budget {
+    available: u32,
+    last: Instant,
+}
+
+impl Budget {
+    fn take(&mut self, now: Instant) -> bool {
+        let elapsed = now.duration_since(self.last).as_millis() / REFILL.as_millis();
+        if elapsed > 0 {
+            self.available = self
+                .available
+                .saturating_add(elapsed.min(u128::from(BURST)) as u32)
+                .min(BURST);
+            self.last = if elapsed >= u128::from(BURST) {
+                now
+            } else {
+                self.last + REFILL * elapsed as u32
+            };
+        }
+        if self.available == 0 {
+            return false;
+        }
+        self.available -= 1;
+        true
+    }
+}
+
+// Keep hardware transactions serialized, without queueing behind a blocked driver.
+fn limited(handle: impl Fn(&str) -> String) -> impl Fn(&str) -> String {
+    let budget = Mutex::new(Budget {
+        available: BURST,
+        last: Instant::now(),
+    });
+    move |line| {
+        let start = Instant::now();
+        let mut budget = loop {
+            if let Ok(budget) = budget.try_lock() {
+                break budget;
+            }
+            if start.elapsed() >= LOCK_WAIT {
+                return "err service busy\n".into();
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        };
+        if !budget.take(Instant::now()) {
+            return "err request rate exceeded\n".into();
+        }
+        handle(line)
+    }
+}
 
 #[cfg(not(windows))]
 #[path = "transport/unix.rs"]
@@ -98,6 +159,37 @@ fn serve_request(line: &str, handle: impl FnOnce(Request) -> Result<String, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn concurrent_request_waits_briefly_instead_of_failing() {
+        let handle = super::limited(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            "ok\n".into()
+        });
+        let replies = std::thread::scope(|scope| {
+            let a = scope.spawn(|| handle("get"));
+            let b = scope.spawn(|| handle("get"));
+            [a.join().unwrap(), b.join().unwrap()]
+        });
+        assert_eq!(replies, ["ok\n", "ok\n"]);
+    }
+
+    #[test]
+    fn request_budget_bounds_floods_and_recovers() {
+        let now = Instant::now();
+        let mut budget = Budget {
+            available: BURST,
+            last: now,
+        };
+        for _ in 0..BURST {
+            assert!(budget.take(now));
+        }
+        for _ in 0..10000 {
+            assert!(!budget.take(now));
+        }
+        assert!(budget.take(now + REFILL));
+        assert!(!budget.take(now + REFILL));
+    }
+
     #[test]
     fn gpu_uses_the_bounded_list_reply_limit() {
         let gpu = ipc::GpuReadings {

@@ -126,20 +126,64 @@ pub struct Ring {
     capacity: usize,
 }
 
+fn open_history(path: &Path, write: bool) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options
+        .read(true)
+        .write(write)
+        .create(write)
+        .truncate(false);
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+        options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0);
+    }
+    let file = options.open(path)?;
+    let meta = file.metadata()?;
+    if !meta.is_file() {
+        return Err(io::Error::other("history must be a regular file"));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if meta.nlink() != 1 {
+            return Err(io::Error::other("history must have one link"));
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::{fs::MetadataExt, io::AsRawHandle};
+        use windows::Win32::{Foundation::HANDLE, Storage::FileSystem::*};
+        let mut info = BY_HANDLE_FILE_INFORMATION::default();
+        // SAFETY: file and output buffer are valid.
+        unsafe {
+            GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info)?;
+        }
+        if meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 || info.nNumberOfLinks != 1
+        {
+            return Err(io::Error::other(
+                "history must have one link and no reparse point",
+            ));
+        }
+    }
+    Ok(file)
+}
+
 impl Ring {
     pub fn open(path: &Path) -> io::Result<Self> {
         Self::open_with_capacity(path, CAPACITY)
     }
 
     fn open_with_capacity(path: &Path, capacity: usize) -> io::Result<Self> {
-        let mut options = OpenOptions::new();
-        options.read(true).write(true).create(true).truncate(false);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let mut file = options.open(path)?;
+        let mut file = open_history(path, true)?;
         if file.metadata()?.len() > (capacity * SIZE) as u64 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -148,7 +192,8 @@ impl Ring {
         }
         let sequence = read_records(&mut file, capacity)?
             .last()
-            .map_or(0, |r| r.sequence + 1);
+            .map_or(Some(0), |r| r.sequence.checked_add(1))
+            .ok_or_else(|| io::Error::other("history sequence exhausted"))?;
         Ok(Self {
             file,
             sequence,
@@ -157,11 +202,15 @@ impl Ring {
     }
 
     fn append(&mut self, mut record: Record) -> io::Result<()> {
+        let next = self
+            .sequence
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("history sequence exhausted"))?;
         record.sequence = self.sequence;
         let offset = self.sequence as usize % self.capacity * SIZE;
         self.file.seek(SeekFrom::Start(offset as u64))?;
         self.file.write_all(&record.encode())?;
-        self.sequence += 1;
+        self.sequence = next;
         Ok(())
     }
 
@@ -301,7 +350,7 @@ fn summarize(records: &[Record], end: u64, range: HistoryRange) -> HistoryReply 
 
 pub fn reply(path: &Path, range: HistoryRange) -> io::Result<HistoryReply> {
     let end = now();
-    let records = match File::open(path) {
+    let records = match open_history(path, false) {
         Ok(mut file) => chronological(read_records(&mut file, CAPACITY)?, end),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
         Err(e) => return Err(e),

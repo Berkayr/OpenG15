@@ -30,6 +30,7 @@ mod keys;
 mod power_windows;
 #[cfg(windows)]
 mod service_windows;
+mod storage;
 mod transport;
 
 use std::io;
@@ -192,10 +193,7 @@ struct Shared {
 }
 
 fn save(path: &Path, text: &str) -> std::io::Result<()> {
-    let tmp = path.with_extension("tmp");
-    path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
-    std::fs::write(&tmp, text)?;
-    std::fs::rename(&tmp, path)
+    openg15_core::storage::replace(path, &path.with_extension("tmp"), text, false)
 }
 
 fn settings_text(settings: ipc::Settings, features: &[Command]) -> String {
@@ -397,19 +395,15 @@ impl Drop for FeatureRestore {
 fn unsupported(socket: &Path, limit: Option<f64>, reason: String) -> io::Result<()> {
     eprintln!("openg15d: hardware unsupported: {reason}");
     let handle = move |line: &str| transport::serve_unsupported(line, &reason);
-    #[cfg(not(windows))]
-    transport::listen(socket, handle)?;
-    #[cfg(windows)]
     let mut listener = transport::listen(socket, handle)?;
     let start = Instant::now();
     while !STOP.load(Ordering::SeqCst) && !limit.is_some_and(|s| start.elapsed().as_secs_f64() >= s)
     {
         std::thread::sleep(Duration::from_millis(100));
     }
+    listener.finish()?;
     #[cfg(not(windows))]
     let _ = std::fs::remove_file(socket);
-    #[cfg(windows)]
-    listener.finish()?;
     Ok(())
 }
 
@@ -503,7 +497,7 @@ fn run(
             }
         });
     }
-    let _listener = if !cfg!(windows) || !dry {
+    let listener = if !cfg!(windows) || !dry {
         let shared = shared.clone();
         Some(transport::listen(socket, move |line| {
             transport::serve(line, &shared)
@@ -691,6 +685,10 @@ fn run(
             );
         }
     }
+    let mut listener = listener;
+    if let Some(listener) = &mut listener {
+        listener.finish()?;
+    }
     #[cfg(not(windows))]
     {
         apply(&b, Controller::release(), dry)?;
@@ -700,9 +698,6 @@ fn run(
     #[cfg(windows)]
     {
         restore.restore()?;
-        if let Some(mut listener) = _listener {
-            listener.finish()?;
-        }
     }
     if cfg!(windows) && dry {
         println!("openg15d: stopped (dry-run; no hardware commands sent)");
@@ -761,6 +756,15 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
     }
     #[cfg(windows)]
     if args.first().is_some_and(|arg| arg == "restore-power") {
+        if !Path::new(STATE).with_file_name("power-frequency").exists() {
+            return Ok(());
+        }
+        storage::check_defaults(
+            Path::new(STATE),
+            Path::new(MODES),
+            Path::new(RULES),
+            Path::new(ipc::SOCKET),
+        )?;
         return power_windows::restore_originals(Path::new(STATE));
     }
     #[cfg(target_os = "linux")]
@@ -773,6 +777,9 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
     let state = PathBuf::from(value("--state").unwrap_or_else(|| STATE.into()));
     let modes = PathBuf::from(value("--modes").unwrap_or_else(|| MODES.into()));
     let rules = PathBuf::from(value("--rules").unwrap_or_else(|| RULES.into()));
+    if args.first().is_some_and(|arg| arg == "run") && !(cfg!(windows) && dry) {
+        storage::check_defaults(&state, &modes, &rules, &socket)?;
+    }
     let mut data = Configuration::default();
     match std::fs::read_to_string(&modes) {
         Ok(text) => match ipc::parse_modes(&text) {

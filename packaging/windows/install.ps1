@@ -49,63 +49,29 @@ if ($statusExit -ne 0) {
     }
 }
 
-$install = Join-Path $env:ProgramFiles 'OpenG15'
+$programFiles = [Environment]::GetFolderPath('ProgramFiles')
+. (Join-Path $PSScriptRoot 'service-paths.ps1')
+Assert-ProtectedItem (Get-Item -LiteralPath $programFiles -Force) $false
+$install = Join-Path $programFiles 'OpenG15'
 $data = 'C:\ProgramData\OpenG15'
 $service = Get-Service -Name OpenG15 -ErrorAction SilentlyContinue
 if ($service -and $service.Status -ne 'Stopped') {
     Stop-Service -Name OpenG15
     $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(60))
 }
-foreach ($directory in @($install, $data)) {
-    if (Test-Path -LiteralPath $directory) {
-        $item = Get-Item -LiteralPath $directory -Force
-        if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw "Unsafe installation directory: $directory"
-        }
-    } else {
-        New-Item -ItemType Directory -Path $directory | Out-Null
-    }
+Assert-ProtectedTree $install $false
+New-PrivateDataDirectory $data
+if (-not (Test-Path -LiteralPath $install)) {
+    New-Item -ItemType Directory -Path $install | Out-Null
 }
-# Only privileged accounts may change the service's rules and settings files.
-$acl = Get-Acl -LiteralPath $data
-$acl.SetAccessRuleProtection($true, $false)
-$acl.SetOwner([Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
-foreach ($rule in @($acl.Access)) {
-    $acl.RemoveAccessRuleSpecific($rule)
-}
-foreach ($sid in @('S-1-5-18', 'S-1-5-32-544')) {
-    $identity = [Security.Principal.SecurityIdentifier]::new($sid)
-    $rule = [Security.AccessControl.FileSystemAccessRule]::new($identity, 'FullControl',
-        'ContainerInherit,ObjectInherit', 'None', 'Allow')
-    $acl.AddAccessRule($rule)
-}
-Set-Acl -LiteralPath $data -AclObject $acl
-foreach ($name in @('settings', 'settings.tmp', 'modes', 'modes.tmp', 'rules', 'rules.tmp', 'rules.example', 'power-frequency', 'power-frequency.tmp', 'history')) {
-    $file = Join-Path $data $name
-    if (Test-Path -LiteralPath $file) {
-        $item = Get-Item -LiteralPath $file -Force
-        if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw "Unsafe service file: $file"
-        }
-        $fileAcl = Get-Acl -LiteralPath $file
-        $fileAcl.SetAccessRuleProtection($true, $false)
-        $fileAcl.SetOwner([Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
-        foreach ($rule in @($fileAcl.Access)) {
-            $fileAcl.RemoveAccessRuleSpecific($rule)
-        }
-        foreach ($sid in @('S-1-5-18', 'S-1-5-32-544')) {
-            $identity = [Security.Principal.SecurityIdentifier]::new($sid)
-            $fileAcl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($identity, 'FullControl', 'Allow'))
-        }
-        Set-Acl -LiteralPath $file -AclObject $fileAcl
-    }
-}
+Assert-ProtectedTree $install $false $true
 
 foreach ($name in @('openg15d.exe', 'openg15.exe')) {
     Copy-Item -LiteralPath (Join-Path $source $name) -Destination $install -Force
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'rules.example') -Destination $data -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'uninstall.ps1') -Destination $install -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'service-paths.ps1') -Destination $install -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'openg15.ico') -Destination $install -Force
 $binary = '"' + (Join-Path $install 'openg15d.exe') + '" service'
 if ($service) {
@@ -119,14 +85,17 @@ if ($service) {
 } else {
     New-Service -Name OpenG15 -BinaryPathName $binary -DisplayName 'OpenG15' -StartupType Automatic | Out-Null
 }
-& sc.exe failure OpenG15 reset= 86400 actions= restart/5000/restart/5000/restart/5000
+& (Join-Path ([Environment]::SystemDirectory) 'sc.exe') failure OpenG15 reset= 86400 actions= restart/5000/restart/5000/restart/5000
 if ($LASTEXITCODE -ne 0) { throw 'Could not configure service restart.' }
-& sc.exe failureflag OpenG15 1
+& (Join-Path ([Environment]::SystemDirectory) 'sc.exe') failureflag OpenG15 1
 if ($LASTEXITCODE -ne 0) { throw 'Could not configure service recovery.' }
 
 $programs = [Environment]::GetFolderPath('CommonPrograms')
+Assert-ProtectedItem (Get-Item -LiteralPath $programs -Force) $false $shortcutWriteRights
+$link = Join-Path $programs 'OpenG15.lnk'
+if (Test-Path -LiteralPath $link) { Assert-ProtectedItem (Get-Item -LiteralPath $link -Force) $false $shortcutWriteRights }
 $shell = New-Object -ComObject WScript.Shell
-$shortcut = $shell.CreateShortcut((Join-Path $programs 'OpenG15.lnk'))
+$shortcut = $shell.CreateShortcut($link)
 $shortcut.TargetPath = Join-Path $install 'openg15.exe'
 $shortcut.WorkingDirectory = $install
 $shortcut.IconLocation = (Join-Path $install 'openg15.ico') + ',0'

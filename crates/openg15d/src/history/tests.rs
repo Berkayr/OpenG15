@@ -147,3 +147,36 @@ fn cooling_needs_comparable_sustained_samples() {
     assert_eq!(compare(interrupted), None);
     assert_eq!(trend::cooling(&base, start + 86_400), None);
 }
+
+#[cfg(unix)]
+#[test]
+fn history_rejects_symlink_and_hard_link() {
+    use std::{fs, os::unix::fs::symlink};
+    let root = std::env::temp_dir().join(format!("openg15-history-links-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let victim = root.join("victim");
+    let path = root.join("history");
+    fs::write(&victim, b"untouched").unwrap();
+    symlink(&victim, &path).unwrap();
+    assert!(Ring::open(&path).is_err());
+    assert!(reply(&path, HistoryRange::Day).is_err());
+    fs::remove_file(&path).unwrap();
+    fs::hard_link(&victim, &path).unwrap();
+    assert!(Ring::open(&path).is_err());
+    assert!(reply(&path, HistoryRange::Day).is_err());
+    assert_eq!(fs::read(&victim).unwrap(), b"untouched");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn exhausted_sequence_is_rejected_without_overflow() {
+    let path =
+        std::env::temp_dir().join(format!("openg15-history-overflow-{}", std::process::id()));
+    let mut ring = Ring::open_with_capacity(&path, 1).unwrap();
+    ring.sequence = u32::MAX;
+    assert!(ring.append(record(0, 0)).is_err());
+    drop(ring);
+    std::fs::write(&path, record(u32::MAX, 1).encode()).unwrap();
+    assert!(Ring::open_with_capacity(&path, 1).is_err());
+    std::fs::remove_file(path).unwrap();
+}

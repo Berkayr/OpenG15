@@ -419,3 +419,33 @@ mod tests {
         fs::remove_dir_all(&root).ok();
     }
 }
+
+/// Bound systemd IPC even when a unit or the service manager stops responding.
+pub fn systemctl(root: &std::path::Path, seconds: u32) -> std::process::Command {
+    let mut command = std::process::Command::new("/usr/bin/timeout");
+    command
+        .arg("--kill-after=1s")
+        .arg(format!("{seconds}s"))
+        .arg(root.join("usr/bin/systemctl"));
+    command
+}
+
+#[cfg(test)]
+#[test]
+fn systemctl_has_a_bounded_execution_time() {
+    use std::{
+        fs,
+        os::unix::fs::PermissionsExt,
+        time::{Duration, Instant},
+    };
+    let root =
+        std::env::temp_dir().join(format!("openg15-systemctl-timeout-{}", std::process::id()));
+    fs::create_dir_all(root.join("usr/bin")).unwrap();
+    let executable = root.join("usr/bin/systemctl");
+    fs::write(&executable, "#!/bin/sh\nsleep 30\n").unwrap();
+    fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
+    let start = Instant::now();
+    assert!(!systemctl(&root, 1).output().unwrap().status.success());
+    assert!(start.elapsed() < Duration::from_secs(4));
+    fs::remove_dir_all(root).unwrap();
+}

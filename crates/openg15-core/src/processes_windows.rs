@@ -1,7 +1,7 @@
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 
-use crate::rules::ProcInfo;
+use crate::rules::{PROCESS_SCAN_LIMIT, PROCESS_SCAN_TIME, ProcInfo};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::{Diagnostics::ToolHelp::*, Power::*, Threading::*};
 use windows::core::PWSTR;
@@ -45,7 +45,8 @@ pub fn scan_processes(_: &Path) -> Vec<ProcInfo> {
     let mut procs = Vec::new();
     // SAFETY: the entry size is initialized and snapshot remains alive.
     let mut next = unsafe { Process32FirstW(handle, &mut entry) };
-    while next.is_ok() {
+    let deadline = std::time::Instant::now() + PROCESS_SCAN_TIME;
+    while next.is_ok() && procs.len() < PROCESS_SCAN_LIMIT && std::time::Instant::now() < deadline {
         let len = entry
             .szExeFile
             .iter()

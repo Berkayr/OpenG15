@@ -2,7 +2,6 @@ use crate::features::{Command, TIMEOUTS};
 use std::{
     cell::{Cell, RefCell},
     fs, io,
-    io::Write,
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
@@ -156,24 +155,9 @@ impl FirmwarePower {
 }
 
 fn save_power_file(path: &Path, text: &str) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
     let mut tmp = path.as_os_str().to_os_string();
     tmp.push(".tmp");
-    let mut file = fs::File::create(&tmp)?;
-    file.write_all(text.as_bytes())?;
-    file.sync_all()?;
-    fs::rename(tmp, path)?;
-    if let Some(parent) = path.parent() {
-        fs::File::open(if parent.as_os_str().is_empty() {
-            Path::new(".")
-        } else {
-            parent
-        })?
-        .sync_all()?;
-    }
-    Ok(())
+    crate::storage::replace(path, Path::new(&tmp), text, true)
 }
 
 impl Features {
@@ -211,11 +195,14 @@ impl Features {
     }
 
     fn thermald(&self) -> bool {
+        let deadline = Instant::now() + crate::rules::PROCESS_SCAN_TIME;
         let running = fs::read_dir(self.root.join("proc"))
             .ok()
             .into_iter()
             .flatten()
             .flatten()
+            .take(crate::rules::PROCESS_SCAN_LIMIT)
+            .take_while(|_| Instant::now() < deadline)
             .filter(|entry| {
                 entry
                     .file_name()
@@ -223,15 +210,19 @@ impl Features {
                     .iter()
                     .all(u8::is_ascii_digit)
             })
-            .any(|entry| read(&entry.path().join("comm")).as_deref() == Some("thermald"));
+            .any(|entry| {
+                let path = entry.path();
+                read(&path.join("comm")).as_deref() == Some("thermald")
+                    && read(&path.join("status")).is_some_and(|status| {
+                        status.lines().find_map(|line| {
+                            let mut uids = line.strip_prefix("Uid:")?.split_whitespace();
+                            Some(uids.next() == Some("0") && uids.next() == Some("0"))
+                        }) == Some(true)
+                    })
+            });
         // A fake root must never query the host's systemd instance.
-        let systemctl = if self.root == Path::new("/") {
-            PathBuf::from("systemctl")
-        } else {
-            self.root.join("usr/bin/systemctl")
-        };
         running
-            || std::process::Command::new(systemctl)
+            || crate::linux::systemctl(&self.root, 2)
                 .args(["is-active", "--quiet", "thermald.service"])
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
@@ -674,6 +665,22 @@ mod tests {
     }
 
     #[test]
+    fn unprivileged_thermald_name_does_not_disable_power() {
+        let root = std::env::temp_dir().join(format!("openg15-spoof-{}", std::process::id()));
+        let proc = root.join("proc/123");
+        fs::create_dir_all(&proc).unwrap();
+        fs::write(proc.join("comm"), "thermald\n").unwrap();
+        fs::write(proc.join("status"), "Uid:\t1000\t1000\t1000\t1000\n").unwrap();
+        let features = Features::new(&root, &root.join("settings"));
+        assert!(!features.thermald());
+        fs::write(proc.join("status"), "Uid:\t1000\t0\t0\t0\n").unwrap();
+        assert!(!features.thermald());
+        fs::write(proc.join("status"), "Uid:\t0\t0\t0\t0\n").unwrap();
+        assert!(features.thermald());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn boot_transients_balanced_changes_and_thermald() {
         let root = std::env::temp_dir().join(format!("openg15-transient-{}", std::process::id()));
         let write = |path: &str, value: &str| {
@@ -719,6 +726,7 @@ mod tests {
         assert_eq!(read(&reference).unwrap(), "191000000 191000000");
         write(&pl1, "85000000");
         use std::os::unix::fs::PermissionsExt;
+        write("proc/123/status", "Uid:\t0\t0\t0\t0\n");
         for (path, value) in [
             (
                 "usr/bin/systemctl",
@@ -861,6 +869,7 @@ mod tests {
         let modified = fs::metadata(&reference).unwrap().modified().unwrap();
         fs::create_dir_all(root.join("proc/123")).unwrap();
         fs::write(root.join("proc/123/comm"), "thermald").unwrap();
+        fs::write(root.join("proc/123/status"), "Uid:\t0\t0\t0\t0\n").unwrap();
         fs::write(&pl1, "200000000").unwrap();
         features.follow_power_reference().unwrap();
         drop(features);

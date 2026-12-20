@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
 
 force=false
 case $# in
@@ -62,6 +64,13 @@ if [ -n "$conflicts" ]; then
 fi
 if [ -n "$possible" ] && [ "$force" = false ]; then
     echo "Stop conflicting units or confirm with --force if they are safe." >&2
+    exit 1
+fi
+
+if [ -L /etc/openg15 ] || { [ -e /etc/openg15 ] &&
+    { [ ! -d /etc/openg15 ] || [ "$(stat -c %u /etc/openg15)" != 0 ] ||
+      [ "$(find /etc/openg15 -maxdepth 0 -perm /022 -print)" ]; }; }; then
+    echo "Unsafe service configuration directory: /etc/openg15" >&2
     exit 1
 fi
 

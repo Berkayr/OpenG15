@@ -15,6 +15,9 @@ use windows::core::{PCWSTR, w};
 use crate::ipc::{MAX_LINE_BYTES as LIMIT, MAX_REPLY_BYTES, Request};
 
 pub const TIMEOUT: Duration = Duration::from_secs(2);
+// FILE_APPEND_DATA shares its bit with FILE_CREATE_PIPE_INSTANCE.
+const CLIENT_ACCESS: u32 = 0x0012_019b;
+const INSTANCES: u32 = 4;
 
 // BIOS transactions may include several synchronous WMI operations and rollback.
 fn reply_deadline(line: &str, deadline: Instant) -> Instant {
@@ -127,8 +130,7 @@ pub fn request(path: &Path, line: &str) -> io::Result<String> {
     let deadline = Instant::now() + TIMEOUT;
     let pipe = loop {
         match std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
+            .access_mode(CLIENT_ACCESS)
             .custom_flags(FILE_FLAG_OVERLAPPED.0)
             .security_qos_flags(SECURITY_IDENTIFICATION.0)
             .open(path)
@@ -145,20 +147,75 @@ pub fn request(path: &Path, line: &str) -> io::Result<String> {
         }
     };
     let handle = HANDLE(pipe.as_raw_handle());
+    if path == Path::new(crate::ipc::SOCKET) {
+        verify_owner(handle)?;
+    }
     write_line(handle, line, deadline, LIMIT)?;
     read_line(handle, reply_deadline(line, deadline), MAX_REPLY_BYTES)
+}
+
+fn verify_owner(handle: HANDLE) -> io::Result<()> {
+    let mut owner = PSID::default();
+    let mut descriptor = PSECURITY_DESCRIPTOR::default();
+    // SAFETY: the owner SID is part of the descriptor returned by GetSecurityInfo.
+    let status = unsafe {
+        GetSecurityInfo(
+            handle,
+            SE_KERNEL_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            Some(&mut owner),
+            None,
+            None,
+            None,
+            Some(&mut descriptor),
+        )
+    };
+    if status != ERROR_SUCCESS {
+        return Err(io::Error::from_raw_os_error(status.0 as i32));
+    }
+    // SAFETY: the SID is valid until the descriptor is freed.
+    let trusted = unsafe {
+        let trusted = !owner.0.is_null()
+            && (IsWellKnownSid(owner, WinLocalSystemSid).as_bool()
+                || IsWellKnownSid(owner, WinBuiltinAdministratorsSid).as_bool());
+        let _ = LocalFree(Some(HLOCAL(descriptor.0)));
+        trusted
+    };
+    if !trusted {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "untrusted OpenG15 pipe owner",
+        ));
+    }
+    Ok(())
 }
 
 pub struct Server(OwnedHandle);
 
 impl Server {
     pub fn create(path: &Path) -> io::Result<Self> {
+        Self::instance(path, true)
+    }
+
+    pub fn pool(path: &Path) -> io::Result<Vec<Self>> {
+        let mut instances = vec![Self::create(path)?];
+        for _ in 1..INSTANCES {
+            instances.push(Self::instance(path, false)?);
+        }
+        Ok(instances)
+    }
+
+    fn instance(path: &Path, first: bool) -> io::Result<Self> {
         let name: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
         let mut descriptor = PSECURITY_DESCRIPTOR::default();
         // SAFETY: the API allocates the descriptor from the constant local-only access policy.
         unsafe {
             ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                w!("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;AU)"),
+                if path == Path::new(crate::ipc::SOCKET) {
+                    w!("O:BAD:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;AU)")
+                } else {
+                    w!("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;AU)")
+                },
                 SDDL_REVISION_1,
                 &mut descriptor,
                 None,
@@ -173,9 +230,15 @@ impl Server {
         let handle = unsafe {
             CreateNamedPipeW(
                 PCWSTR(name.as_ptr()),
-                PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                PIPE_ACCESS_DUPLEX
+                    | FILE_FLAG_OVERLAPPED
+                    | if first {
+                        FILE_FLAG_FIRST_PIPE_INSTANCE
+                    } else {
+                        FILE_FLAGS_AND_ATTRIBUTES(0)
+                    },
                 PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_REJECT_REMOTE_CLIENTS,
-                1,
+                INSTANCES,
                 MAX_REPLY_BYTES as u32,
                 LIMIT as u32,
                 2000,
@@ -288,8 +351,7 @@ mod tests {
             assert_eq!(error.kind(), io::ErrorKind::InvalidData);
         });
         let mut client = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
+            .access_mode(CLIENT_ACCESS)
             .open(&path)
             .unwrap();
         client.write_all(&[b'x'; LIMIT]).unwrap();

@@ -1,19 +1,22 @@
 //! Dynamic Boost enablement lives in systemd; the service runs only on AC.
 use std::io;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 use std::sync::Mutex;
 
 const UNIT: &str = "nvidia-powerd.service";
 static OPERATIONS: Mutex<()> = Mutex::new(());
 
 fn systemctl(root: &Path, args: &[&str]) -> io::Result<Output> {
-    let executable = if root == Path::new("/") {
-        "systemctl".into()
+    let seconds = if matches!(args.first(), Some(&("show" | "is-enabled" | "is-active"))) {
+        2
     } else {
-        root.join("usr/bin/systemctl")
+        10
     };
-    Command::new(executable).args(args).arg(UNIT).output()
+    openg15_core::linux::systemctl(root, seconds)
+        .args(args)
+        .arg(UNIT)
+        .output()
 }
 
 fn result(root: &Path, args: &[&str]) -> Option<String> {

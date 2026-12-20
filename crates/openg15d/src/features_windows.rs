@@ -13,7 +13,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-type WriteRequest = (Command, mpsc::Sender<io::Result<()>>);
+type WriteRequest = (Command, Instant, mpsc::Sender<io::Result<()>>);
+const WRITE_TIMEOUT: Duration = Duration::from_secs(29);
 const BIOS_SCAN_INTERVAL: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Default)]
@@ -21,10 +22,28 @@ pub struct Features {
     battery: BatteryInfo,
     bios: BiosFeatures,
     pending: bool,
-    requests: Option<mpsc::Sender<WriteRequest>>,
+    requests: Option<mpsc::SyncSender<WriteRequest>>,
+    write_in_flight: bool,
 }
 
 impl Features {
+    fn queue(
+        &mut self,
+        command: Command,
+        reply: mpsc::Sender<io::Result<()>>,
+    ) -> Result<(), String> {
+        if self.write_in_flight {
+            return Err("BIOS worker busy".into());
+        }
+        self.requests
+            .as_ref()
+            .ok_or("feature unavailable")?
+            .try_send((command, Instant::now() + WRITE_TIMEOUT, reply))
+            .map_err(|_| "BIOS worker unavailable")?;
+        self.write_in_flight = true;
+        Ok(())
+    }
+
     pub fn caps(&self, state: &Path) -> String {
         format!(
             "ok caps health={} {} power={} gmode=1",
@@ -50,7 +69,7 @@ impl Features {
 }
 
 pub fn start(shared: &Arc<Mutex<Shared>>) {
-    let (sender, receiver) = mpsc::channel::<WriteRequest>();
+    let (sender, receiver) = mpsc::sync_channel::<WriteRequest>(1);
     shared
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -94,17 +113,22 @@ pub fn start(shared: &Arc<Mutex<Shared>>) {
                     .min(next_bios)
                     .saturating_duration_since(Instant::now()),
             ) {
-                Ok((command, reply)) => {
+                Ok((command, deadline, reply)) => {
                     if STOP.load(Ordering::SeqCst) {
                         break;
                     }
-                    let result = apply_bios(&mut cache, &command);
+                    let result = if Instant::now() >= deadline {
+                        Err(io::ErrorKind::TimedOut.into())
+                    } else {
+                        apply_bios(&mut cache, &command)
+                    };
                     next_bios = Instant::now() + BIOS_SCAN_INTERVAL;
                     let Some(shared) = shared.upgrade() else {
                         break;
                     };
                     let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
                     sh.windows_features.bios = cache.features().clone();
+                    sh.windows_features.write_in_flight = false;
                     if result.is_ok()
                         && matches!(command, Command::Timeout(..) | Command::FnLock(_))
                     {
@@ -120,21 +144,40 @@ pub fn start(shared: &Arc<Mutex<Shared>>) {
 }
 
 pub fn request(shared: &Mutex<Shared>, command: Command) -> Result<String, String> {
-    let sender = shared
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .windows_features
-        .requests
-        .clone()
-        .ok_or_else(|| "feature unavailable".to_owned())?;
     let (reply, result) = mpsc::channel();
-    sender
-        .send((command, reply))
-        .map_err(|_| "BIOS worker unavailable".to_owned())?;
+    {
+        let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
+        sh.windows_features.queue(command, reply)?;
+    }
+    // The WMI call may not be cancellable. Never enqueue another transaction until
+    // the worker finishes, even after the caller's reply deadline expires.
     result
-        .recv()
-        .map_err(|_| "BIOS worker unavailable".to_owned())?
+        .recv_timeout(WRITE_TIMEOUT)
+        .map_err(|e| format!("BIOS worker: {e}"))?
         .map_err(|e| e.to_string())?;
     let sh = shared.lock().unwrap_or_else(|e| e.into_inner());
     Ok(ipc::reply(sh.data.settings, &sh.live))
+}
+
+#[cfg(test)]
+#[test]
+fn timed_out_client_cannot_queue_another_bios_write() {
+    let (sender, receiver) = mpsc::sync_channel(1);
+    let mut features = Features {
+        requests: Some(sender),
+        ..Default::default()
+    };
+    let (reply, result) = mpsc::channel();
+    features.queue(Command::FnLock(true), reply).unwrap();
+    let (_, deadline, reply) = receiver.try_recv().unwrap();
+    assert!(deadline > Instant::now());
+    drop(result);
+    assert!(reply.send(Ok(())).is_err());
+    let (next, _) = mpsc::channel();
+    assert!(features.queue(Command::FnLock(false), next).is_err());
+    assert!(receiver.try_recv().is_err());
+    features.write_in_flight = false;
+    let (next, _) = mpsc::channel();
+    features.queue(Command::FnLock(false), next).unwrap();
+    assert!(receiver.try_recv().is_ok());
 }

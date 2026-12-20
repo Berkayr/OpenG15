@@ -1,8 +1,8 @@
 #[cfg(not(windows))]
-use std::fs;
-#[cfg(not(windows))]
 use std::path::Path;
 use std::time::Duration;
+#[cfg(not(windows))]
+use std::{fs, io::Read};
 
 #[cfg(windows)]
 pub use openg15_core::processes_windows::{on_ac, scan_processes};
@@ -17,7 +17,14 @@ pub fn scan_processes(root: &Path) -> Vec<ProcInfo> {
     let Ok(entries) = fs::read_dir(root.join("proc")) else {
         return procs;
     };
-    for entry in entries.flatten() {
+    let deadline = std::time::Instant::now() + openg15_core::rules::PROCESS_SCAN_TIME;
+    for entry in entries
+        .flatten()
+        .take(openg15_core::rules::PROCESS_SCAN_LIMIT)
+    {
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
         if !entry
             .file_name()
             .as_encoded_bytes()
@@ -34,15 +41,23 @@ pub fn scan_processes(root: &Path) -> Vec<ProcInfo> {
             comm.pop();
         }
         // Only Steam's launcher needs a cmdline read, and cmdline can contain non-UTF-8 bytes.
-        let steam = comm == "reaper"
-            && fs::read(path.join("cmdline")).is_ok_and(|bytes| {
-                bytes
-                    .windows(b"SteamLaunch".len())
-                    .any(|w| w == b"SteamLaunch")
-            });
+        let steam = comm == "reaper" && steam_launcher(&path);
         procs.push(ProcInfo { comm, steam });
     }
     procs
+}
+
+#[cfg(not(windows))]
+fn steam_launcher(path: &Path) -> bool {
+    // shortcut: the launcher marker is expected in the first 64 KiB of argv;
+    // revisit if a real Steam launcher exceeds this bound.
+    let mut bytes = Vec::new();
+    fs::File::open(path.join("cmdline"))
+        .and_then(|file| file.take(64 * 1024).read_to_end(&mut bytes))
+        .is_ok()
+        && bytes
+            .windows(b"SteamLaunch".len())
+            .any(|w| w == b"SteamLaunch")
 }
 
 #[cfg(not(windows))]
@@ -112,6 +127,18 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn launcher_scan_is_bounded() {
+        let root = FakeRoot::new();
+        let mut data = vec![b'x'; 64 * 1024];
+        data.extend_from_slice(b"SteamLaunch");
+        root.write("proc/1/cmdline", data);
+        assert!(!steam_launcher(&root.0.join("proc/1")));
+        root.write("proc/1/cmdline", b"reaper\0SteamLaunch\0");
+        assert!(steam_launcher(&root.0.join("proc/1")));
     }
 
     #[cfg(not(windows))]
