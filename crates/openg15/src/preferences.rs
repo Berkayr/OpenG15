@@ -58,6 +58,7 @@ pub fn index(values: &[&str], value: &str) -> Option<usize> {
     values.iter().position(|v| *v == value)
 }
 
+#[cfg(not(windows))]
 pub fn config_path() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME")
         .filter(|p| !p.is_empty())
@@ -65,6 +66,13 @@ pub fn config_path() -> Option<PathBuf> {
         .filter(|p| p.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))
         .map(|p| p.join("openg15/ui.conf"))
+}
+
+#[cfg(windows)]
+pub fn config_path() -> Option<PathBuf> {
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .map(|p| p.join("OpenG15/ui.conf"))
 }
 
 fn detect_language<'a>(values: impl IntoIterator<Item = &'a str>) -> &'static str {

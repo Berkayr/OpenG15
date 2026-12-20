@@ -3,7 +3,14 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::time::Duration;
 
-use openg15_core::rules::{self, ProcInfo, Rule};
+#[cfg(not(windows))]
+use openg15_core::rules::ProcInfo;
+use openg15_core::rules::{self, Rule};
+#[cfg(windows)]
+#[path = "automatic_windows.rs"]
+mod windows;
+#[cfg(windows)]
+pub use windows::{on_ac, scan_processes};
 
 pub fn load_rules(path: &Path) -> Vec<Rule> {
     match fs::read_to_string(path) {
@@ -22,6 +29,7 @@ pub fn load_rules(path: &Path) -> Vec<Rule> {
     }
 }
 
+#[cfg(not(windows))]
 pub fn scan_processes(root: &Path) -> Vec<ProcInfo> {
     let mut procs = Vec::new();
     let Ok(entries) = fs::read_dir(root.join("proc")) else {
@@ -55,6 +63,7 @@ pub fn scan_processes(root: &Path) -> Vec<ProcInfo> {
     procs
 }
 
+#[cfg(not(windows))]
 pub fn on_ac(root: &Path) -> Option<bool> {
     let entries = fs::read_dir(root.join("sys/class/power_supply")).ok()?;
     let mut offline = false;
@@ -136,6 +145,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn fake_proc_and_power_decide_active_and_why() {
         let root = FakeRoot::new();

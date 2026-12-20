@@ -5,5 +5,6 @@ freecad = render
 resolve = render
 kdenlive = render
 obs = render
+obs64 = render
 steam-game = gaming
 gamescope = gaming

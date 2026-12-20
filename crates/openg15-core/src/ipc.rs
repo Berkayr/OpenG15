@@ -1,4 +1,4 @@
-//! Line protocol between the service (root) and the UI (user) over a Unix socket.
+//! Line protocol between the privileged service and the UI.
 //!
 //! One request line, one reply line:
 //!
@@ -18,7 +18,11 @@ use std::fmt;
 
 /// Default socket path. The service creates it; anyone on the machine may
 /// change the fan mode, like `power-profiles-daemon` allows.
+#[cfg(not(windows))]
 pub const SOCKET: &str = "/run/openg15/openg15d.sock";
+#[cfg(windows)]
+pub const SOCKET: &str = r"\\.\pipe\openg15d";
+pub const MAX_LINE_BYTES: usize = 256;
 /// The mode count matches the five UI mode cards.
 pub const MODES: u8 = 5;
 
@@ -53,6 +57,24 @@ pub struct Live {
     pub active: u8,
     /// Why `active` differs from the choice; empty when it does not.
     pub why: String,
+    pub cpu: Option<u32>,
+    pub gpu: Option<u32>,
+    pub rpm: Option<u32>,
+}
+
+impl Live {
+    pub fn update_readings(&mut self, snapshot: &crate::backend::Snapshot) {
+        let temp = |label| {
+            snapshot
+                .temps
+                .iter()
+                .find(|r| r.label == label)
+                .map(|r| r.value.round() as u32)
+        };
+        self.cpu = temp("CPU");
+        self.gpu = temp("GPU");
+        self.rpm = snapshot.fans.iter().map(|r| r.value.round() as u32).max();
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -157,7 +179,7 @@ fn flag(v: &str) -> Result<bool, String> {
 /// The `ok …` reply line (without newline).
 pub fn reply(s: Settings, l: &Live) -> String {
     // `why` must stay one token so the line splits on spaces.
-    let why: String = l
+    let mut why: String = l
         .why
         .chars()
         .map(|c| {
@@ -168,7 +190,9 @@ pub fn reply(s: Settings, l: &Live) -> String {
             }
         })
         .collect();
-    format!(
+    // Bound the reason so sensor fields and the newline fit in a single pipe reply.
+    why.truncate(why.floor_char_boundary(112));
+    let mut line = format!(
         "ok mode={} steady={} predict={} auto={} boost={} ctl={} active={} why={}",
         s.mode,
         u8::from(s.steady),
@@ -178,7 +202,13 @@ pub fn reply(s: Settings, l: &Live) -> String {
         if l.custom { "custom" } else { "firmware" },
         l.active,
         if why.is_empty() { "-" } else { &why }
-    )
+    );
+    for (key, value) in [("cpu", l.cpu), ("gpu", l.gpu), ("rpm", l.rpm)] {
+        if let Some(value) = value {
+            line.push_str(&format!(" {key}={value}"));
+        }
+    }
+    line
 }
 
 /// Parses an `ok …` reply.
@@ -199,6 +229,9 @@ pub fn parse_reply(line: &str) -> Result<(Settings, Live), String> {
             "ctl" => l.custom = v == "custom",
             "auto" => s.auto = flag(v)?,
             "active" => l.active = v.parse().map_err(|_| format!("bad active {v}"))?,
+            "cpu" => l.cpu = v.parse().ok(),
+            "gpu" => l.gpu = v.parse().ok(),
+            "rpm" => l.rpm = v.parse().ok(),
             "why" if v != "-" => l.why = v.to_string(),
             _ => {}
         }
@@ -283,6 +316,7 @@ mod tests {
             custom: true,
             active: 3,
             why: "app:blender".into(),
+            ..Live::default()
         };
         let line = reply(s, &l);
         assert_eq!(
@@ -298,6 +332,36 @@ mod tests {
         let idle = Live::default();
         assert_eq!(parse_reply(&reply(s, &idle)).unwrap().1, idle);
         assert_eq!(parse_reply("err bad"), Err("err bad".into()));
+    }
+
+    #[test]
+    fn optional_readings_round_trip() {
+        let settings = Settings::default();
+        let live = Live {
+            cpu: Some(52),
+            gpu: None,
+            rpm: Some(0),
+            ..Live::default()
+        };
+        assert_eq!(parse_reply(&reply(settings, &live)), Ok((settings, live)));
+        let (_, legacy) = parse_reply("ok mode=1 boost=0").unwrap();
+        assert_eq!((legacy.cpu, legacy.gpu, legacy.rpm), (None, None, None));
+    }
+
+    #[test]
+    fn reply_fits_transport_limit_with_long_unicode_reason() {
+        let live = Live {
+            why: format!("app:{}", "é".repeat(300)),
+            cpu: Some(u32::MAX),
+            gpu: Some(u32::MAX),
+            rpm: Some(u32::MAX),
+            ..Live::default()
+        };
+        let line = reply(Settings::default(), &live);
+        assert!(line.len() < MAX_LINE_BYTES);
+        let parsed = parse_reply(&line).unwrap().1;
+        assert!(live.why.starts_with(&parsed.why));
+        assert_eq!(parsed.cpu, live.cpu);
     }
 
     #[test]

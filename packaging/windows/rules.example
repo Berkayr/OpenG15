@@ -1,0 +1,10 @@
+# First matching app wins, followed by battery mode and the user's chosen mode.
+# Copy to C:\ProgramData\OpenG15\rules to customize, then restart the OpenG15 service.
+blender = render
+freecad = render
+resolve = render
+kdenlive = render
+obs = render
+obs64 = render
+steam-game = gaming
+gamescope = gaming

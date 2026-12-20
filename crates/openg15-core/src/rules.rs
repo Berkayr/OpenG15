@@ -19,7 +19,7 @@ pub struct ProcInfo {
 }
 
 pub fn default_rules() -> Vec<Rule> {
-    let mut rules = ["blender", "freecad", "resolve", "kdenlive", "obs"]
+    let mut rules = ["blender", "freecad", "resolve", "kdenlive", "obs", "obs64"]
         .into_iter()
         .map(|name| Rule {
             kind: RuleKind::Process(name.into()),
@@ -91,7 +91,10 @@ pub fn decide(
         match &rule.kind {
             RuleKind::Process(name) => {
                 // Linux comm is limited to 15 characters for ordinary process names.
+                #[cfg(not(windows))]
                 let truncated: String = name.chars().take(15).collect();
+                #[cfg(windows)]
+                let truncated = name.clone();
                 if procs.iter().any(|p| {
                     p.comm.eq_ignore_ascii_case(name) || p.comm.eq_ignore_ascii_case(&truncated)
                 }) {
@@ -124,8 +127,8 @@ mod tests {
     #[test]
     fn defaults_match_each_application() {
         let rules = default_rules();
-        assert_eq!(rules.len(), 7);
-        for name in ["blender", "freecad", "resolve", "kdenlive", "obs"] {
+        assert_eq!(rules.len(), 8);
+        for name in ["blender", "freecad", "resolve", "kdenlive", "obs", "obs64"] {
             assert_eq!(
                 decide(1, true, &rules, &[process(name)], Some(true)),
                 (3, format!("app:{name}"))
@@ -140,7 +143,11 @@ mod tests {
     #[test]
     fn process_matches_case_and_truncation() {
         let (rules, _) = parse_rules("LongProcessName123 = render");
-        for name in ["longprocessname", "LONGPROCESSNAME123"] {
+        #[cfg(not(windows))]
+        let names = ["longprocessname", "LONGPROCESSNAME123"];
+        #[cfg(windows)]
+        let names = ["LONGPROCESSNAME123"];
+        for name in names {
             assert_eq!(
                 decide(1, true, &rules, &[process(name)], None),
                 (3, "app:LongProcessName123".into())
