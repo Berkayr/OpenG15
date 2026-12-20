@@ -1,2 +1,7 @@
 target/
 *.log
+/_gorev/
+/_yerel/
+snapshots*/
+*.png
+!docs/img/*.png

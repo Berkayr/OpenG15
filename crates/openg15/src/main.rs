@@ -2439,6 +2439,8 @@ mod tests {
                 ui.set_smart(true);
                 ui.invoke_options_changed();
                 state.borrow().show_demo(&ui, Duration::ZERO);
+                state.borrow().refresh_gpu(&ui);
+                state.borrow_mut().refresh_history(&ui);
                 save(name, "default", theme);
                 match page {
                     0 => {

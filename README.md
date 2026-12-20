@@ -4,7 +4,7 @@
 
 <h1 align="center">OpenG15</h1>
 
-<p align="center">A light, open control center for Dell G15 laptops on Linux and Windows: quiet fan curves, one-click modes and automatic switching.</p>
+<p align="center">Fan control, power settings and hardware monitoring for Dell G15 laptops on Linux and Windows.</p>
 
 <p align="center">
   <a href="https://github.com/Berkayr/OpenG15/actions/workflows/ci.yml"><img src="https://github.com/Berkayr/OpenG15/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -19,200 +19,216 @@
   </picture>
 </p>
 
-<p align="center">
-  <img src="docs/img/fans.png" width="420" alt="Fan modes with their curves">
-  <img src="docs/img/health.png" width="420" alt="Battery health and charge limit">
-</p>
-
 ## Install (Linux)
 
-Download `openg15-<version>-linux-x86_64.tar.gz` from [Releases](https://github.com/Berkayr/OpenG15/releases), then:
+Download `openg15-v<version>-linux-x86_64.tar.gz` from [Releases](https://github.com/Berkayr/OpenG15/releases).
 
 ```sh
-tar xzf openg15-*-linux-x86_64.tar.gz && cd openg15-*-linux-x86_64
+tar xzf openg15-*-linux-x86_64.tar.gz
+cd openg15-*-linux-x86_64
 sudo ./install.sh
 ```
 
-The installer stops if another tool already controls the thermal profile (`power-profiles-daemon`,
-`tuned`) and lists it. Other active units with "fan" in their name are reported too; stop them, or
-run `sudo ./install.sh --force` if you know they do not touch the fans. `sudo ./uninstall.sh`
-removes everything again (`--purge` also removes saved settings, history and custom rules).
+The installer puts the binaries in `/usr/local/bin`, adds a desktop entry and starts the
+`openg15d` systemd service. Stop conflicting services (`power-profiles-daemon`, `tuned-ppd`,
+`tuned`) before installing. `--force` bypasses failed hardware detection and possible conflicts
+with other services whose names contain "fan", but the three known thermal-profile conflicts
+always block installation.
 
-From source (Rust 1.95 or newer, plus the fontconfig, xkbcommon, xcb and wayland development
-packages):
+From source (Rust 1.95 or newer):
 
 ```sh
-cargo build --release --workspace
+# Debian/Ubuntu
+sudo apt install libfontconfig1-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev
+cargo build --release --workspace --locked
 sudo sh packaging/linux/install.sh
 ```
 
+Uninstall from the extracted archive with `sudo ./uninstall.sh` (or
+`sudo sh packaging/linux/uninstall.sh` from source). Add `--purge` to remove system-wide
+settings, custom modes, rules and history.
+
 ## Install (Windows 10/11)
 
-Download `openg15-<version>-windows-x86_64.zip` from [Releases](https://github.com/Berkayr/OpenG15/releases),
-extract it, then in PowerShell **run as administrator** inside the extracted folder:
+Download `openg15-v<version>-windows-x86_64.zip` from [Releases](https://github.com/Berkayr/OpenG15/releases),
+extract it and open PowerShell **as administrator** in the extracted folder.
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 .\install.ps1
 ```
 
-This installs the `OpenG15` service and a Start Menu shortcut. The installer stops if Alienware
-Command Center or tcc-g15 is running; close or uninstall them first. `.\uninstall.ps1` removes
-everything again (`-Purge` also removes saved settings, history and rules from `C:\ProgramData\OpenG15`).
-On Windows, OpenG15 talks to the same Dell firmware interface (AWCC WMI) that Alienware Command
-Center uses; no driver is installed. The service also uses Dell's native agentless BIOS WMI interface for charge limits,
-keyboard brightness, backlight timeouts and Fn Lock. These controls require the corresponding firmware
-attributes and no Admin or System BIOS password. Windows CPU power presets use the active power
-plan's maximum processor frequency settings for AC and battery. Uninstall restores the original caps.
+The installer copies the binaries to `%ProgramFiles%\OpenG15`, creates a Start Menu shortcut and
+starts the `OpenG15` service. Stop Alienware Command Center (AWCC) and tcc-g15 first.
+`-Force` bypasses the conflict and hardware checks.
 
-## What it does
+From source, use Rust 1.95 or newer with the MSVC C++ build tools and Windows SDK, run
+`cargo build --release --workspace --locked` in the repository and then
+`.\packaging\windows\install.ps1` from an elevated PowerShell.
 
-- **Five modes, one click.** Silent, Balanced, Gaming, Render / 3D and Battery. Each has its own fan
-  curve with a noise ceiling: Balanced stays around 39 dB until the laptop really needs more.
-- **Your own modes.** Duplicate a mode, give it a name and an emoji, drag the curve points. It
-  appears on the home screen and in the tray next to the built-in ones.
-- **No fan pumping.** Fans speed up quickly and slow down gently. Two optional holds: *Steady* ignores
-  small temperature dips; *Predictive* keeps the speed while the CPU load lasts.
-- **Automatic switching.** Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS → Render / 3D;
-  Steam games and gamescope → Gaming; unplugged → Battery. Your choice comes back 15 seconds after
-  they close. See [Rules](#rules).
-- **Battery care.** Battery health and charge cycles, plus a charge limit (50–60 %,
-  75–80 %, a custom range or full charge) on Linux and Windows with supported firmware.
-- **Lower refresh rate on battery (Windows).** In Settings, opt in to 60 Hz (or the lowest
-  supported rate of at least 48 Hz) on the internal display and its highest rate on AC power.
-- **Keyboard light and Fn Lock.** Set separate backlight timeouts on AC and on battery, and Fn Lock
-  on Linux and Windows with supported firmware, including off/dim/bright keyboard illumination. Windows
-  timeout and Fn Lock changes show a restart-required note until the service restarts. Windows brightness
-  changes use the BIOS-reported illumination setting; immediate physical effect is pending device testing.
-- **CPU power presets.** On Windows, Silent caps CPU frequency at 3000 MHz on AC and battery,
-  including both processor efficiency classes when available. Balanced restores the original caps
-  for each class and Max removes the caps. Performance displays the fast-core cap. Linux uses
-  sustained CPU power limits.
-- **G-Mode.** One click (or the tray) for full fan speed; turn it off to return to your mode.
-- **Honest readings.** A sleeping NVIDIA GPU is shown as *asleep*, not as the 30 °C placeholder the
-  firmware reports, and OpenG15 never wakes it just to read a number.
-- **Health history and cooling trend.** View the last 24 hours, 7 days or 30 days of CPU/GPU
-  temperatures, CPU package power (where available) and fan speed. The service records one sample
-  per minute in a local binary ring of up to 1,036,800 bytes (about 1 MB), with gaps for missing
-  readings and sleeping GPUs. Use `openg15d history 24h` for the text view. Data stays on this
-  computer, survives restarts and is removed by uninstall with purge. The passive cooling trend
-  compares the first 14 days of retained history with up to the latest 14 non-overlapping days,
-  using the same active fan mode (G-Mode is its own class). Each window needs at least 60 loaded
-  minutes (AC, CPU package ≥35 W for at least three consecutive minute samples) and 15 idle
-  minutes (AC, CPU package ≤15 W). The comparison estimates the temperature above each window's
-  idle baseline per additional watt above idle power and reports a warning for a rise of at least
-  5 °C at 35 W. The trend
-  is an estimate affected by airflow, ambient conditions and workload. It requires CPU power
-  readings, currently available on Linux. No benchmark or extra GPU query is run.
-- **GPU activity (Linux).** Health shows NVIDIA power, core clock, VRAM, utilisation and the names of
-  apps with compute or graphics contexts while the GPU is awake. Sleeping GPUs show *asleep*.
-  Readings use the installed NVIDIA driver’s NVML library and are requested only while viewing Health.
-  Health also shows the GPU power limit and warns when a low limit or sustained throttling suggests
-  a low-power adapter lock.
-- **Dynamic Boost (Linux).** Enable higher GPU power on AC in Performance when `nvidia-powerd.service`
-  is installed. The service stops the NVIDIA power daemon on battery because it can keep the GPU awake.
-- **Stays in charge.** If AWCC, tcc-g15 or NBFC is also running, the home screen says so. If the
-  firmware resets the fan profile (after sleep, or when the display turns off), OpenG15 sets it again.
-- **Safe by design.** On Linux it uses only the kernel's `alienware-wmi` interface. If the service stops or
-  crashes, the firmware's own balanced profile is restored. 95 °C always means full speed.
-- **Light.** The service uses about 3 MB of RAM; the window opens only when you want it.
-- **Your language.** English, Türkçe, Deutsch, Español, Polski, Français, Italiano, Português (Brasil), Русский, Українська, 日本語, 简体中文, 한국어, Nederlands, Čeština. For Japanese, Chinese and Korean on Linux, install system fonts covering those languages (for example Noto Sans CJK).
+To uninstall, run the included `.\uninstall.ps1` as administrator (also installed in
+`%ProgramFiles%\OpenG15`). Add `-Purge` to remove the system-wide data in
+`C:\ProgramData\OpenG15`. Uninstall restores the original CPU frequency caps.
 
-## Rules
+On both platforms, turn off **Start with the system** and quit the UI before uninstalling.
+The scripts leave per-user UI preferences and startup entries in place. On Windows, turn off
+**Lower refresh rate on battery** first to undo a refresh-rate reduction still owned by OpenG15.
 
-Copy `/etc/openg15/rules.example` to `/etc/openg15/rules`, edit it and run
-`sudo systemctl restart openg15d`. Each line is `process-name = quiet|balanced|gaming|render|battery`
-(`quiet` is the Silent mode); `steam-game` matches any game started by Steam. The first matching
-app wins, then battery, then your own choice. A custom file replaces the built-in rules.
+## Features
+
+| Feature | Linux | Windows |
+|---|---|---|
+| Five fan modes (Silent, Balanced, Gaming, Render / 3D, Battery), estimated noise ceilings and eight custom modes with name, emoji and editable curves | Yes | Yes |
+| Smooth fan control, optional Steady and Predictive holds, G-Mode (full fans) | Yes | Yes (Predictive has no CPU power readings) |
+| Smart switching by running app or power source, editable rules, conflict warnings and first-run help | Yes | Yes |
+| Tray mode switching, Smart/G-Mode toggle, start at login, system/light/dark theme | Yes | Yes |
+| Battery health, cycles, charge limits (50–60%, 75–80%, custom or full) | Firmware-dependent | Firmware-dependent |
+| Keyboard brightness (off/low/high), separate AC/battery backlight timeouts and Fn Lock | Firmware-dependent | Firmware-dependent |
+| CPU power presets (Silent, Balanced, Max) | Intel RAPL sustained power (PL1): up to 55 W, original limit, up to 115 W within firmware limits | Frequency cap (AC/DC): 3000 MHz, original caps, unlimited |
+| NVIDIA GPU activity, power, clock, VRAM, utilisation, app names and power-limit warning | NVML, while GPU is awake | — |
+| Dynamic Boost on AC | When `nvidia-powerd.service` is available | — |
+| Lower internal-display refresh rate on battery | — | Optional |
+| Live temperatures, fan speeds, 10-minute chart and 30-day local history | Yes | Yes (no CPU package power or confirmed GPU sleep state) |
+| Passive cooling trend | With CPU package power readings | — |
+
+The app has English plus 14 translations (Turkish, German, Spanish, Polish, French, Italian,
+Brazilian Portuguese, Russian, Ukrainian, Japanese, Simplified Chinese, Korean, Dutch and Czech).
+On Linux, install suitable system fonts for Japanese, Chinese and Korean.
+
+**Fan control.** The curves use estimated noise levels ([fan-noise.md](docs/fan-noise.md)).
+Fans rise quickly and slow down gradually. Steady ignores small temperature drops; Predictive
+holds speed under sustained CPU power and slows the descent (further on Linux when the NVIDIA
+GPU is awake). At 95 °C the controller requests full speed. It reapplies the active thermal
+settings if firmware resets them and restores firmware defaults on orderly service shutdown.
+
+**Power and firmware.** Windows CPU presets apply to both processor efficiency classes when
+supported. BIOS controls need the corresponding Dell attributes and unset Admin and System BIOS
+passwords. Windows keyboard timeout and Fn Lock changes show a restart-required note until the
+service restarts. Windows brightness setting readback has been tested; visible illumination
+changes still need device confirmation. On Linux, CPU presets are disabled while thermald or
+the firmware manages the limits. Dynamic Boost starts the enabled NVIDIA power daemon on AC
+and stops it on battery (it can keep the GPU awake).
+
+**Display (Windows).** Settings → **Lower refresh rate on battery** selects 60 Hz (or the lowest
+available rate of at least 48 Hz) and the highest rate on AC for the internal display. Keep the
+UI running (the tray is sufficient). A manual display-mode change pauses automation until you
+toggle the option off and on.
+
+**History.** Health shows 24-hour, 7-day and 30-day temperature ranges and average CPU package
+power and fan speed. The service records one sample per minute in a local ring of up to
+1,036,800 bytes (about 1 MB). Missing readings and sleeping GPUs form gaps. The cooling trend
+compares the first 14 days of retained history with up to 14 recent, non-overlapping days,
+using comparable AC loads in the same fan mode. Each window needs at least 60 loaded minutes
+(≥35 W in runs of at least three samples) and 15 idle minutes (≤15 W). It estimates the change
+in temperature above idle at 35 W and flags a rise of at least 5 °C. Workload, airflow and
+ambient temperature affect the estimate. No benchmark or extra GPU query is run.
+Linux suppresses the firmware's placeholder GPU temperature when the NVIDIA GPU is
+runtime-suspended and skips NVML queries while it sleeps.
 
 ## Supported hardware
 
-| Model | Status |
-|---|---|
-| Dell G15 5530 | tested |
-| Other Dell G15 / G16 with the `alienware-wmi` thermal interface | untested, please send a [hardware report](https://github.com/Berkayr/OpenG15/issues/new?template=hardware_report.yml) |
-| Dell G15 5530 on Windows 11 | tested (fan modes, custom modes, rules, tray, battery health, charge limit, keyboard timeouts, Fn Lock, G-Mode, CPU frequency presets, refresh rate on battery, keyboard brightness setting). Visible keyboard brightness change not yet confirmed by eye. |
+| Model | Linux | Windows |
+|---|---|---|
+| Dell G15 5530 | Tested | Tested on Windows 11 |
+| Other Dell G15 / G16 with compatible thermal interfaces | Untested | Untested |
 
-Requirements: Linux kernel with `alienware-wmi` thermal support (`ls /sys/class/platform-profile/`
-shows a profile and `openg15d status` lists fans), systemd. Windows: the Dell AWCC WMI interface
-(`openg15d.exe status` in an administrator PowerShell lists fans). BIOS controls also require
-`root\dcim\sysman\biosattributes` and a confirmed unset Admin and System password in
-`root\dcim\sysman\wmisecurity`.
+Linux needs systemd and the kernel's `alienware-wmi` hwmon (`alienware_wmi`) and platform-profile
+interfaces. Windows needs Dell AWCC WMI (`root\WMI:AWCCWmiMethodFunction`) for thermal control and
+native BIOS WMI (`root\dcim\sysman\biosattributes` and `root\dcim\sysman\wmisecurity`) for BIOS
+controls. No additional kernel driver is installed. Available controls depend on firmware and
+hardware. Run `openg15d status` (as administrator on Windows) to check detection.
 
 ## Privacy and security
 
-Nothing leaves your computer; there is no network code. The background service runs as root because
-fan control files are root-only. On Windows it runs as LocalSystem. In addition to fan controls
-and configuration, it writes the supported battery, keyboard and CPU power settings. Windows BIOS
-writes are limited to `PrimaryBattChargeCfg`, `CustomChargeStart`, `CustomChargeStop`,
-`KeyboardIllumination`, `KbdBacklightTimeoutAc`, `KbdBacklightTimeoutBatt` and `FnLock`.
-Windows CPU presets use the native power-management API and store original values per power plan. The window
-runs as you and talks to the service through a local socket or named pipe. Details in
-[SECURITY.md](SECURITY.md).
+Readings and settings stay on the computer. OpenG15 has no telemetry; documentation and hardware
+report links open in your browser when clicked. The service runs as root (Linux) or LocalSystem
+(Windows); the UI uses an unprivileged local socket or named pipe. Local users can read
+aggregated history and Linux GPU application names and change supported controls. See
+[SECURITY.md](SECURITY.md) for permissions, validated commands and persistent settings.
 
-## System tray
+## Screenshots
 
-Use the tray icon to reopen OpenG15, select a fan mode, toggle Smart or G-Mode, or quit.
-Closing the window keeps the UI in the tray by default. Change this in Settings using
-**Keep running in the tray**. **Start with the system** registers a per-user startup entry
-that launches OpenG15 with `--hidden`. On Linux the tray requires a desktop environment or
-extension supporting StatusNotifierItem. The background hardware service runs independently.
+<p align="center">
+  <img src="docs/img/fans.png" width="420" alt="Fan modes and their curves">
+  <img src="docs/img/health.png" width="420" alt="History and NVIDIA GPU readings">
+  <img src="docs/img/performance.png" width="420" alt="CPU power presets, Dynamic Boost and G-Mode">
+</p>
+
+All screenshots use demo data.
+
+## Smart switching and tray
+
+With Smart enabled, the first matching app wins, then the optional battery rule, then the
+selected fan mode. Default rules select Render / 3D for Blender, FreeCAD, DaVinci Resolve,
+Kdenlive and OBS, and Gaming for Steam games and gamescope. When the automatic reason
+disappears, the chosen mode returns after a 15-second hold. Edit rules in **Auto-switch**,
+including rules targeting custom modes.
+
+To edit rules manually, copy `/etc/openg15/rules.example` to `/etc/openg15/rules` on Linux
+and run `sudo systemctl restart openg15d`. On Windows use
+`C:\ProgramData\OpenG15\rules.example` and `rules` in the same directory, then run
+`Restart-Service OpenG15` in an elevated PowerShell. A custom file replaces the defaults.
+Built-in rule lines use `process-name = quiet|balanced|gaming|render|battery`
+(`quiet` means Silent), `steam-game` matches Steam games, and `@battery = off` disables the
+battery rule.
+
+The tray can reopen the window, select modes, toggle Smart or G-Mode and quit. Closing the
+window keeps the UI in the tray by default. Change it in Settings → **Keep running in the
+tray**. **Start with the system** launches the UI with `--hidden` at login. Linux needs a
+desktop environment or extension supporting StatusNotifierItem. The hardware service runs independently.
 
 ## Command line
 
 ```sh
-openg15d status                        # sensors, fans, profile (read-only)
-openg15d get                           # status from the running service (no root)
-openg15d history 24h                   # CPU/GPU, power and fan history (24h, 7d, 30d)
-sudo openg15d keys --seconds 20       # Linux: Dell/Alienware hotkey events only
-openg15d run --dry-run --seconds 60    # decide but do not write to the hardware
-openg15 --demo                         # UI with made-up readings
-openg15 --hidden                       # start in the system tray
-openg15 --lang de                      # language for this run (auto, en, tr, de, es, pl, fr, it, pt_BR, ru, uk, ja, zh_CN, ko, nl, cs)
+openg15d status                       # hardware detection and current sensors
+openg15d get                          # status and available GPU details from the service
+openg15d history 24h                  # history in local date/time (24h, 7d, 30d)
+sudo openg15d keys --seconds 20       # Linux: Dell/Alienware hotkey events, read-only
+openg15 --demo                        # UI with simulated readings
+openg15 --hidden                      # start in the tray
+openg15 --lang de                     # language for this run
+openg15 --page 4                      # open Health (sidebar pages 0–6)
+openg15 --mode 1                      # select Balanced on startup
+openg15 --help
 ```
 
-`keys` opens the dedicated Dell WMI hotkeys, Dell Privacy Driver and Alienware input devices read-only.
-It prints Linux key codes, names and values for the requested duration (20 seconds by default).
+For a Linux dry run without hardware writes, use isolated paths:
 
-Settings file (`/var/lib/openg15/settings`), rules file format and the socket protocol are the
-public interface of 0.x; see [docs/fan-noise.md](docs/fan-noise.md) for how the curves were chosen.
+```sh
+demo_dir=$(mktemp -d)
+openg15d run --dry-run --seconds 60 --socket "$demo_dir/service.sock" --state "$demo_dir/settings" --modes "$demo_dir/modes" --rules "$demo_dir/rules"
+```
 
-On Linux, CPU power presets are unavailable while thermald manages the limits. If the laptop
-firmware reverts a preset, OpenG15 disables power presets and records the result in
-`/var/lib/openg15/power-managed`. To allow a new probe, stop the OpenG15 service, delete that file,
-and start the service again. G-Mode remains available.
+The controller also accepts `--mode N` (0–4 built-in modes, 5–12 existing custom modes),
+`--steady` and `--predict`. Windows foreground dry runs omit IPC and hardware writes.
+The UI, `get` and `history` accept `--socket PATH` to connect to an alternate local service.
+Windows also provides `openg15 --display-modes` for internal-display diagnostics and the
+administrator-only `openg15d restore-power` command used by the uninstaller.
+
+The CLI, settings and custom-mode files, rules and local IPC protocol form the 0.x interface.
+System data lives in `/var/lib/openg15` (rules in `/etc/openg15`) or
+`C:\ProgramData\OpenG15`; per-user UI preferences live in
+`$XDG_CONFIG_HOME/openg15/ui.conf` (default `~/.config`) or `%APPDATA%\OpenG15\ui.conf`.
 
 ## Troubleshooting
 
-- **Hardware interface unavailable.** Run the bundled `openg15d status` (Windows: `.\openg15d.exe status` in an administrator PowerShell).
-  OpenG15 needs the `alienware_wmi` hwmon device under `/sys/class/hwmon` and the
-  `alienware-wmi` platform profile under `/sys/class/platform-profile` on Linux, or
-  the `root\WMI:AWCCWmiMethodFunction` WMI interface with supported fans on Windows.
-  The installer prints the failure reason and stops. If you want to test on a new model,
-  [report your hardware](https://github.com/Berkayr/OpenG15/issues/new?template=hardware_report.yml).
-  You can install anyway using `--force` (`-Force` on Windows). If detection fails,
-  the service stays running to report the reason, with hardware controls disabled.
-  Restart the service after resolving the detection problem.
-- **Service installed, but not reachable.** Run `sudo systemctl start openg15d` on Linux
-  or `Start-Service OpenG15` in an administrator PowerShell on Windows.
-- **Service not installed.** Follow the installation instructions for [Linux](#install-linux)
-  or [Windows](#install-windows-1011). OpenG15 enables controls once the service is reachable.
-- **power-profiles-daemon conflict (Linux).** Both services write the thermal profile.
-  To use OpenG15, run `sudo systemctl disable --now power-profiles-daemon` before installing.
-  The desktop's own power-mode menu will disappear while OpenG15 is installed.
-  Uninstalling OpenG15 does not automatically re-enable power-profiles-daemon.
-  To restore it after uninstalling, run `sudo systemctl enable --now power-profiles-daemon`.
-
-## FAQ
-
-**Will it damage my laptop?** It cannot set anything the firmware does not already offer; it only
-chooses between the firmware's profiles and fan boost levels. Emergency full speed is always on.
-
-**Why Slint and Rust?** A small native binary that starts fast and uses little memory.
+- **Unsupported hardware:** the installer reports the detection failure. With a forced
+  installation, the service stays running to explain the failure with hardware controls
+  disabled. Restart it after resolving the detection problem. Please send a
+  [hardware report](https://github.com/Berkayr/OpenG15/issues/new?template=hardware_report.yml).
+- **Service unavailable:** Home provides first-run help for unsupported, missing, stopped and
+  unresponsive services. Start an installed service with `sudo systemctl start openg15d` or
+  `Start-Service OpenG15` (administrator PowerShell).
+- **Linux power-profile conflict:** `sudo systemctl disable --now power-profiles-daemon`
+  removes the desktop's power-mode menu. Restore it after uninstall with
+  `sudo systemctl enable --now power-profiles-daemon`.
+- **Linux CPU power presets disabled by firmware:** to allow another probe, stop the service,
+  remove `/var/lib/openg15/power-managed` and start it again. G-Mode remains available.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Translations are welcome.
+See [CONTRIBUTING.md](CONTRIBUTING.md), including translation and hardware-report instructions,
+and the [roadmap](docs/ROADMAP.md).
 
 ## License
 

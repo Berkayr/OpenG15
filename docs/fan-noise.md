@@ -39,7 +39,7 @@ An estimate (±2–3 dB): small blowers also have tonal whine the law ignores.
 
 ## Choice
 
-Full-speed temperatures chosen 20.12.2026. Each curve holds the ceiling
+Full-speed temperatures for the built-in modes. Each curve holds the ceiling
 until 4 °C below that point, then rises to 100 %.
 
 | Mode | Ceiling | ≈ dB | Full speed at | Idea |
@@ -57,13 +57,13 @@ Emergency full speed at 95 °C stays in every mode.
 - **Steady:** going down needs the temperature 4 °C below the level that
   set the current speed, and the wait before going down is 300 s instead of 120 s.
   Stops the fan following small dips.
-- **Predictive:** the CPU power when the fan last sped up is remembered.
-  While the power stays above 75 % of it, the load is still there, so the temperature
+- **Predictive:** the CPU power when the fan last sped up is remembered (where package power is available).
+  While the recorded power was above 15 W and the current power stays at least 75 % of it, the load is still there, so the temperature
   is treated as 10 °C hotter for the going-down decision (the dip is the fan catching up,
   the heat will come back). When the load ends the fan goes down 3× slower than usual
-  (6× while the NVIDIA GPU is awake).
+  (6× while the NVIDIA GPU is known to be awake on Linux).
 
-Tested in `controller.rs` (`steady_ignores_small_dips`, `predictive_keeps_speed_while_load_lasts`)
-and as a dry run on the reference G15 5530 (`openg15d run --dry-run --mode 1 --steady --predict`, 140 W stress).
+Tested in `controller.rs` (`steady_ignores_small_dips`, `predictive_keeps_speed_while_load_lasts`).
+See the [isolated dry-run command](../README.md#command-line) to try the controller with real sensors without changing hardware settings.
 
 To refine: measure dB with a phone app at 30 cm for boost 0/30/60/100 and replace the anchor.

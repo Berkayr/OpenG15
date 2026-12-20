@@ -133,15 +133,62 @@ pub fn get(socket: &Path) -> io::Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+fn local_time(seconds: u64) -> Option<String> {
+    let seconds = libc::time_t::try_from(seconds).ok()?;
+    // SAFETY: localtime_r writes a tm to the supplied storage on success.
+    unsafe {
+        let mut time = std::mem::MaybeUninit::<libc::tm>::uninit();
+        if libc::localtime_r(&seconds, time.as_mut_ptr()).is_null() {
+            return None;
+        }
+        let time = time.assume_init();
+        Some(format!(
+            "{:04}-{:02}-{:02} {:02}:{:02}",
+            i64::from(time.tm_year) + 1900,
+            time.tm_mon + 1,
+            time.tm_mday,
+            time.tm_hour,
+            time.tm_min
+        ))
+    }
+}
+
+#[cfg(windows)]
+fn local_time(seconds: u64) -> Option<String> {
+    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTimeEx};
+
+    // FILETIME counts 100 ns intervals since 1601-01-01 UTC.
+    let ticks = seconds
+        .checked_add(11_644_473_600)?
+        .checked_mul(10_000_000)?;
+    let file_time = FILETIME {
+        dwLowDateTime: ticks as u32,
+        dwHighDateTime: (ticks >> 32) as u32,
+    };
+    let mut utc = SYSTEMTIME::default();
+    let mut local = SYSTEMTIME::default();
+    // SAFETY: all pointers refer to initialized structures; None selects the local time zone.
+    unsafe {
+        FileTimeToSystemTime(&file_time, &mut utc).ok()?;
+        SystemTimeToTzSpecificLocalTimeEx(None, &utc, &mut local).ok()?;
+    }
+    Some(format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}",
+        local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute
+    ))
+}
+
 pub fn history(socket: &Path, range: ipc::HistoryRange) -> io::Result<()> {
     let line = ipc::request_line(socket, Request::History(range))?;
     let reply = ipc::HistoryReply::parse(&line).map_err(io::Error::other)?;
     println!(
-        "History {} (bucket start, Unix seconds; {} min per bucket)",
+        "History {} (bucket start, local time; {} min per bucket)",
         range,
         range.bucket_seconds() / 60
     );
-    println!("Time         CPU min/avg/max °C  GPU avg °C  GPU asleep  CPU W    Fan rpm");
+    println!("Time             CPU min/avg/max °C  GPU avg °C  GPU asleep  CPU W    Fan rpm");
     let display = |v: Option<u16>| v.map_or("-".into(), |v| v.to_string());
     let start = reply.end.saturating_sub(range.seconds());
     for p in reply.points {
@@ -150,8 +197,9 @@ pub fn history(socket: &Path, range: ipc::HistoryRange) -> io::Result<()> {
             .watts10
             .map_or("-".into(), |w| format!("{:.1}", f32::from(w) / 10.0));
         println!(
-            "{:<12} {:<19} {:<11} {:>3}%        {:<8} {}",
-            start + u64::from(p.index) * range.bucket_seconds(),
+            "{:<16} {:<19} {:<11} {:>3}%        {:<8} {}",
+            local_time(start + u64::from(p.index) * range.bucket_seconds())
+                .unwrap_or_else(|| "unavailable".into()),
             cpu,
             display(p.gpu.map(|t| t[1])),
             p.asleep_percent,
@@ -173,6 +221,20 @@ pub fn history(socket: &Path, range: ipc::HistoryRange) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_local_time_format_and_invalid_timestamp() {
+        // Midday UTC keeps the local year and month unchanged in every time zone.
+        let time = local_time(1_797_769_800).unwrap();
+        assert!(time.starts_with("2026-12-"));
+        assert_eq!(time.len(), 16);
+        assert_eq!(&time[10..11], " ");
+        assert_eq!(&time[13..14], ":");
+        assert!(time[11..13].parse::<u8>().unwrap() < 24);
+        assert!(time[14..].parse::<u8>().unwrap() < 60);
+        assert_eq!(local_time(u64::MAX), None);
+    }
+
     #[test]
     fn gpu_format_keeps_units_and_apps() {
         let gpu = GpuReadings::parse("ok gpu state=on power=12500 clock=2100 vram=800/8188 util=17 apps=my%20game,blender partial=0").unwrap();
