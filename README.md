@@ -186,6 +186,9 @@ If another Windows app owns the key, the Performance page reports the conflict. 
 firmware G-Mode on supported Linux G-series/Alienware profiles and through AWCC on Windows;
 Linux falls back to full fans when firmware support is unavailable. Turning it off resumes the
 previous fan mode. A custom desktop shortcut can also run `openg15 --toggle-gmode`.
+On a G15 5530, a 60-second all-core load drew the same sustained CPU power and clock speed with
+and without firmware G-Mode on both Linux and Windows, and the GPU power limit did not change, so
+expect G-Mode to change fan speed rather than performance.
 
 ## Command line
 
