@@ -1200,6 +1200,21 @@ fn main() -> Result<(), slint::PlatformError> {
         println!("Internal display mode diagnostics are available on Windows.");
         return Ok(());
     }
+    #[cfg(all(windows, not(test)))]
+    if let Some(action) = args.get(1) {
+        let result = match action.as_str() {
+            "--restore-display" => Some(display::restore_display()),
+            "--test-lower-refresh" => Some(display::test_lower_refresh()),
+            _ => None,
+        };
+        if let Some(result) = result {
+            if let Err(e) = result {
+                eprintln!("openg15: {e}");
+                std::process::exit(1);
+            }
+            return Ok(());
+        }
+    }
     let ui = AppWindow::new()?;
     ui.set_windows_platform(cfg!(windows));
     #[cfg(windows)]

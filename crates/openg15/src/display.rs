@@ -22,6 +22,10 @@ pub struct Change {
 }
 
 impl Change {
+    fn matches(&self, panel: &Panel) -> bool {
+        self.panel == panel.id && self.mode == panel.mode
+    }
+
     pub fn parse(text: &str) -> Option<Self> {
         let mut fields = text.splitn(8, ' ');
         let mut number = || fields.next()?.parse::<u32>().ok();
@@ -85,14 +89,10 @@ fn target_rate(
     if !rates.contains(&current.rate) || last.is_some_and(|change| change.mode != current) {
         return None;
     }
-    let (low, high) = rate_pair(rates)?;
     let target = match ac {
-        Some(true) => high,
-        Some(false) => low,
-        None => {
-            last.filter(|change| change.replaced > current.rate)?
-                .replaced
-        }
+        Some(true) => rate_pair(rates)?.1,
+        Some(false) => rate_pair(rates)?.0,
+        None => last?.replaced,
     };
     (target != current.rate && rates.contains(&target)).then_some(target)
 }
@@ -114,6 +114,23 @@ pub struct Controller {
 }
 
 impl Controller {
+    // The disabling path also serves the uninstaller, without changing the saved preference.
+    #[cfg(any(windows, test))]
+    pub fn restore_owned(&mut self, prefs: &mut Preferences) -> Result<(), String> {
+        if prefs.refresh_change.is_none() {
+            return Ok(());
+        }
+        let enabled = prefs.lower_refresh;
+        prefs.lower_refresh = false;
+        self.update(prefs, None, true);
+        prefs.lower_refresh = enabled;
+        if prefs.refresh_change.is_some() {
+            Err("Could not restore the owned display mode. Use the same user's interactive session with the internal panel active.".into())
+        } else {
+            Ok(())
+        }
+    }
+
     pub fn update(&mut self, prefs: &mut Preferences, ac: Option<bool>, toggled: bool) -> Status {
         if toggled {
             prefs.refresh_paused = false;
@@ -145,7 +162,7 @@ impl Controller {
         if prefs
             .refresh_change
             .as_ref()
-            .is_some_and(|c| c.panel != panel.id || c.mode != panel.mode)
+            .is_some_and(|c| !c.matches(&panel))
             || self
                 .observed
                 .as_ref()
@@ -169,21 +186,34 @@ impl Controller {
         if let Some(action) = action {
             self.last_ac = action;
             self.error = false;
+            if action.is_none()
+                && prefs.refresh_change.as_ref().is_some_and(|c| {
+                    c.replaced != panel.mode.rate
+                        && (!panel.rates.contains(&c.replaced)
+                            || !panel.rates.contains(&panel.mode.rate))
+                })
+            {
+                self.error = true;
+            }
             if let Some(target) = target_rate(
                 &panel.rates,
                 panel.mode,
                 action,
                 prefs.refresh_change.as_ref(),
             ) {
-                let replaced = panel.mode.rate;
+                let replaced = prefs
+                    .refresh_change
+                    .as_ref()
+                    .map_or(panel.mode.rate, |change| change.replaced);
                 match self.apply(&panel, target) {
                     Ok(()) => {
                         panel.mode.rate = target;
-                        prefs.refresh_change = action.map(|_| Change {
-                            panel: panel.id.clone(),
-                            mode: panel.mode,
-                            replaced,
-                        });
+                        prefs.refresh_change =
+                            action.filter(|_| target != replaced).map(|_| Change {
+                                panel: panel.id.clone(),
+                                mode: panel.mode,
+                                replaced,
+                            });
                     }
                     Err(e) => {
                         eprintln!("openg15: display: {e}");
@@ -252,6 +282,40 @@ impl Controller {
 #[cfg(all(windows, not(test)))]
 pub fn print_modes() {
     win32::print_modes();
+}
+
+#[cfg(all(windows, not(test)))]
+pub fn restore_display() -> Result<(), String> {
+    crate::autostart::set_enabled(false).map_err(|e| e.to_string())?;
+    let path = crate::preferences::config_path().ok_or("Configuration directory unavailable")?;
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.to_string()),
+    };
+    let mut prefs = Preferences::parse(&text);
+    if prefs.refresh_change.is_some() {
+        Controller::default().restore_owned(&mut prefs)?;
+        prefs.save(&path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[cfg(all(windows, not(test)))]
+pub fn test_lower_refresh() -> Result<(), String> {
+    let path = crate::preferences::config_path().ok_or("Configuration directory unavailable")?;
+    let mut prefs = Preferences::load(&path);
+    if prefs.refresh_change.is_some() {
+        return Err("An owned display change already exists".into());
+    }
+    let enabled = prefs.lower_refresh;
+    prefs.lower_refresh = true;
+    Controller::default().update(&mut prefs, Some(false), true);
+    prefs.lower_refresh = enabled;
+    if prefs.refresh_change.is_none() {
+        return Err("Could not lower the internal panel's refresh rate".into());
+    }
+    prefs.save(&path).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -370,6 +434,69 @@ mod tests {
         controller.update(&mut prefs, Some(true), false);
         assert_eq!(controller.mock_rate(), 165);
         assert!(prefs.refresh_change.is_none());
+    }
+
+    #[test]
+    fn uninstall_restores_only_the_matching_panel_and_mode() {
+        for (rate, id, expected) in [
+            (60, "test-panel", 165),
+            (120, "test-panel", 120),
+            (60, "other-panel", 60),
+        ] {
+            let mut controller = Controller::default();
+            controller.mock_panel();
+            let mut prefs = Preferences {
+                lower_refresh: true,
+                ..Preferences::default()
+            };
+            controller.update(&mut prefs, Some(false), true);
+            let panel = controller.fake.as_mut().unwrap();
+            panel.id = id.into();
+            panel.mode.rate = rate;
+            controller.restore_owned(&mut prefs).unwrap();
+            assert_eq!(controller.mock_rate(), expected);
+            assert!(prefs.refresh_change.is_none());
+            assert!(prefs.lower_refresh);
+        }
+    }
+
+    #[test]
+    fn uninstall_preserves_pending_restore_on_unavailable_panel_or_rate() {
+        let mut controller = Controller::default();
+        controller.mock_panel();
+        let mut prefs = Preferences {
+            lower_refresh: true,
+            ..Preferences::default()
+        };
+        controller.update(&mut prefs, Some(false), true);
+        let panel = controller.fake.take();
+        let change = prefs.refresh_change.clone();
+        assert!(controller.restore_owned(&mut prefs).is_err());
+        assert_eq!(prefs.refresh_change, change);
+        controller.fake = panel;
+        controller.fake.as_mut().unwrap().rates = vec![60];
+        assert!(controller.restore_owned(&mut prefs).is_err());
+        assert_eq!(prefs.refresh_change, change);
+        controller.fake.as_mut().unwrap().rates.push(165);
+        controller.restore_owned(&mut prefs).unwrap();
+        assert_eq!(controller.mock_rate(), 165);
+        assert!(prefs.refresh_change.is_none());
+    }
+
+    #[test]
+    fn returning_to_the_original_rate_releases_ownership() {
+        let mut controller = Controller::default();
+        controller.mock_panel();
+        let mut prefs = Preferences {
+            lower_refresh: true,
+            ..Preferences::default()
+        };
+        controller.update(&mut prefs, Some(false), true);
+        controller.update(&mut prefs, Some(true), false);
+        assert_eq!(controller.mock_rate(), 165);
+        assert!(prefs.refresh_change.is_none());
+        controller.restore_owned(&mut prefs).unwrap();
+        assert_eq!(controller.mock_rate(), 165);
     }
 
     #[test]

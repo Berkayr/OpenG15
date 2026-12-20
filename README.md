@@ -70,9 +70,7 @@ To uninstall, run the included `.\uninstall.ps1` as administrator (also installe
 `%ProgramFiles%\OpenG15`). Add `-Purge` to remove the system-wide data in
 `C:\ProgramData\OpenG15`. Uninstall restores the original CPU frequency caps.
 
-On both platforms, turn off **Start with the system** and quit the UI before uninstalling.
-The scripts leave per-user UI preferences and startup entries in place. On Windows, turn off
-**Lower refresh rate on battery** first to undo a refresh-rate reduction still owned by OpenG15.
+Uninstall stops the installed UI and removes its startup entry for the invoking user (Linux: `~/.config`), preserves their preferences unless purged, and on Windows restores their owned refresh-rate change when run as administrator in that user's interactive desktop.
 
 ## Features
 
