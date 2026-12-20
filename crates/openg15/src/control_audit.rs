@@ -138,6 +138,7 @@ impl Fixture {
             ui.invoke_validate_rule("audit-app".into());
         }
         ui.show().unwrap();
+        state.borrow().refresh_gpu(&ui);
         slint::platform::update_timers_and_animations();
         connection.take_lines();
         Self { ui, state, urls }

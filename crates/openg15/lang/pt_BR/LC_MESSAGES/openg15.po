@@ -633,3 +633,39 @@ msgstr "Não foi possível alterar a taxa de atualização da tela."
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "Modo de exibição alterado. Desative e reative a opção para retomar."
+
+msgid "GPU readings"
+msgstr "Leituras da GPU"
+
+msgid "GPU readings unavailable"
+msgstr "Leituras da GPU indisponíveis"
+
+msgid "GPU power"
+msgstr "Potência da GPU"
+
+msgid "Core clock"
+msgstr "Clock do núcleo"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "MiB"
+
+msgid "GPU utilisation"
+msgstr "Uso da GPU"
+
+msgid "Apps using the GPU"
+msgstr "Apps que usam a GPU"
+
+msgid "Unavailable"
+msgstr "Indisponível"
+
+msgid "No apps reported"
+msgstr "Nenhum app relatado"
+
+msgid "Some apps could not be listed."
+msgstr "Não foi possível listar alguns apps."

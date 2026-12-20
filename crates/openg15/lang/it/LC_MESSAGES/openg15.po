@@ -633,3 +633,39 @@ msgstr "Impossibile modificare la frequenza di aggiornamento dello schermo."
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "Modalità di visualizzazione modificata. Disattiva e riattiva l’opzione per riprendere."
+
+msgid "GPU readings"
+msgstr "Letture GPU"
+
+msgid "GPU readings unavailable"
+msgstr "Letture GPU non disponibili"
+
+msgid "GPU power"
+msgstr "Potenza GPU"
+
+msgid "Core clock"
+msgstr "Frequenza del core"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "MiB"
+
+msgid "GPU utilisation"
+msgstr "Utilizzo GPU"
+
+msgid "Apps using the GPU"
+msgstr "App che utilizzano la GPU"
+
+msgid "Unavailable"
+msgstr "Non disponibile"
+
+msgid "No apps reported"
+msgstr "Nessuna app segnalata"
+
+msgid "Some apps could not be listed."
+msgstr "Impossibile elencare alcune app."

@@ -633,3 +633,39 @@ msgstr "Не вдалося змінити частоту оновлення д�
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "Режим дисплея змінено. Вимкніть і знову ввімкніть перемикач, щоб продовжити."
+
+msgid "GPU readings"
+msgstr "Показники GPU"
+
+msgid "GPU readings unavailable"
+msgstr "Показники GPU недоступні"
+
+msgid "GPU power"
+msgstr "Потужність GPU"
+
+msgid "Core clock"
+msgstr "Частота ядра"
+
+msgid "MHz"
+msgstr "МГц"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "МіБ"
+
+msgid "GPU utilisation"
+msgstr "Завантаження GPU"
+
+msgid "Apps using the GPU"
+msgstr "Програми, що використовують GPU"
+
+msgid "Unavailable"
+msgstr "Недоступно"
+
+msgid "No apps reported"
+msgstr "Програми не виявлено"
+
+msgid "Some apps could not be listed."
+msgstr "Деякі програми не вдалося перелічити."

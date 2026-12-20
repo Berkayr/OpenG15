@@ -86,6 +86,9 @@ remain Linux-only.
 - **G-Mode.** One click (or the tray) for full fan speed; turn it off to return to your mode.
 - **Honest readings.** A sleeping NVIDIA GPU is shown as *asleep*, not as the 30 °C placeholder the
   firmware reports, and OpenG15 never wakes it just to read a number.
+- **GPU activity (Linux).** Health shows NVIDIA power, core clock, VRAM, utilisation and the names of
+  apps with compute or graphics contexts while the GPU is awake. Sleeping GPUs show *asleep*.
+  Readings use the installed NVIDIA driver’s NVML library and are requested only while viewing Health.
 - **Stays in charge.** If AWCC, tcc-g15 or NBFC is also running, the home screen says so. If the
   firmware resets the fan profile (after sleep, or when the display turns off), OpenG15 sets it again.
 - **Safe by design.** On Linux it uses only the kernel's `alienware-wmi` interface. If the service stops or

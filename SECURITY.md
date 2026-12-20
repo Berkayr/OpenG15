@@ -18,7 +18,11 @@ GitHub, not in public issues.
   names, icons, curve points, mode IDs, rule counts, charge threshold ranges, power presets and firmware-supported timeout values before saving. Requests cannot specify
   filesystem paths.
 - The service reads `/proc/*/comm` (and `cmdline` of Steam's launcher) to switch modes by app, and
-  `/sys/class/power_supply` for the power source. Nothing leaves the computer; there is no network code.
+  `/sys/class/power_supply` for the power source. On Linux, the read-only `gpu` request uses the installed
+  NVIDIA driver only while the GPU is runtime-active. It exposes process names to local users from
+  NVIDIA compute/graphics process lists (executable basenames or `/proc/*/comm`), with no full paths
+  or command-line arguments. GPU replies are bounded to 16 KiB including the newline. Nothing leaves
+  the computer; there is no network code.
 - The service never starts a shell. The only program it runs is `systemctl` with fixed arguments
   (`list-units --type=service --state=active` to warn about other fan controllers and
   `is-active thermald.service`); no part of a request reaches a command line.

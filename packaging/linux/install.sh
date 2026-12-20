@@ -73,4 +73,5 @@ if [ -f "$script_dir/openg15.svg" ]; then
     install -Dm644 "$script_dir/openg15.svg" /usr/local/share/icons/hicolor/scalable/apps/openg15.svg
 fi
 install -Dm644 "$script_dir/rules.example" /etc/openg15/rules.example
-systemctl daemon-reload && systemctl enable --now openg15d
+# restart, not enable --now: an upgrade must replace the daemon that is already running
+systemctl daemon-reload && systemctl enable openg15d && systemctl restart openg15d

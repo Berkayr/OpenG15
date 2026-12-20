@@ -18,6 +18,11 @@
 //!   `rule-del app=NAME` removes it; `battery-rule on|off` sets the battery flag.
 //! - `caps` → `ok caps` with feature flags and supported timeout options.
 //!   `power=0 powerwhy=thermald|firmware` identifies external CPU power management.
+//! - `gpu` → `ok gpu state=none|sleep|unknown|on`; only `on` includes
+//!   `power` (mW), `clock` (MHz), `vram` (used/total MiB), `util` (%),
+//!   `apps` (comma-separated escaped process names; empty = no apps, `-` = unavailable),
+//!   and `partial=0|1` (some apps omitted). Values `-` mean unavailable.
+//!   Commas in names are %2C, a literal `-` is %2D. Reply including LF ≤ MAX_REPLY_BYTES.
 //! - `info` → `ok info` with battery, power and keyboard readings; "-" means unknown.
 //! - `charge start=N stop=N` or `charge mode=standard`; `power preset=silent|balanced|max`.
 //! - `kbd level=0|1|2`; `kbd-timeout ac=V batt=V`; `fnlock on|off`; `gmode on|off`.
@@ -38,6 +43,9 @@ use crate::curve::CustomMode;
 use crate::rules::{self, Rule};
 use std::collections::BTreeMap;
 use std::fmt;
+
+pub mod gpu;
+pub use gpu::{GpuReadings, GpuState};
 
 /// Default socket path. The service creates it; anyone on the machine may
 /// change the fan mode, like `power-profiles-daemon` allows.
@@ -113,6 +121,7 @@ impl Live {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     Get,
+    Gpu,
     Feature(crate::features::Command),
     Modes,
     ModeSave {
@@ -147,6 +156,7 @@ impl Request {
         let mut words = line.split_ascii_whitespace();
         match words.next() {
             Some("get") if words.next().is_none() => Ok(Self::Get),
+            Some("gpu") if words.next().is_none() => Ok(Self::Gpu),
             Some("set") => {
                 let (mut mode, mut steady, mut predictive, mut auto) = (None, None, None, None);
                 for w in words {
@@ -258,6 +268,7 @@ impl fmt::Display for Request {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Get => write!(f, "get"),
+            Self::Gpu => write!(f, "gpu"),
             Self::Feature(command) => command.fmt(f),
             Self::Modes => write!(f, "modes"),
             Self::Rules => write!(f, "rules"),
@@ -518,6 +529,7 @@ mod tests {
         for bad in [
             "",
             "get x",
+            "gpu x",
             "set mode=13",
             "set mode=-1",
             "set mode=1 mode=2",
@@ -534,6 +546,8 @@ mod tests {
         ] {
             assert!(Request::parse(bad).is_err(), "{bad:?}");
         }
+        assert_eq!(Request::parse("gpu\n"), Ok(Request::Gpu));
+        assert_eq!(Request::Gpu.to_string(), "gpu");
         for line in ["get", "get\n", "get\r\n"] {
             assert_eq!(Request::parse(line), Ok(Request::Get));
         }

@@ -14,6 +14,8 @@ Nothing here is promised; order may change.
 - Live sensors and a 10-minute history (a sleeping NVIDIA GPU is shown as asleep, never woken); G-Mode.
 - Warning when another fan controller (AWCC, tcc-g15, NBFC, …) is running; settings the firmware resets
   (sleep, display off) are re-applied.
+- Linux: NVIDIA GPU power, core clock, VRAM, utilisation and compute/graphics process names in Health,
+  queried through NVML only while the GPU is runtime-active.
 - Linux: battery health, charge limit, keyboard light and timeouts, Fn Lock, CPU power presets (where
   neither thermald nor the firmware owns the limits).
 - Windows 10/11: AWCC WMI backend (no driver), Windows service, battery health; charge limit, keyboard
@@ -27,7 +29,6 @@ Nothing here is promised; order may change.
 |---|---|---|---|
 | G key | Toggle G-Mode with the laptop's G key | Dell WMI hotkey event | AWCC |
 | Plug/unplug actions | Change mode, keyboard light, display refresh rate on AC change (Linux refresh rate only) | sysfs + desktop session | BIOS / service |
-| GPU readings | GPU power, clocks, VRAM without waking a sleeping GPU | NVML | NVML |
 | Keyboard brightness on Windows | Off / dim / bright | — | `KeyboardIllumination` BIOS attribute |
 
 ## Later: performance (measured on the reference machine)
@@ -42,7 +43,7 @@ Nothing here is promised; order may change.
 ## Later: care and health
 - Thermal paste health check: same load once a month, °C per W trend, "time to clean / repaste".
 - Idle fan on/off fix: steady low speed instead of the fan starting and stopping every few minutes.
-- GPU sleep checker: tells which app keeps the GPU awake.
+- Windows GPU readings and GPU sleep checker, once a reliable non-waking power-state check is verified.
 - Local temperature and power history.
 - Keyboard light colours and per-app colours.
 

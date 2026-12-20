@@ -667,6 +667,15 @@ export component AppWindow inherits Window {
     in-out property <bool> charge-adjusted;
     out property <int> charge-preset: root.standard-charge && !root.charge-adjusted ? 2 : root.charge-start == 50 && root.charge-stop == 60 ? 0 : root.charge-start == 75 && root.charge-stop == 80 ? 1 : -1;
     in property <[string]> sensor-lines;
+    in property <int> gpu-details-state;
+    in property <string> gpu-power-w;
+    in property <string> gpu-clock-mhz;
+    in property <string> gpu-vram;
+    in property <float> gpu-vram-frac;
+    in property <string> gpu-util;
+    in property <string> gpu-apps;
+    in property <bool> gpu-apps-known;
+    in property <bool> gpu-apps-partial;
     in property <string> pl1: "–";
     in property <string> pl2: "–";
     in property <string> package-watts: "–";
@@ -1325,6 +1334,30 @@ export component AppWindow inherits Window {
                 page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 14px;
                 Text { text: @tr("Health"); font-size: 22px; font-weight: 700; color: Theme.text; }
                 if !root.service-ok: Text { text: root.service-note; color: #d9822b; wrap: word-wrap; }
+                if root.service-ok && root.gpu-details-state != 0: Card {
+                    vertical-stretch: 0;
+                    title: @tr("GPU readings");
+                    note: @tr("Updates every 2 s");
+                    if root.gpu-details-state == 1: Text { text: @tr("Asleep"); color: Theme.gpu; font-size: 20px; font-weight: 700; }
+                    if root.gpu-details-state == 3: Text { text: @tr("GPU readings unavailable"); color: Theme.muted; wrap: word-wrap; }
+                    if root.gpu-details-state == 2: GridLayout {
+                        spacing: 10px;
+                        Row {
+                            Stat { label: @tr("GPU power"); value: root.gpu-power-w == "" ? @tr("–") : root.gpu-power-w; unit: root.gpu-power-w == "" ? "" : @tr("W"); fraction: 0; bar: Theme.gpu; }
+                            Stat { label: @tr("Core clock"); value: root.gpu-clock-mhz == "" ? @tr("–") : root.gpu-clock-mhz; unit: root.gpu-clock-mhz == "" ? "" : @tr("MHz"); fraction: 0; bar: Theme.gpu; }
+                        }
+                        Row {
+                            Stat { label: @tr("VRAM"); value: root.gpu-vram == "" ? @tr("–") : root.gpu-vram; unit: root.gpu-vram == "" ? "" : @tr("MiB"); fraction: root.gpu-vram-frac; bar: Theme.gpu; }
+                            Stat { label: @tr("GPU utilisation"); value: root.gpu-util == "" ? @tr("–") : root.gpu-util; unit: root.gpu-util == "" ? "" : "%"; fraction: root.gpu-util.to-float() / 100; bar: Theme.gpu; }
+                        }
+                    }
+                    if root.gpu-details-state == 2: VerticalLayout {
+                        spacing: 5px;
+                        Text { text: @tr("Apps using the GPU"); font-weight: 650; color: Theme.text; }
+                        Text { text: !root.gpu-apps-known ? @tr("Unavailable") : root.gpu-apps == "" ? @tr("No apps reported") : root.gpu-apps; color: Theme.text; wrap: word-wrap; }
+                        if root.gpu-apps-partial: Text { text: @tr("Some apps could not be listed."); color: Theme.muted; wrap: word-wrap; }
+                    }
+                }
                 if root.service-ok && !root.cap-health: Text { text: @tr("Battery information is unavailable on this machine."); color: Theme.muted; }
                 if root.service-ok && root.cap-health: Card {
                     vertical-stretch: 0; title: @tr("Battery");

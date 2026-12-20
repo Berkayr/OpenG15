@@ -633,3 +633,39 @@ msgstr "디스플레이 주사율을 변경하지 못했습니다."
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "디스플레이 모드가 변경되었습니다. 다시 시작하려면 스위치를 껐다 켜세요."
+
+msgid "GPU readings"
+msgstr "GPU 측정값"
+
+msgid "GPU readings unavailable"
+msgstr "GPU 측정값을 사용할 수 없음"
+
+msgid "GPU power"
+msgstr "GPU 전력"
+
+msgid "Core clock"
+msgstr "코어 클럭"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "MiB"
+
+msgid "GPU utilisation"
+msgstr "GPU 사용률"
+
+msgid "Apps using the GPU"
+msgstr "GPU를 사용하는 앱"
+
+msgid "Unavailable"
+msgstr "사용할 수 없음"
+
+msgid "No apps reported"
+msgstr "보고된 앱 없음"
+
+msgid "Some apps could not be listed."
+msgstr "일부 앱을 표시할 수 없습니다."

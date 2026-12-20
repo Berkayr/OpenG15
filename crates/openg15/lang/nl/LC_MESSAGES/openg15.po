@@ -633,3 +633,39 @@ msgstr "De verversingssnelheid van het scherm kon niet worden gewijzigd."
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "Beeldschermmodus gewijzigd. Schakel de optie uit en weer in om te hervatten."
+
+msgid "GPU readings"
+msgstr "GPU-metingen"
+
+msgid "GPU readings unavailable"
+msgstr "GPU-metingen niet beschikbaar"
+
+msgid "GPU power"
+msgstr "GPU-vermogen"
+
+msgid "Core clock"
+msgstr "Coreklok"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "MiB"
+
+msgid "GPU utilisation"
+msgstr "GPU-gebruik"
+
+msgid "Apps using the GPU"
+msgstr "Apps die de GPU gebruiken"
+
+msgid "Unavailable"
+msgstr "Niet beschikbaar"
+
+msgid "No apps reported"
+msgstr "Geen apps gemeld"
+
+msgid "Some apps could not be listed."
+msgstr "Sommige apps konden niet worden weergegeven."

@@ -636,3 +636,39 @@ msgstr "Die Bildwiederholrate konnte nicht geändert werden."
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "Anzeigemodus geändert. Zum Fortsetzen aus- und wieder einschalten."
+
+msgid "GPU readings"
+msgstr "GPU-Messwerte"
+
+msgid "GPU readings unavailable"
+msgstr "GPU-Messwerte nicht verfügbar"
+
+msgid "GPU power"
+msgstr "GPU-Leistung"
+
+msgid "Core clock"
+msgstr "Kerntakt"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "MiB"
+
+msgid "GPU utilisation"
+msgstr "GPU-Auslastung"
+
+msgid "Apps using the GPU"
+msgstr "Apps, die die GPU nutzen"
+
+msgid "Unavailable"
+msgstr "Nicht verfügbar"
+
+msgid "No apps reported"
+msgstr "Keine Apps gemeldet"
+
+msgid "Some apps could not be listed."
+msgstr "Einige Apps konnten nicht aufgelistet werden."

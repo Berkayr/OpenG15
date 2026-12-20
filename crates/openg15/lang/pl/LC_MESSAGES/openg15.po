@@ -636,3 +636,39 @@ msgstr "Nie udało się zmienić częstotliwości odświeżania ekranu."
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "Tryb wyświetlania się zmienił. Wyłącz i ponownie włącz przełącznik, aby wznowić działanie."
+
+msgid "GPU readings"
+msgstr "Odczyty GPU"
+
+msgid "GPU readings unavailable"
+msgstr "Odczyty GPU niedostępne"
+
+msgid "GPU power"
+msgstr "Moc GPU"
+
+msgid "Core clock"
+msgstr "Taktowanie rdzenia"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "MiB"
+
+msgid "GPU utilisation"
+msgstr "Wykorzystanie GPU"
+
+msgid "Apps using the GPU"
+msgstr "Aplikacje korzystające z GPU"
+
+msgid "Unavailable"
+msgstr "Niedostępne"
+
+msgid "No apps reported"
+msgstr "Nie zgłoszono aplikacji"
+
+msgid "Some apps could not be listed."
+msgstr "Nie udało się wyświetlić niektórych aplikacji."

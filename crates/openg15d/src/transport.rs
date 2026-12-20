@@ -15,6 +15,9 @@ pub use platform::serve_one;
 
 pub(super) fn serve(line: &str, shared: &Mutex<Shared>) -> String {
     serve_request(line, |req| {
+        if req == Request::Gpu {
+            return Ok(crate::gpu::read().reply());
+        }
         #[cfg(windows)]
         if let Request::Feature(command) = &req
             && command.bios_write()
@@ -43,7 +46,10 @@ fn serve_request(line: &str, handle: impl FnOnce(Request) -> Result<String, Stri
     }
     let result = Request::parse(line).and_then(handle);
     let answer = result.unwrap_or_else(|e| format!("err {}", e.replace(['\r', '\n'], " ")));
-    let limit = if answer.starts_with("ok modes ") || answer.starts_with("ok rules ") {
+    let limit = if answer.starts_with("ok modes ")
+        || answer.starts_with("ok rules ")
+        || answer.starts_with("ok gpu ")
+    {
         ipc::MAX_REPLY_BYTES
     } else {
         ipc::MAX_LINE_BYTES
@@ -57,6 +63,24 @@ fn serve_request(line: &str, handle: impl FnOnce(Request) -> Result<String, Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gpu_uses_the_bounded_list_reply_limit() {
+        let gpu = ipc::GpuReadings {
+            state: ipc::GpuState::On,
+            apps: Some(vec!["a long app name".repeat(16); 100]),
+            ..Default::default()
+        };
+        let reply = serve_request("gpu\n", |req| {
+            assert_eq!(req, Request::Gpu);
+            Ok(gpu.reply())
+        });
+        assert!(reply.len() > ipc::MAX_LINE_BYTES && reply.len() <= ipc::MAX_REPLY_BYTES);
+        assert!(ipc::GpuReadings::parse(&reply).unwrap().apps_partial);
+        assert!(
+            serve_request("gpu x\n", |_| panic!("invalid request dispatched")).starts_with("err")
+        );
+    }
+
     #[test]
     fn unsupported_service_only_reports_detection_failure() {
         let reason = "Required fan interface missing";

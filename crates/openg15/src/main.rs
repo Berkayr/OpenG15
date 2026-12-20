@@ -13,7 +13,7 @@ use std::time::Instant;
 use openg15_core::backend::{Reading, Snapshot};
 use openg15_core::curve::CustomMode;
 use openg15_core::features::{Command, TIMEOUTS, fields};
-use openg15_core::ipc::{self, Configuration, Live, Request, Settings};
+use openg15_core::ipc::{self, Configuration, GpuReadings, GpuState, Live, Request, Settings};
 #[cfg(not(windows))]
 use openg15_core::linux::{LinuxBackend, Rapl};
 use openg15_core::rules::ProcInfo;
@@ -244,6 +244,59 @@ fn temp(s: &Snapshot, label: &str) -> Option<f32> {
     s.temps.iter().find(|r| r.label == label).map(|r| r.value)
 }
 
+fn demo_gpu() -> GpuReadings {
+    GpuReadings {
+        state: GpuState::On,
+        power_mw: Some(18500),
+        clock_mhz: Some(1725),
+        vram: Some((1240, 8188)),
+        util: Some(24),
+        apps: Some(vec!["blender".into(), "gamescope".into()]),
+        apps_partial: false,
+    }
+}
+
+fn show_gpu_readings(ui: &AppWindow, gpu: &GpuReadings) {
+    ui.set_gpu_details_state(match gpu.state {
+        GpuState::None => 0,
+        GpuState::Sleep => 1,
+        GpuState::On => 2,
+        GpuState::Unknown => 3,
+    });
+    let gpu = if gpu.state == GpuState::On {
+        gpu.clone()
+    } else {
+        GpuReadings::default()
+    };
+    ui.set_gpu_power_w(
+        gpu.power_mw
+            .map_or(String::new(), |mw| format!("{:.1}", f64::from(mw) / 1000.0))
+            .into(),
+    );
+    ui.set_gpu_clock_mhz(
+        gpu.clock_mhz
+            .map_or(String::new(), |n| n.to_string())
+            .into(),
+    );
+    ui.set_gpu_vram(
+        gpu.vram
+            .map_or(String::new(), |(used, total)| format!("{used} / {total}"))
+            .into(),
+    );
+    ui.set_gpu_vram_frac(
+        gpu.vram
+            .map_or(0.0, |(used, total)| used as f32 / total as f32),
+    );
+    ui.set_gpu_util(gpu.util.map_or(String::new(), |n| n.to_string()).into());
+    ui.set_gpu_apps_known(gpu.apps.is_some());
+    ui.set_gpu_apps(
+        gpu.apps
+            .map_or(String::new(), |apps| apps.join(", "))
+            .into(),
+    );
+    ui.set_gpu_apps_partial(gpu.apps_partial);
+}
+
 struct State {
     demo: bool,
     demo_gmode: bool,
@@ -408,6 +461,7 @@ impl State {
             service
         };
         self.update_readings(ui, &s);
+        self.refresh_gpu(ui);
         if ui.get_service_ok() {
             self.refresh_features(ui);
         }
@@ -433,6 +487,21 @@ impl State {
             ui.set_power_frac(0.0);
         }
         self.sync_tray(ui);
+    }
+
+    fn refresh_gpu(&self, ui: &AppWindow) {
+        let gpu = if ui.get_page() == 4 && ui.window().is_visible() && ui.get_service_ok() {
+            if self.demo {
+                demo_gpu()
+            } else {
+                ask_line(&self.socket, Request::Gpu)
+                    .and_then(|line| GpuReadings::parse(&line))
+                    .unwrap_or_default()
+            }
+        } else {
+            GpuReadings::default()
+        };
+        show_gpu_readings(ui, &gpu);
     }
 
     fn update_readings(&mut self, ui: &AppWindow, s: &Snapshot) {
@@ -1649,6 +1718,105 @@ mod tests {
         assert_eq!(state.borrow().gpu.back(), Some(&Some(30.0)));
     }
 
+    #[cfg(not(windows))]
+    #[test]
+    fn gpu_poll_only_on_visible_health_page_and_clears_old_values() {
+        use std::os::unix::net::UnixListener;
+        let (ui, state, _) = demo_window();
+        let dir = std::env::temp_dir().join(format!("openg15-gpu-ui-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let socket = dir.join("gpu.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let server = std::thread::spawn(move || {
+            for reply in [
+                demo_gpu().reply(),
+                "ok gpu state=sleep".into(),
+                "ok gpu state=none".into(),
+            ] {
+                let (mut client, _) = listener.accept().unwrap();
+                let mut req = String::new();
+                BufReader::new(&client).read_line(&mut req).unwrap();
+                assert_eq!(req, "gpu\n");
+                writeln!(client, "{reply}").unwrap();
+            }
+        });
+        let mut st = state.borrow_mut();
+        st.demo = false;
+        st.socket = socket;
+        ui.set_page(0);
+        st.refresh_gpu(&ui);
+        assert_eq!(ui.get_gpu_details_state(), 0);
+        ui.set_page(4);
+        st.refresh_gpu(&ui);
+        assert_eq!(ui.get_gpu_details_state(), 2);
+        assert_eq!(ui.get_gpu_apps(), "blender, gamescope");
+        assert_eq!(ui.get_gpu_power_w(), "18.5");
+        ui.hide().unwrap();
+        st.refresh_gpu(&ui);
+        assert_eq!(ui.get_gpu_details_state(), 0);
+        ui.show().unwrap();
+        st.refresh_gpu(&ui);
+        assert_eq!(ui.get_gpu_details_state(), 1);
+        assert_eq!(ui.get_gpu_power_w(), "");
+        assert_eq!(ui.get_gpu_apps(), "");
+        st.refresh_gpu(&ui);
+        assert_eq!(ui.get_gpu_details_state(), 0);
+        server.join().unwrap();
+        show_gpu_readings(&ui, &demo_gpu());
+        st.refresh_gpu(&ui);
+        assert_eq!(ui.get_gpu_details_state(), 0);
+        assert_eq!(ui.get_gpu_apps(), "");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    #[ignore = "requires a live service socket and suspended NVIDIA GPU"]
+    fn gpu_live_sleep_poll() {
+        let socket =
+            PathBuf::from(std::env::var_os("OPENG15_GPU_TEST_SOCKET").expect("test socket"));
+        let status =
+            PathBuf::from(std::env::var_os("OPENG15_GPU_TEST_STATUS").expect("PCI runtime_status"));
+        let (ui, state, window) = demo_window();
+        {
+            let mut st = state.borrow_mut();
+            st.demo = false;
+            st.socket = socket;
+            st.backend = LinuxBackend::detect(Path::new("/")).ok();
+            st.rapl = Rapl::detect(Path::new("/")).ok();
+        }
+        ui.set_page(4);
+        let check = || {
+            assert_eq!(
+                std::fs::read_to_string(&status).unwrap().trim(),
+                "suspended"
+            )
+        };
+        let start = Instant::now();
+        for i in 0..=60 {
+            std::thread::sleep((start + TICK * i).saturating_duration_since(Instant::now()));
+            check();
+            state.borrow_mut().tick(&ui);
+            slint::platform::update_timers_and_animations();
+            window.request_redraw();
+            let size = ui.window().size();
+            let mut pixels = vec![slint::Rgb8Pixel::default(); (size.width * size.height) as usize];
+            assert!(window.draw_if_needed(|renderer| {
+                renderer.render(&mut pixels, size.width as usize);
+            }));
+            assert!(ui.get_service_ok());
+            assert_eq!(ui.get_gpu_details_state(), 1);
+            check();
+            if i % 10 == 0 {
+                println!(
+                    "t={:.1}s UI polls={}: runtime_status=suspended, GPU card=Asleep",
+                    start.elapsed().as_secs_f64(),
+                    i + 1
+                );
+            }
+        }
+    }
+
     #[test]
     fn why_maps_to_reason() {
         assert_eq!(reason("app:blender"), (1, "Blender"));
@@ -2338,6 +2506,31 @@ mod tests {
                     }
                     _ => {}
                 }
+            }
+        }
+        // GPU telemetry uses the same presentation as real service replies.
+        for (theme, index) in [("dark", 2), ("light", 1)] {
+            ui.invoke_theme_changed(index);
+            ui.set_page(4);
+            for (name, gpu) in [
+                ("gpu-awake", demo_gpu()),
+                (
+                    "gpu-telemetry-asleep",
+                    GpuReadings {
+                        state: GpuState::Sleep,
+                        ..Default::default()
+                    },
+                ),
+                ("gpu-no-nvidia", GpuReadings::default()),
+            ] {
+                let mut sample = demo_snapshot(42);
+                if gpu.state == GpuState::Sleep {
+                    sample.gpu_awake = Some(false);
+                    sample.temps.retain(|r| r.label != "GPU");
+                }
+                state.borrow_mut().update_readings(&ui, &sample);
+                show_gpu_readings(&ui, &gpu);
+                save("health", name, theme);
             }
         }
         // Simulate two suspended intervals, including the current GPU reading.

@@ -636,3 +636,39 @@ msgstr "Ekranın yenileme hızı değiştirilemedi."
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "Ekran modu değişti. Devam etmek için anahtarı kapatıp açın."
+
+msgid "GPU readings"
+msgstr "GPU okumaları"
+
+msgid "GPU readings unavailable"
+msgstr "GPU okumaları kullanılamıyor"
+
+msgid "GPU power"
+msgstr "GPU gücü"
+
+msgid "Core clock"
+msgstr "Çekirdek saat hızı"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "MiB"
+
+msgid "GPU utilisation"
+msgstr "GPU kullanımı"
+
+msgid "Apps using the GPU"
+msgstr "GPU kullanan uygulamalar"
+
+msgid "Unavailable"
+msgstr "Kullanılamıyor"
+
+msgid "No apps reported"
+msgstr "Uygulama bildirilmedi"
+
+msgid "Some apps could not be listed."
+msgstr "Bazı uygulamalar listelenemedi."

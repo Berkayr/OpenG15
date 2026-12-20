@@ -284,7 +284,10 @@ mod tests {
         }
         slint::select_bundled_translation("de").unwrap();
         Unavailable::Stopped.show(&ui);
-        assert_eq!(ui.get_unavailable_title(), "Der OpenG15-Dienst ist angehalten");
+        assert_eq!(
+            ui.get_unavailable_title(),
+            "Der OpenG15-Dienst ist angehalten"
+        );
         assert_eq!(ui.get_unavailable_command(), "Start-Service OpenG15");
     }
 

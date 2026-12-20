@@ -1,5 +1,5 @@
 use openg15_core::features::Command;
-use openg15_core::ipc::{self, CustomModes, Live, Request, Settings};
+use openg15_core::ipc::{self, CustomModes, GpuReadings, GpuState, Live, Request, Settings};
 use std::{io, path::Path};
 
 fn mode_name(id: u8, modes: &CustomModes) -> String {
@@ -54,6 +54,41 @@ fn format_status(
     status
 }
 
+fn format_gpu(gpu: &GpuReadings) -> String {
+    match gpu.state {
+        GpuState::None => String::new(),
+        GpuState::Sleep => "GPU details: asleep\n".into(),
+        GpuState::Unknown => "GPU details: unavailable\n".into(),
+        GpuState::On => {
+            let power = gpu.power_mw.map_or("unavailable".into(), |mw| {
+                format!("{:.1} W", f64::from(mw) / 1000.0)
+            });
+            let clock = gpu
+                .clock_mhz
+                .map_or("unavailable".into(), |mhz| format!("{mhz} MHz"));
+            let vram = gpu.vram.map_or("unavailable".into(), |(used, total)| {
+                format!("{used}/{total} MiB")
+            });
+            let util = gpu
+                .util
+                .map_or("unavailable".into(), |util| format!("{util}%"));
+            let apps = match gpu.apps.as_deref() {
+                None => "unavailable".into(),
+                Some([]) => "none reported".into(),
+                Some(apps) => apps.join(", "),
+            };
+            let partial = if gpu.apps_partial {
+                " (partial list)"
+            } else {
+                ""
+            };
+            format!(
+                "GPU power: {power}\nGPU core clock: {clock}\nGPU VRAM: {vram}\nGPU utilisation: {util}\nGPU apps: {apps}{partial}\n"
+            )
+        }
+    }
+}
+
 pub fn get(socket: &Path) -> io::Result<()> {
     let line = ipc::request_line(socket, Request::Get).map_err(|e| {
         io::Error::new(
@@ -75,12 +110,35 @@ pub fn get(socket: &Path) -> io::Result<()> {
         "{}",
         format_status(settings, &live, &modes, info.as_deref())
     );
+    if !live.unsupported
+        && let Ok(line) = ipc::request_line(socket, Request::Gpu)
+        && let Ok(gpu) = GpuReadings::parse(&line)
+    {
+        print!("{}", format_gpu(&gpu));
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gpu_format_keeps_units_and_apps() {
+        let gpu = GpuReadings::parse("ok gpu state=on power=12500 clock=2100 vram=800/8188 util=17 apps=my%20game,blender partial=0").unwrap();
+        assert_eq!(
+            format_gpu(&gpu),
+            "GPU power: 12.5 W\nGPU core clock: 2100 MHz\nGPU VRAM: 800/8188 MiB\nGPU utilisation: 17%\nGPU apps: my game, blender\n"
+        );
+        assert!(format_gpu(&GpuReadings::default()).is_empty());
+        assert_eq!(
+            format_gpu(&GpuReadings {
+                state: GpuState::Sleep,
+                ..Default::default()
+            }),
+            "GPU details: asleep\n"
+        );
+    }
+
     #[test]
     fn status_format_includes_readings_and_optional_features() {
         let (_, live) =

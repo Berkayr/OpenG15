@@ -633,3 +633,39 @@ msgstr "Obnovovací frekvenci displeje se nepodařilo změnit."
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "Režim zobrazení se změnil. Vypněte a znovu zapněte přepínač."
+
+msgid "GPU readings"
+msgstr "Údaje GPU"
+
+msgid "GPU readings unavailable"
+msgstr "Údaje GPU nejsou dostupné"
+
+msgid "GPU power"
+msgstr "Příkon GPU"
+
+msgid "Core clock"
+msgstr "Frekvence jádra"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "MiB"
+
+msgid "GPU utilisation"
+msgstr "Využití GPU"
+
+msgid "Apps using the GPU"
+msgstr "Aplikace využívající GPU"
+
+msgid "Unavailable"
+msgstr "Nedostupné"
+
+msgid "No apps reported"
+msgstr "Nebyly hlášeny žádné aplikace"
+
+msgid "Some apps could not be listed."
+msgstr "Některé aplikace se nepodařilo vypsat."

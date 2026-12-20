@@ -18,6 +18,7 @@ mod conflict;
 #[cfg(windows)]
 mod features_windows;
 mod firmware;
+mod gpu;
 #[cfg(target_os = "linux")]
 mod keys;
 #[cfg(windows)]

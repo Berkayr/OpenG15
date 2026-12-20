@@ -633,3 +633,39 @@ msgstr "ディスプレイのリフレッシュレートを変更できません
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "ディスプレイモードが変更されました。再開するにはスイッチをオフにしてからオンにしてください。"
+
+msgid "GPU readings"
+msgstr "GPU の測定値"
+
+msgid "GPU readings unavailable"
+msgstr "GPU の測定値を取得できません"
+
+msgid "GPU power"
+msgstr "GPU 電力"
+
+msgid "Core clock"
+msgstr "コアクロック"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "MiB"
+
+msgid "GPU utilisation"
+msgstr "GPU 使用率"
+
+msgid "Apps using the GPU"
+msgstr "GPU を使用中のアプリ"
+
+msgid "Unavailable"
+msgstr "取得不可"
+
+msgid "No apps reported"
+msgstr "報告されたアプリはありません"
+
+msgid "Some apps could not be listed."
+msgstr "一部のアプリを表示できませんでした。"

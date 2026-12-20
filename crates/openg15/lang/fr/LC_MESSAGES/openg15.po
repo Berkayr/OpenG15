@@ -633,3 +633,39 @@ msgstr "Impossible de modifier la fréquence de rafraîchissement de l’écran.
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "Mode d’affichage modifié. Désactivez puis réactivez l’option pour reprendre."
+
+msgid "GPU readings"
+msgstr "Mesures du GPU"
+
+msgid "GPU readings unavailable"
+msgstr "Mesures du GPU indisponibles"
+
+msgid "GPU power"
+msgstr "Puissance du GPU"
+
+msgid "Core clock"
+msgstr "Fréquence du cœur"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "Mio"
+
+msgid "GPU utilisation"
+msgstr "Utilisation du GPU"
+
+msgid "Apps using the GPU"
+msgstr "Applications utilisant le GPU"
+
+msgid "Unavailable"
+msgstr "Indisponible"
+
+msgid "No apps reported"
+msgstr "Aucune application signalée"
+
+msgid "Some apps could not be listed."
+msgstr "Certaines applications n’ont pas pu être répertoriées."

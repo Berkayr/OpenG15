@@ -633,3 +633,39 @@ msgstr "无法更改显示屏的刷新率。"
 
 msgid "Display mode changed. Turn the switch off and on to resume."
 msgstr "显示模式已更改。请关闭并重新打开开关以恢复。"
+
+msgid "GPU readings"
+msgstr "GPU 读数"
+
+msgid "GPU readings unavailable"
+msgstr "GPU 读数不可用"
+
+msgid "GPU power"
+msgstr "GPU 功耗"
+
+msgid "Core clock"
+msgstr "核心频率"
+
+msgid "MHz"
+msgstr "MHz"
+
+msgid "VRAM"
+msgstr "VRAM"
+
+msgid "MiB"
+msgstr "MiB"
+
+msgid "GPU utilisation"
+msgstr "GPU 利用率"
+
+msgid "Apps using the GPU"
+msgstr "正在使用 GPU 的应用"
+
+msgid "Unavailable"
+msgstr "不可用"
+
+msgid "No apps reported"
+msgstr "未报告应用"
+
+msgid "Some apps could not be listed."
+msgstr "部分应用无法列出。"
