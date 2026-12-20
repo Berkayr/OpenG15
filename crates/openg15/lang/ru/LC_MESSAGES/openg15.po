@@ -208,11 +208,11 @@ msgstr "Режим G"
 msgid "GPU"
 msgstr "GPU"
 
-msgid "GPU active"
-msgstr "GPU активен"
+msgid "Asleep"
+msgstr "Спит"
 
-msgid "GPU asleep when idle (battery friendly)"
-msgstr "GPU спит в простое (экономит батарею)"
+msgid "GPU · asleep"
+msgstr "GPU · спит"
 
 msgid "Gaming"
 msgstr "Игры"

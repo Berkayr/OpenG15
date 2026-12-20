@@ -88,11 +88,11 @@ msgstr "Velocidad máxima a {0} °C"
 msgid "GPU"
 msgstr "GPU"
 
-msgid "GPU active"
-msgstr "GPU activa"
+msgid "Asleep"
+msgstr "En reposo"
 
-msgid "GPU asleep when idle (battery friendly)"
-msgstr "GPU en reposo (ahorra batería)"
+msgid "GPU · asleep"
+msgstr "GPU · en reposo"
 
 msgid "Gaming"
 msgstr "Juegos"

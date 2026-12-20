@@ -9,6 +9,7 @@
 //! `mode` is the user's choice; `active` is the mode the service runs now. They
 //! differ while automatic switching (`auto=1`) overrides the choice, and `why`
 //! names the reason as one token: `app:<process name>`, `battery`, or `-`.
+//! `gpu=sleep` means the discrete GPU is asleep; `gpu=-` means no reading.
 //! - `modes` → `ok modes ` followed by zero or more mode-save records separated by `|`.
 //! - `mode-save [id=N] name=NAME icon=EMOJI points=40:0,60:10` creates (no id)
 //!   or replaces an existing custom mode; `mode-del id=N` removes it.
@@ -87,6 +88,7 @@ pub struct Live {
     pub conflict: String,
     pub cpu: Option<u32>,
     pub gpu: Option<u32>,
+    pub gpu_asleep: bool,
     pub rpm: Option<u32>,
 }
 
@@ -100,7 +102,8 @@ impl Live {
                 .map(|r| r.value.round() as u32)
         };
         self.cpu = temp("CPU");
-        self.gpu = temp("GPU");
+        self.gpu_asleep = snapshot.gpu_awake == Some(false);
+        self.gpu = if self.gpu_asleep { None } else { temp("GPU") };
         self.rpm = snapshot.fans.iter().map(|r| r.value.round() as u32).max();
     }
 }
@@ -384,11 +387,17 @@ pub fn reply(s: Settings, l: &Live) -> String {
         " conflict={}",
         if conflict.is_empty() { "-" } else { conflict }
     ));
-    for (key, value) in [("cpu", l.cpu), ("gpu", l.gpu), ("rpm", l.rpm)] {
+    for (key, value) in [("cpu", l.cpu), ("rpm", l.rpm)] {
         if let Some(value) = value {
             line.push_str(&format!(" {key}={value}"));
         }
     }
+    let gpu = if l.gpu_asleep {
+        "sleep".into()
+    } else {
+        l.gpu.map_or("-".into(), |value| value.to_string())
+    };
+    line.push_str(&format!(" gpu={gpu}"));
     line
 }
 
@@ -411,7 +420,10 @@ pub fn parse_reply(line: &str) -> Result<(Settings, Live), String> {
             "auto" => s.auto = flag(v)?,
             "active" => l.active = v.parse().map_err(|_| format!("bad active {v}"))?,
             "cpu" => l.cpu = v.parse().ok(),
-            "gpu" => l.gpu = v.parse().ok(),
+            "gpu" => {
+                l.gpu_asleep = v == "sleep";
+                l.gpu = v.parse().ok();
+            }
             "rpm" => l.rpm = v.parse().ok(),
             "why" if v != "-" => l.why = v.to_string(),
             "conflict" if v != "-" => l.conflict = v.to_string(),
@@ -512,7 +524,7 @@ mod tests {
         let line = reply(s, &l);
         assert_eq!(
             line,
-            "ok mode=2 steady=0 predict=1 auto=1 boost=30 ctl=custom active=3 why=app:blender conflict=-"
+            "ok mode=2 steady=0 predict=1 auto=1 boost=30 ctl=custom active=3 why=app:blender conflict=- gpu=-"
         );
         assert_eq!(parse_reply(&format!("{line}\n")), Ok((s, l.clone())));
         let odd = Live {
@@ -538,6 +550,27 @@ mod tests {
         let (_, legacy) = parse_reply("ok mode=1 boost=0").unwrap();
         assert_eq!((legacy.cpu, legacy.gpu, legacy.rpm), (None, None, None));
         assert!(legacy.conflict.is_empty());
+    }
+
+    #[test]
+    fn gpu_sleep_round_trips_and_clears_previous_temperature() {
+        let settings = Settings::default();
+        let (_, mut live) = parse_reply("ok gpu=48").unwrap();
+        assert_eq!(live.gpu, Some(48));
+        assert!(!live.gpu_asleep);
+        live.update_readings(&crate::backend::Snapshot {
+            gpu_awake: Some(false),
+            ..Default::default()
+        });
+        assert_eq!(live.gpu, None);
+        assert!(live.gpu_asleep);
+        let line = reply(settings, &live);
+        assert!(line.contains(" gpu=sleep"));
+        assert_eq!(parse_reply(&line), Ok((settings, live.clone())));
+        live.update_readings(&crate::backend::Snapshot::default());
+        assert!(!live.gpu_asleep);
+        assert!(reply(settings, &live).contains(" gpu=-"));
+        assert_eq!(parse_reply("ok gpu=-").unwrap().1, live);
     }
 
     #[test]

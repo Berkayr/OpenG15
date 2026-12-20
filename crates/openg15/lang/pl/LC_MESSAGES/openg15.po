@@ -88,11 +88,11 @@ msgstr "Pełna prędkość przy {0} °C"
 msgid "GPU"
 msgstr "GPU"
 
-msgid "GPU active"
-msgstr "GPU aktywna"
+msgid "Asleep"
+msgstr "Uśpiony"
 
-msgid "GPU asleep when idle (battery friendly)"
-msgstr "GPU uśpiona w bezczynności (oszczędza baterię)"
+msgid "GPU · asleep"
+msgstr "GPU · uśpiony"
 
 msgid "Gaming"
 msgstr "Gry"

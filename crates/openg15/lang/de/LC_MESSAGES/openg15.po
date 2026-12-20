@@ -88,11 +88,11 @@ msgstr "Volle Drehzahl bei {0} °C"
 msgid "GPU"
 msgstr "GPU"
 
-msgid "GPU active"
-msgstr "GPU aktiv"
+msgid "Asleep"
+msgstr "Schläft"
 
-msgid "GPU asleep when idle (battery friendly)"
-msgstr "GPU im Ruhezustand (akkuschonend)"
+msgid "GPU · asleep"
+msgstr "GPU · schläft"
 
 msgid "Gaming"
 msgstr "Gaming"

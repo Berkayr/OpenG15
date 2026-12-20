@@ -15,6 +15,7 @@
 mod automatic;
 mod cli;
 mod conflict;
+mod firmware;
 #[cfg(target_os = "linux")]
 mod keys;
 #[cfg(windows)]
@@ -31,7 +32,7 @@ use openg15_core::backend::Backend;
 use openg15_core::features::Command;
 use openg15_core::ipc::{self, Configuration, Live, Request};
 #[cfg(not(windows))]
-use openg15_core::linux::{LinuxBackend as Hardware, Rapl, nvidia_awake};
+use openg15_core::linux::{LinuxBackend as Hardware, Rapl};
 use openg15_core::rules;
 #[cfg(windows)]
 use openg15_core::windows::WindowsBackend as Hardware;
@@ -90,20 +91,24 @@ fn print_snapshot(s: &openg15_core::backend::Snapshot) {
     for r in &s.temps {
         println!("temp  {:<10} {:>5.1} °C", r.label, r.value);
     }
+    if s.gpu_awake == Some(false) {
+        println!("temp  GPU        asleep");
+    }
     for r in &s.fans {
         println!("fan   {:<10} {:>5.0} rpm", r.label, r.value);
     }
     println!("profile {:?}  boost {:?}", s.profile, s.boost);
 }
 
-fn apply(b: &impl Backend, a: Action, dry: bool) -> io::Result<()> {
+fn apply(b: &impl Backend, a: Action, dry: bool) -> io::Result<bool> {
     if dry {
-        return Ok(());
+        return Ok(true);
     }
     #[cfg(windows)]
     if a.profile == Some(openg15_core::ThermalProfile::Balanced) && a.boost == Some(0) {
-        return b.restore_defaults();
+        return b.restore_defaults().map(|()| true);
     }
+    let mut success = true;
     if let Some(p) = a.profile
         && let Err(e) = b.set_profile(p)
     {
@@ -111,6 +116,7 @@ fn apply(b: &impl Backend, a: Action, dry: bool) -> io::Result<()> {
         if cfg!(windows) {
             return Err(e);
         }
+        success = false;
     }
     if let Some(v) = a.boost
         && let Err(e) = b.set_boost(v)
@@ -119,8 +125,9 @@ fn apply(b: &impl Backend, a: Action, dry: bool) -> io::Result<()> {
         if cfg!(windows) {
             return Err(e);
         }
+        success = false;
     }
-    Ok(())
+    Ok(success)
 }
 
 struct Restore<'a, B: Backend> {
@@ -462,12 +469,8 @@ fn run(
     }
     let first = initial.hottest_c().unwrap_or(99.0);
     let mut c = Controller::new(cfg, first);
-    #[cfg(not(windows))]
-    apply(&b, Controller::release(), dry)?;
-    #[cfg(windows)]
-    if !dry {
-        b.restore_defaults()?;
-    }
+    let mut firmware = firmware::Firmware::new(!apply(&b, Controller::release(), dry)?);
+    let mut resume = firmware::Resume::new();
     #[cfg(not(windows))]
     shared
         .lock()
@@ -487,6 +490,7 @@ fn run(
         if STOP.load(Ordering::SeqCst) || limit.is_some_and(|l| now >= l) {
             break;
         }
+        let resumed = resume.tick();
         if elapsed >= next_scan {
             procs = automatic::scan_processes(root);
             conflict = conflict::scan(root, &procs);
@@ -519,7 +523,7 @@ fn run(
         #[cfg(not(windows))]
         let load = Load {
             cpu_w,
-            gpu_active: nvidia_awake(Path::new("/")) == Some(true),
+            gpu_active: s.gpu_awake == Some(true),
         };
         #[cfg(windows)]
         let (cpu_w, load) = (None::<f32>, Load::default());
@@ -535,7 +539,9 @@ fn run(
                 a.profile, a.boost
             );
         }
-        apply(&b, a, dry)?;
+        if !dry {
+            firmware.tick(&b, &s, a, resumed, elapsed)?;
+        }
         {
             let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
             sh.package_w = cpu_w;

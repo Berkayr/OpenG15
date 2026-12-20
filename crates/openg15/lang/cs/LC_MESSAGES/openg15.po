@@ -208,11 +208,11 @@ msgstr "Režim G"
 msgid "GPU"
 msgstr "GPU"
 
-msgid "GPU active"
-msgstr "GPU aktivní"
+msgid "Asleep"
+msgstr "Spí"
 
-msgid "GPU asleep when idle (battery friendly)"
-msgstr "GPU v nečinnosti spí (šetří baterii)"
+msgid "GPU · asleep"
+msgstr "GPU · spí"
 
 msgid "Gaming"
 msgstr "Hry"

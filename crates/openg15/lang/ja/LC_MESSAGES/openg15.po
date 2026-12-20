@@ -208,11 +208,11 @@ msgstr "G モード"
 msgid "GPU"
 msgstr "GPU"
 
-msgid "GPU active"
-msgstr "GPU 稼働中"
+msgid "Asleep"
+msgstr "スリープ中"
 
-msgid "GPU asleep when idle (battery friendly)"
-msgstr "待機時は GPU を休止（省バッテリー）"
+msgid "GPU · asleep"
+msgstr "GPU · スリープ中"
 
 msgid "Gaming"
 msgstr "ゲーム"

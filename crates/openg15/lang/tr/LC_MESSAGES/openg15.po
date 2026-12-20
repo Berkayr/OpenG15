@@ -88,11 +88,11 @@ msgstr "{0} °C'de tam hız"
 msgid "GPU"
 msgstr "Ekran kartı"
 
-msgid "GPU active"
-msgstr "Ekran kartı çalışıyor"
+msgid "Asleep"
+msgstr "Uykuda"
 
-msgid "GPU asleep when idle (battery friendly)"
-msgstr "Ekran kartı boşta uyuyor (pil dostu)"
+msgid "GPU · asleep"
+msgstr "GPU · uykuda"
 
 msgid "Gaming"
 msgstr "Oyun"

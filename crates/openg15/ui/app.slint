@@ -246,6 +246,7 @@ component Chart inherits Rectangle {
     in property <float> gpu-now;
     in property <bool> cpu-available;
     in property <bool> gpu-available;
+    in property <bool> gpu-asleep;
     // Grid at 90, 60 and 30 °C; extend the domain for cooler readings.
     for deg in [90, 60, 30]: Rectangle {
         y: (root.height - 22px) * (100 - deg) / (100 - root.plot-min);
@@ -283,7 +284,7 @@ component Chart inherits Rectangle {
             font-weight: 600;
         }
         Text {
-            text: @tr("● GPU {0}", root.gpu-available ? @tr("{0}°", round(gpu-now)) : @tr("–"));
+            text: @tr("● GPU {0}", root.gpu-asleep ? @tr("Asleep") : root.gpu-available ? @tr("{0}°", round(gpu-now)) : @tr("–"));
             color: Theme.gpu;
             font-size: 12px;
             font-weight: 600;
@@ -716,7 +717,8 @@ export component AppWindow inherits Window {
     in property <string> cpu-path;
     in property <string> gpu-path;
     in property <bool> gpu-asleep;
-    in property <bool> gpu-state-known;
+    out property <string> gpu-value: root.gpu-asleep ? @tr("Asleep") : root.gpu-available ? round(root.gpu-temp) : @tr("–");
+    out property <string> gpu-unit: root.gpu-available ? @tr("°C") : "";
     in-out property <bool> smart: true;
     in-out property <bool> steady;
     in-out property <bool> predictive;
@@ -884,6 +886,7 @@ export component AppWindow inherits Window {
                             cpu-now: root.cpu-temp;
                             cpu-available: root.cpu-available;
                             gpu-available: root.gpu-available;
+                            gpu-asleep: root.gpu-asleep;
                             gpu-now: root.gpu-temp;
                         }
                         HorizontalLayout {
@@ -938,9 +941,9 @@ export component AppWindow inherits Window {
                                 }
                                 Stat {
                                     label: @tr("GPU");
-                                    value: root.gpu-available ? round(root.gpu-temp) : @tr("–");
-                                    unit: root.gpu-available ? @tr("°C") : "";
-                                    fraction: root.gpu-temp / 100;
+                                    value: root.gpu-value;
+                                    unit: root.gpu-unit;
+                                    fraction: root.gpu-available ? root.gpu-temp / 100 : 0;
                                     bar: Theme.gpu;
                                 }
                             }
@@ -958,36 +961,6 @@ export component AppWindow inherits Window {
                                     unit: root.fan-available ? @tr("rpm") : "";
                                     fraction: root.fan-rpm / 5500;
                                     bar: Theme.neutral;
-                                }
-                            }
-                        }
-                        if root.gpu-state-known: Rectangle {
-                            height: 36px;
-                            border-radius: 10px;
-                            background: Theme.soft;
-                            HorizontalLayout {
-                                padding-left: 11px;
-                                padding-right: 11px;
-                                Text {
-                                    text: root.gpu-asleep ? @tr("GPU asleep when idle (battery friendly)") : @tr("GPU active");
-                                    wrap: word-wrap;
-                                    font-size: 13px;
-                                    color: Theme.text;
-                                    vertical-alignment: center;
-                                }
-                                Rectangle {
-                                    width: 40px;
-                                    height: 20px;
-                                    y: 8px;
-                                    border-radius: 10px;
-                                    background: Theme.ok-bg;
-                                    visible: root.gpu-asleep;
-                                    Text {
-                                        text: @tr("good");
-                                        font-size: 11px;
-                                        font-weight: 650;
-                                        color: Theme.ok;
-                                    }
                                 }
                             }
                         }
@@ -1310,6 +1283,7 @@ export component AppWindow inherits Window {
                     vertical-stretch: 0;
                     title: @tr("Live temperatures and fans");
                     for reading in root.sensor-lines: Text { text: reading; color: Theme.text; }
+                    if root.gpu-asleep: Text { text: @tr("GPU · asleep"); color: Theme.text; }
                 }
                 if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
                 Rectangle { vertical-stretch: 1; }

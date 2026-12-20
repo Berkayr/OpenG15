@@ -1,5 +1,5 @@
 //! Dell AWCC WMI backend for Windows.
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::io;
 use std::marker::PhantomData;
 use std::mem::ManuallyDrop;
@@ -290,7 +290,6 @@ pub struct WindowsBackend {
     fans: Vec<u8>,
     sensors: Vec<u8>,
     balanced: Cell<Option<u8>>,
-    boost: RefCell<Vec<u8>>,
     trace: bool,
 }
 
@@ -301,7 +300,6 @@ impl WindowsBackend {
             fans: Vec::new(),
             sensors: Vec::new(),
             balanced: Cell::new(None),
-            boost: RefCell::new(Vec::new()),
             trace,
         };
         for fan in awcc::FAN_IDS {
@@ -389,11 +387,22 @@ impl Backend for WindowsBackend {
             .call("Thermal_Information", awcc::CURRENT_MODE)
             .ok()
             .and_then(awcc::profile);
+        let boost = self
+            .fans
+            .iter()
+            .filter_map(|&id| {
+                let raw = self
+                    .call("Thermal_Information", awcc::read_boost_arg(id))
+                    .ok()?;
+                u8::try_from(raw).ok()
+            })
+            .collect();
         Snapshot {
             temps,
             fans,
             profile,
-            boost: self.boost.borrow().clone(),
+            boost,
+            gpu_awake: None,
         }
     }
 
@@ -421,9 +430,6 @@ impl Backend for WindowsBackend {
         for &fan in &self.fans {
             let call = self.control(awcc::boost_arg(fan, boost));
             result = result.and(call);
-        }
-        if result.is_ok() {
-            *self.boost.borrow_mut() = vec![boost.min(100); self.fans.len()];
         }
         result
     }

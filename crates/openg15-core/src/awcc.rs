@@ -33,6 +33,11 @@ pub fn rpm_arg(fan: u8) -> u32 {
     (u32::from(fan) << 8) | 5
 }
 
+// AWCC get-boost operation (also used by the Linux alienware-wmi driver).
+pub fn read_boost_arg(fan: u8) -> u32 {
+    (u32::from(fan) << 8) | 0x0c
+}
+
 pub fn result(raw: u32) -> Option<u32> {
     (raw != u32::MAX).then_some(raw)
 }
@@ -45,6 +50,11 @@ pub fn profile(raw: u32) -> Option<ThermalProfile> {
     match raw {
         0 => Some(ThermalProfile::Custom),
         0xa0 | 0x97 => Some(ThermalProfile::Balanced),
+        0x96 | 0xa3 => Some(ThermalProfile::Quiet),
+        0x98 | 0xa1 => Some(ThermalProfile::BalancedPerformance),
+        0x99 | 0xa4 | 0xab => Some(ThermalProfile::Performance),
+        0xa2 => Some(ThermalProfile::Cool),
+        0xa5 => Some(ThermalProfile::LowPower),
         _ => None,
     }
 }
@@ -72,6 +82,7 @@ mod tests {
         assert_eq!(sensor_arg(0x31, 2), 0x023102);
         assert_eq!(temperature_arg(6), 0x604);
         assert_eq!(rpm_arg(0x63), 0x6305);
+        assert_eq!(read_boost_arg(0x32), 0x320c);
     }
 
     #[test]
@@ -84,6 +95,11 @@ mod tests {
         assert_eq!(profile(0xa0), Some(ThermalProfile::Balanced));
         assert_eq!(profile(0x97), Some(ThermalProfile::Balanced));
         assert_eq!(profile(0), Some(ThermalProfile::Custom));
+        assert_eq!(profile(0x96), Some(ThermalProfile::Quiet));
+        assert_eq!(profile(0xa1), Some(ThermalProfile::BalancedPerformance));
+        assert_eq!(profile(0xab), Some(ThermalProfile::Performance));
+        assert_eq!(profile(0xa2), Some(ThermalProfile::Cool));
+        assert_eq!(profile(0xa5), Some(ThermalProfile::LowPower));
         assert_eq!(profile(u32::MAX), None);
     }
 }

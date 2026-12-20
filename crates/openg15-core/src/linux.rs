@@ -98,6 +98,7 @@ pub fn nvidia_awake(root: &Path) -> Option<bool> {
 
 #[derive(Debug)]
 pub struct LinuxBackend {
+    root: PathBuf,
     hwmon: PathBuf,
     profile_file: PathBuf,
 }
@@ -133,7 +134,7 @@ pub fn find_profile(root: &Path, name: &str) -> io::Result<PathBuf> {
 }
 
 /// Reads `<kind>N_input` with its `<kind>N_label`, sorted by index.
-fn labelled(hwmon: &Path, kind: &str, scale: f32) -> Vec<Reading> {
+fn labelled(hwmon: &Path, kind: &str, scale: f32, skip_gpu: bool) -> Vec<Reading> {
     let mut out: Vec<(u32, Reading)> = Vec::new();
     let Ok(entries) = fs::read_dir(hwmon) else {
         return Vec::new();
@@ -147,14 +148,17 @@ fn labelled(hwmon: &Path, kind: &str, scale: f32) -> Vec<Reading> {
         else {
             continue;
         };
+        let label = read_trim(&hwmon.join(format!("{kind}{idx}_label")))
+            .unwrap_or_else(|_| format!("{kind}{idx}"));
+        if skip_gpu && label == "GPU" {
+            continue;
+        }
         let Ok(raw) = read_trim(&e.path()).and_then(|v| {
             v.parse::<f32>()
                 .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
         }) else {
             continue;
         };
-        let label = read_trim(&hwmon.join(format!("{kind}{idx}_label")))
-            .unwrap_or_else(|_| format!("{kind}{idx}"));
         out.push((
             idx,
             Reading {
@@ -171,6 +175,7 @@ impl LinuxBackend {
     /// Detects the Alienware WMI driver under `root`.
     pub fn detect(root: &Path) -> io::Result<Self> {
         Ok(Self {
+            root: root.to_owned(),
             hwmon: find_hwmon(root, "alienware_wmi")?,
             profile_file: find_profile(root, "alienware-wmi")?,
         })
@@ -184,9 +189,11 @@ impl LinuxBackend {
     }
 
     pub fn snapshot(&self) -> Snapshot {
+        let gpu_awake = nvidia_awake(&self.root);
         Snapshot {
-            temps: labelled(&self.hwmon, "temp", 1000.0),
-            fans: labelled(&self.hwmon, "fan", 1.0),
+            temps: labelled(&self.hwmon, "temp", 1000.0, gpu_awake == Some(false)),
+            gpu_awake,
+            fans: labelled(&self.hwmon, "fan", 1.0, false),
             profile: read_trim(&self.profile_file)
                 .ok()
                 .and_then(|p| ThermalProfile::from_sysfs(&p)),
@@ -343,8 +350,18 @@ mod tests {
         w(&format!("{audio}/class"), "0x040300\n");
         assert_eq!(nvidia_gpus(&root), vec!["0000:01:00.0".to_string()]);
         assert_eq!(nvidia_awake(&root), Some(false));
+        w("sys/class/hwmon/hwmon5/temp1_input", "25000\n");
+        let b = LinuxBackend::detect(&root).unwrap();
+        let asleep = b.snapshot();
+        assert_eq!(asleep.gpu_awake, Some(false));
+        assert_eq!(asleep.temps.len(), 1);
+        assert_eq!(asleep.hottest_c(), Some(25.0));
         w(&format!("{gpu}/power/runtime_status"), "active\n");
         assert_eq!(nvidia_awake(&root), Some(true));
+        let awake = b.snapshot();
+        assert_eq!(awake.gpu_awake, Some(true));
+        assert_eq!(awake.hottest_c(), Some(30.0));
+        assert_eq!(awake.temps.len(), 2);
         fs::remove_dir_all(&root).ok();
     }
 }

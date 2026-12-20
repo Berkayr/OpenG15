@@ -48,16 +48,22 @@ fn curves() -> Vec<CurveInfo> {
 
 /// Polyline for a `w`×`h` plot: x spans the full history window (newest at the
 /// right edge), y maps the temperature domain from bottom to top.
-fn path(values: &VecDeque<f32>, w: f32, h: f32, low: f32) -> SharedString {
+fn path(values: &VecDeque<Option<f32>>, w: f32, h: f32, low: f32) -> SharedString {
     let mut s = String::new();
     let start = HISTORY.saturating_sub(values.len());
+    let mut connected = false;
     for (i, v) in values.iter().enumerate() {
+        let Some(v) = v else {
+            connected = false;
+            continue;
+        };
         let x = (start + i) as f32 * w / (HISTORY - 1) as f32;
         let y = h * (100.0 - v.clamp(low, 100.0)) / (100.0 - low);
         s.push_str(&format!(
             "{}{x:.2} {y:.2} ",
-            if i == 0 { "M " } else { "L " }
+            if connected { "L " } else { "M " }
         ));
+        connected = true;
     }
     s.into()
 }
@@ -93,7 +99,8 @@ fn ask(socket: &Path, req: Request) -> Result<(Settings, Live), String> {
 }
 
 fn service_snapshot(live: &Live) -> Snapshot {
-    let temps = [("CPU", live.cpu), ("GPU", live.gpu)]
+    let gpu = if live.gpu_asleep { None } else { live.gpu };
+    let temps = [("CPU", live.cpu), ("GPU", gpu)]
         .into_iter()
         .filter_map(|(label, value)| {
             Some(Reading {
@@ -114,6 +121,7 @@ fn service_snapshot(live: &Live) -> Snapshot {
     Snapshot {
         temps,
         fans,
+        gpu_awake: live.gpu_asleep.then_some(false),
         ..Snapshot::default()
     }
 }
@@ -213,8 +221,8 @@ struct State {
     backend: Option<LinuxBackend>,
     #[cfg(not(windows))]
     rapl: Option<Rapl>,
-    cpu: VecDeque<f32>,
-    gpu: VecDeque<f32>,
+    cpu: VecDeque<Option<f32>>,
+    gpu: VecDeque<Option<f32>>,
     t0: Instant,
     prefs: Preferences,
     config: Option<PathBuf>,
@@ -233,6 +241,7 @@ impl State {
             .cpu
             .iter()
             .chain(&self.gpu)
+            .flatten()
             .copied()
             .fold(30.0, f32::min)
             .clamp(0.0, 30.0);
@@ -332,17 +341,37 @@ impl State {
         } else {
             service
         };
-        ui.set_driver_found(self.demo || !s.temps.is_empty() || !s.fans.is_empty());
-        let cpu = temp(&s, "CPU");
-        let gpu = temp(&s, "GPU");
+        self.update_readings(ui, &s);
+        self.refresh_features(ui);
+        self.redraw(ui);
+        #[cfg(not(windows))]
+        let power = self
+            .rapl
+            .as_mut()
+            .and_then(|r| r.watts(self.t0.elapsed().as_secs_f64()));
+        #[cfg(windows)]
+        let power = None;
+        if let Some(w) = if self.demo {
+            Some(38.0)
+        } else {
+            power.or_else(|| ui.get_package_watts().parse().ok())
+        } {
+            ui.set_power(format!("{w:.0}").into());
+            ui.set_power_frac(w / 157.0);
+        }
+        self.sync_tray(ui);
+    }
+
+    fn update_readings(&mut self, ui: &AppWindow, s: &Snapshot) {
+        let asleep = s.gpu_awake == Some(false);
+        ui.set_driver_found(self.demo || asleep || !s.temps.is_empty() || !s.fans.is_empty());
+        let cpu = temp(s, "CPU");
+        let gpu = temp(s, "GPU");
+        ui.set_gpu_asleep(asleep);
         ui.set_cpu_available(cpu.is_some());
         ui.set_gpu_available(gpu.is_some());
         ui.set_fan_available(!s.fans.is_empty());
         for (q, v) in [(&mut self.cpu, cpu), (&mut self.gpu, gpu)] {
-            let Some(v) = v else {
-                q.clear();
-                continue;
-            };
             if q.len() == HISTORY {
                 q.pop_front();
             }
@@ -370,34 +399,6 @@ impl State {
                 )
                 .collect::<Vec<SharedString>>(),
         )));
-        self.refresh_features(ui);
-        self.redraw(ui);
-        #[cfg(not(windows))]
-        let power = self
-            .rapl
-            .as_mut()
-            .and_then(|r| r.watts(self.t0.elapsed().as_secs_f64()));
-        #[cfg(windows)]
-        let power = None;
-        if let Some(w) = if self.demo {
-            Some(38.0)
-        } else {
-            power.or_else(|| ui.get_package_watts().parse().ok())
-        } {
-            ui.set_power(format!("{w:.0}").into());
-            ui.set_power_frac(w / 157.0);
-        }
-        #[cfg(not(windows))]
-        let gpu_state = if self.demo {
-            Some(true)
-        } else {
-            openg15_core::linux::nvidia_awake(Path::new("/"))
-        };
-        #[cfg(windows)]
-        let gpu_state = self.demo.then_some(true);
-        ui.set_gpu_state_known(gpu_state.is_some());
-        ui.set_gpu_asleep(gpu_state == Some(false));
-        self.sync_tray(ui);
     }
 
     fn show_demo(&self, ui: &AppWindow, elapsed: Duration) {
@@ -1450,11 +1451,22 @@ mod tests {
 
     #[test]
     fn path_is_right_aligned_and_clamped() {
-        let q: VecDeque<f32> = [50.0, 120.0].into_iter().collect();
+        let q: VecDeque<Option<f32>> = [Some(50.0), Some(120.0)].into_iter().collect();
         let p = path(&q, 299.0, 200.0, 0.0);
         assert!(p.starts_with("M 298.00 100.00 L 299.00 0.00"), "{p}");
         let p = path(&q, 299.0, 70.0, 30.0);
         assert_eq!(p, "M 298.00 50.00 L 299.00 0.00 ");
+    }
+
+    #[test]
+    fn path_keeps_sleep_gaps_in_the_history() {
+        let q = [Some(50.0), Some(60.0), None, Some(70.0), Some(80.0), None]
+            .into_iter()
+            .collect();
+        assert_eq!(
+            path(&q, 299.0, 100.0, 0.0),
+            "M 294.00 50.00 L 295.00 40.00 M 297.00 30.00 L 298.00 20.00 "
+        );
     }
 
     #[test]
@@ -1476,6 +1488,35 @@ mod tests {
         assert_eq!(temp(&snapshot, "GPU"), None);
         assert_eq!(snapshot.fans[0].value, 0.0);
         assert!(service_snapshot(&Live::default()).fans.is_empty());
+    }
+
+    #[test]
+    fn gpu_asleep_ui_formatting() {
+        let (ui, state, _) = demo_window();
+        let update = |line| {
+            let (_, live) = ipc::parse_reply(line).unwrap();
+            state
+                .borrow_mut()
+                .update_readings(&ui, &service_snapshot(&live));
+        };
+        update("ok cpu=49 gpu=48");
+        assert_eq!(ui.get_gpu_value(), "48");
+        assert_eq!(ui.get_gpu_unit(), "°C");
+        update("ok cpu=49 gpu=sleep");
+        assert!(ui.get_gpu_asleep());
+        assert!(!ui.get_gpu_available());
+        assert_eq!(ui.get_gpu_value(), "Asleep");
+        assert_eq!(ui.get_gpu_unit(), "");
+        assert_eq!(ui.get_gpu_temp(), 0.0);
+        assert_eq!(state.borrow().gpu.back(), Some(&None));
+        assert!(!ui.get_sensor_lines().iter().any(|r| r.starts_with("GPU")));
+        update("ok cpu=49 gpu=-");
+        assert!(!ui.get_gpu_asleep());
+        assert_eq!(ui.get_gpu_value(), "–");
+        update("ok cpu=49 gpu=30");
+        assert!(ui.get_gpu_available());
+        assert_eq!(ui.get_gpu_value(), "30");
+        assert_eq!(state.borrow().gpu.back(), Some(&Some(30.0)));
     }
 
     #[test]
@@ -2048,10 +2089,10 @@ mod tests {
                         save(name, "manual", theme);
                         let cpu = ui.get_cpu_temp();
                         ui.set_cpu_temp(95.0);
-                        *state.borrow_mut().cpu.back_mut().unwrap() = 95.0;
+                        *state.borrow_mut().cpu.back_mut().unwrap() = Some(95.0);
                         save(name, "hot", theme);
                         ui.set_cpu_temp(cpu);
-                        *state.borrow_mut().cpu.back_mut().unwrap() = cpu;
+                        *state.borrow_mut().cpu.back_mut().unwrap() = Some(cpu);
                     }
                     1 => {
                         ui.invoke_open_editor(1, false);
@@ -2143,6 +2184,25 @@ mod tests {
                     _ => {}
                 }
             }
+        }
+        // Simulate two suspended intervals, including the current GPU reading.
+        for i in 0..HISTORY {
+            let mut sample = demo_snapshot(i);
+            if (100..145).contains(&i) || i >= 255 {
+                sample.gpu_awake = Some(false);
+                sample.temps.retain(|r| r.label != "GPU");
+            }
+            state.borrow_mut().update_readings(&ui, &sample);
+        }
+        for (theme, index) in [("dark", 2), ("light", 1)] {
+            ui.invoke_theme_changed(index);
+            ui.set_page(0);
+            save("home", "gpu-asleep", theme);
+            ui.set_page(4);
+            save("health", "gpu-asleep", theme);
+        }
+        for i in 0..HISTORY {
+            state.borrow_mut().update_readings(&ui, &demo_snapshot(i));
         }
         ui.invoke_theme_changed(2);
         ui.set_page(0);

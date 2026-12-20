@@ -13,6 +13,8 @@ pub struct Reading {
 pub struct Snapshot {
     /// °C, from the thermal sensors (CPU, GPU and other sensors).
     pub temps: Vec<Reading>,
+    /// NVIDIA runtime power state, when known. Suspended GPUs have no temperature.
+    pub gpu_awake: Option<bool>,
     /// rpm, per fan.
     pub fans: Vec<Reading>,
     pub profile: Option<ThermalProfile>,

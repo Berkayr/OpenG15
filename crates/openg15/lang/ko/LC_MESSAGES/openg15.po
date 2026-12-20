@@ -208,11 +208,11 @@ msgstr "G 모드"
 msgid "GPU"
 msgstr "GPU"
 
-msgid "GPU active"
-msgstr "GPU 작동 중"
+msgid "Asleep"
+msgstr "절전 중"
 
-msgid "GPU asleep when idle (battery friendly)"
-msgstr "유휴 시 GPU 절전 (배터리 절약)"
+msgid "GPU · asleep"
+msgstr "GPU · 절전 중"
 
 msgid "Gaming"
 msgstr "게임"

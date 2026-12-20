@@ -35,7 +35,11 @@ fn format_status(
         if settings.auto { "on" } else { "off" },
         mode_name(live.active, modes),
         reading(live.cpu, "°C"),
-        reading(live.gpu, "°C"),
+        if live.gpu_asleep {
+            "asleep".into()
+        } else {
+            reading(live.gpu, "°C")
+        },
         reading(live.rpm, "rpm")
     );
     if !live.conflict.is_empty() {
