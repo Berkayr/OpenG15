@@ -669,3 +669,24 @@ msgstr "未报告应用"
 
 msgid "Some apps could not be listed."
 msgstr "部分应用无法列出。"
+
+msgid "Inactive"
+msgstr "未运行"
+
+msgid "Dynamic Boost on AC"
+msgstr "接通交流电源时启用 Dynamic Boost"
+
+msgid "Allows higher GPU power on AC. Keeps the GPU awake while active."
+msgstr "接通交流电源时允许更高的 GPU 功率。运行期间 GPU 保持唤醒。"
+
+msgid "Power limit {0} W"
+msgstr "功率限制 {0} W"
+
+msgid "Power limit {0} W (up to {1} W with Dynamic Boost)"
+msgstr "功率限制 {0} W（Dynamic Boost 最高可达 {1} W）"
+
+msgid "GPU power may be locked to laptop mode"
+msgstr "GPU 功率可能被锁定在笔记本模式"
+
+msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
+msgstr "低功率或 USB-C 电源适配器可能限制 GPU。请将原装 240 W 戴尔适配器接入圆形电源接口。"

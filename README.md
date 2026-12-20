@@ -89,6 +89,10 @@ remain Linux-only.
 - **GPU activity (Linux).** Health shows NVIDIA power, core clock, VRAM, utilisation and the names of
   apps with compute or graphics contexts while the GPU is awake. Sleeping GPUs show *asleep*.
   Readings use the installed NVIDIA driver’s NVML library and are requested only while viewing Health.
+  Health also shows the GPU power limit and warns when a low limit or sustained throttling suggests
+  a low-power adapter lock.
+- **Dynamic Boost (Linux).** Enable higher GPU power on AC in Performance when `nvidia-powerd.service`
+  is installed. The service stops the NVIDIA power daemon on battery because it can keep the GPU awake.
 - **Stays in charge.** If AWCC, tcc-g15 or NBFC is also running, the home screen says so. If the
   firmware resets the fan profile (after sleep, or when the display turns off), OpenG15 sets it again.
 - **Safe by design.** On Linux it uses only the kernel's `alienware-wmi` interface. If the service stops or

@@ -15,6 +15,11 @@ pub enum GpuState {
 pub struct GpuReadings {
     pub state: GpuState,
     pub power_mw: Option<u32>,
+    pub enforced_limit_mw: Option<u32>,
+    pub default_limit_mw: Option<u32>,
+    pub max_limit_mw: Option<u32>,
+    pub low_power_lock: bool,
+    pub clock_event_reasons: Option<u64>,
     pub clock_mhz: Option<u32>,
     /// Used and total MiB.
     pub vram: Option<(u64, u64)>,
@@ -45,8 +50,13 @@ impl GpuReadings {
             .vram
             .map_or("-".into(), |(used, total)| format!("{used}/{total}"));
         line.push_str(&format!(
-            " power={} clock={} vram={vram} util={} apps=",
+            " power={} limit={} defaultlimit={} maxlimit={} lowpower={} clockreasons={} clock={} vram={vram} util={} apps=",
             value(self.power_mw),
+            value(self.enforced_limit_mw),
+            value(self.default_limit_mw),
+            value(self.max_limit_mw),
+            u8::from(self.low_power_lock),
+            self.clock_event_reasons.map_or("-".into(), |n| n.to_string()),
             value(self.clock_mhz),
             value(self.util)
         ));
@@ -123,6 +133,18 @@ impl GpuReadings {
             }
         };
         result.power_mw = number("power")?;
+        result.enforced_limit_mw = number("limit")?;
+        result.default_limit_mw = number("defaultlimit")?;
+        result.max_limit_mw = number("maxlimit")?;
+        result.clock_event_reasons = match fields.get("clockreasons").copied() {
+            None | Some("-") => None,
+            Some(s) => Some(s.parse().map_err(|_| invalid())?),
+        };
+        result.low_power_lock = match fields.get("lowpower").copied() {
+            None | Some("0") => false,
+            Some("1") => true,
+            _ => return Err(invalid()),
+        };
         result.clock_mhz = number("clock")?;
         result.util = number("util")?;
         if result.util.is_some_and(|n| n > 100) {
@@ -175,6 +197,11 @@ mod tests {
         let gpu = GpuReadings {
             state: GpuState::On,
             power_mw: Some(12543),
+            enforced_limit_mw: Some(25000),
+            default_limit_mw: Some(115000),
+            max_limit_mw: Some(140000),
+            low_power_lock: true,
+            clock_event_reasons: Some(128),
             clock_mhz: Some(2100),
             vram: Some((800, 8188)),
             util: Some(17),
@@ -226,6 +253,8 @@ mod tests {
             "ok gpu state=on apps=%2Fbin%2Fx",
             "ok gpu state=on apps=bad%",
             "ok gpu state=on power=1 power=2",
+            "ok gpu state=on limit=bad",
+            "ok gpu state=on lowpower=2",
         ] {
             assert!(GpuReadings::parse(line).is_err(), "{line}");
         }

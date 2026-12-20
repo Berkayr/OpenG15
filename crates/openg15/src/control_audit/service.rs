@@ -17,6 +17,8 @@ struct FakeService {
     batt: String,
     fnlock: bool,
     gmode: bool,
+    dboost_available: bool,
+    dboost_on: bool,
     windows: bool,
     pending: bool,
     password: bool,
@@ -45,6 +47,8 @@ impl Default for FakeService {
             batt: "10s".into(),
             fnlock: false,
             gmode: false,
+            dboost_available: true,
+            dboost_on: false,
             windows: false,
             pending: false,
             password: false,
@@ -88,7 +92,7 @@ impl FakeService {
             match cmd {
                 Command::Caps => {
                     return format!(
-                        "ok caps health=1 charge={2} power={0} kbd={0} timeout={2} fnlock={2} gmode={0} acopts={1} battopts={1}{3}\n",
+                        "ok caps health=1 charge={2} power={0} kbd={0} timeout={2} fnlock={2} gmode={0} acopts={1} battopts={1}{3}{4}\n",
                         u8::from(!self.windows),
                         TIMEOUTS.join(","),
                         u8::from(!self.password),
@@ -96,6 +100,15 @@ impl FakeService {
                             " bioswhy=password"
                         } else {
                             ""
+                        },
+                        if self.windows || !self.dboost_available {
+                            String::new()
+                        } else {
+                            format!(
+                                " dboost=1 dbooston={} dboostactive={}",
+                                u8::from(self.dboost_on),
+                                u8::from(self.dboost_on && self.on_ac == Some(true))
+                            )
                         }
                     );
                 }
@@ -134,6 +147,12 @@ impl FakeService {
                     self.pending |= self.windows;
                 }
                 Command::GMode(on) => self.gmode = on,
+                Command::DynamicBoost(on) => {
+                    if self.windows || !self.dboost_available {
+                        return "err feature unavailable\n".into();
+                    }
+                    self.dboost_on = on;
+                }
             }
         } else if let Err(e) = self.data.execute(req) {
             return format!("err {e}\n");
@@ -237,6 +256,10 @@ impl Connection {
         service.fnlock = fnlock;
         service.windows = windows;
         *self.service.lock().unwrap() = service;
+    }
+
+    pub(super) fn remove_dboost(&self) {
+        self.service.lock().unwrap().dboost_available = false;
     }
 
     pub(super) fn set_ac(&self, on_ac: Option<bool>) {

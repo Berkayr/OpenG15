@@ -12,6 +12,7 @@ pub enum Command {
     Timeout(String, String),
     FnLock(bool),
     GMode(bool),
+    DynamicBoost(bool),
 }
 
 pub const TIMEOUTS: [&str; 8] = ["5s", "10s", "15s", "30s", "1m", "5m", "15m", "Never"];
@@ -64,6 +65,7 @@ impl Command {
             }
             ["fnlock", value] => Ok(Self::FnLock(boolean(value)?)),
             ["gmode", value] => Ok(Self::GMode(boolean(value)?)),
+            ["dboost", value] => Ok(Self::DynamicBoost(boolean(value)?)),
             _ => Err(invalid()),
         }
     }
@@ -85,6 +87,7 @@ impl Command {
             Self::Timeout(..) => "kbd-timeout",
             Self::FnLock(_) => "fnlock",
             Self::GMode(_) => "gmode",
+            Self::DynamicBoost(_) => "dboost",
         }
     }
 }
@@ -101,6 +104,7 @@ impl fmt::Display for Command {
             Self::Timeout(a, b) => write!(f, "kbd-timeout ac={a} batt={b}"),
             Self::FnLock(b) => write!(f, "fnlock {}", on(*b)),
             Self::GMode(b) => write!(f, "gmode {}", on(*b)),
+            Self::DynamicBoost(b) => write!(f, "dboost {}", on(*b)),
         }
     }
 }
@@ -258,6 +262,8 @@ mod tests {
             "fnlock off",
             "gmode on",
             "gmode off",
+            "dboost on",
+            "dboost off",
         ] {
             assert_eq!(Command::parse(line).unwrap().to_string(), line);
         }
@@ -272,6 +278,8 @@ mod tests {
             "kbd-timeout ac=../x batt=5s",
             "fnlock 1",
             "gmode on off",
+            "dboost on extra",
+            "dboost other.service",
         ] {
             assert!(Command::parse(line).is_err(), "{line}");
         }

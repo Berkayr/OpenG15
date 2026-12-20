@@ -458,15 +458,7 @@ impl Features {
             .is_some_and(|s| s.contains("[Standard]") || s == "Standard");
         let attr = |name| read(&self.attr(name, "current_value")).unwrap_or_else(|| "-".into());
 
-        let ac = fs::read_dir(self.root.join("sys/class/power_supply"))
-            .ok()
-            .into_iter()
-            .flatten()
-            .flatten()
-            .any(|e| {
-                read(&e.path().join("type")).as_deref() == Some("Mains")
-                    && number(&e.path().join("online")) == Some(1)
-            });
+        let ac = crate::linux::on_ac(&self.root).unwrap_or(false);
         format!(
             "ok info health={health} cycles={} capacity={} status={status} ac={} start={} stop={} standard={} pl1={} pl2={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={}",
             n(BAT, "cycle_count"),

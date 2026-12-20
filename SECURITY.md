@@ -13,7 +13,7 @@ GitHub, not in public issues.
   The installed systemd unit allows atomic replacements in these configuration directories.
 - The UI runs as the user and talks to the service through `/run/openg15/openg15d.sock`. The socket is
   writable by every local user, like `power-profiles-daemon`: any local user can change the fan mode
-  and fan options, create or delete custom fan modes, edit automatic switching rules, and change supported battery, CPU power and keyboard settings.
+  and fan options, create or delete custom fan modes, edit automatic switching rules, and change supported battery, CPU power and keyboard settings, including Dynamic Boost on Linux.
   Requests have a 256-byte line limit and a two-second read deadline. The service validates
   names, icons, curve points, mode IDs, rule counts, charge threshold ranges, power presets and firmware-supported timeout values before saving. Requests cannot specify
   filesystem paths.
@@ -25,7 +25,10 @@ GitHub, not in public issues.
   the computer; there is no network code.
 - The service never starts a shell. The only program it runs is `systemctl` with fixed arguments
   (`list-units --type=service --state=active` to warn about other fan controllers and
-  `is-active thermald.service`); no part of a request reaches a command line.
+  `is-active thermald.service`). On Linux it also checks the fixed `nvidia-powerd.service` unit
+  (`show --property=LoadState --value`, `is-active`, `is-enabled`) and runs `enable --now`,
+  `disable --now`, `enable`, `start` or `stop` on that unit only. Enablement is persisted by systemd,
+  and the service stops the enabled unit on battery. No request text reaches a command line.
 - On stop or error the firmware `balanced` profile, fan boost 0 and initial RAPL limits are restored.
 - On Windows, the service runs as LocalSystem and controls fans through the Dell AWCC WMI
   interface. It also writes six attributes via the native Dell `BIOSAttributeInterface.SetAttribute`

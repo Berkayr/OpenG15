@@ -224,6 +224,9 @@ fn show_service(ui: &AppWindow, data: &Configuration, r: Result<(Settings, Live)
     ui.set_cap_timeout(false);
     ui.set_cap_fnlock(false);
     ui.set_cap_gmode(false);
+    ui.set_cap_dboost(false);
+    ui.set_dboost_on(false);
+    ui.set_dboost_active(false);
     ui.set_pending_reboot(false);
     ui.set_package_watts("–".into());
     ui.set_bios_password_set(false);
@@ -248,11 +251,15 @@ fn demo_gpu() -> GpuReadings {
     GpuReadings {
         state: GpuState::On,
         power_mw: Some(18500),
+        enforced_limit_mw: Some(115000),
+        default_limit_mw: Some(115000),
+        max_limit_mw: Some(140000),
         clock_mhz: Some(1725),
         vram: Some((1240, 8188)),
         util: Some(24),
         apps: Some(vec!["blender".into(), "gamescope".into()]),
         apps_partial: false,
+        ..Default::default()
     }
 }
 
@@ -273,6 +280,22 @@ fn show_gpu_readings(ui: &AppWindow, gpu: &GpuReadings) {
             .map_or(String::new(), |mw| format!("{:.1}", f64::from(mw) / 1000.0))
             .into(),
     );
+    let limit_w = |mw: Option<u32>| -> SharedString {
+        mw.map_or(String::new(), |n| {
+            if n % 1000 == 0 {
+                (n / 1000).to_string()
+            } else {
+                format!("{:.1}", f64::from(n) / 1000.0)
+            }
+        })
+        .into()
+    };
+    ui.set_gpu_limit_w(limit_w(gpu.enforced_limit_mw));
+    ui.set_gpu_max_limit_w(limit_w(gpu.max_limit_mw.filter(|&max| {
+        gpu.enforced_limit_mw.is_some_and(|limit| max > limit)
+            && gpu.default_limit_mw.is_some_and(|default| max > default)
+    })));
+    ui.set_gpu_low_power_lock(gpu.low_power_lock);
     ui.set_gpu_clock_mhz(
         gpu.clock_mhz
             .map_or(String::new(), |n| n.to_string())
@@ -581,6 +604,7 @@ impl State {
                 ui.set_cap_timeout(true);
                 ui.set_cap_fnlock(true);
                 ui.set_cap_gmode(true);
+                ui.set_cap_dboost(!ui.get_windows_platform());
                 ui.set_battery_health("94".into());
                 ui.set_battery_cycles("126".into());
                 ui.set_battery_capacity("78".into());
@@ -615,6 +639,9 @@ impl State {
         ui.set_cap_timeout(has("timeout"));
         ui.set_cap_fnlock(has("fnlock"));
         ui.set_cap_gmode(has("gmode"));
+        ui.set_cap_dboost(!ui.get_windows_platform() && has("dboost"));
+        ui.set_dboost_on(has("dbooston"));
+        ui.set_dboost_active(has("dboostactive"));
         ui.set_on_ac_known(false);
         let Ok(line) = ask_line(&self.socket, Request::Feature(Command::Info)) else {
             return;
@@ -705,6 +732,10 @@ impl State {
                         ui.set_pending_reboot(true);
                     }
                     ui.set_fnlock(on);
+                }
+                Command::DynamicBoost(on) => {
+                    ui.set_dboost_on(on);
+                    ui.set_dboost_active(on);
                 }
                 Command::GMode(on) => {
                     self.demo_gmode = on;
@@ -1751,6 +1782,8 @@ mod tests {
         assert_eq!(ui.get_gpu_details_state(), 2);
         assert_eq!(ui.get_gpu_apps(), "blender, gamescope");
         assert_eq!(ui.get_gpu_power_w(), "18.5");
+        assert_eq!(ui.get_gpu_limit_w(), "115");
+        assert_eq!(ui.get_gpu_max_limit_w(), "140");
         ui.hide().unwrap();
         st.refresh_gpu(&ui);
         assert_eq!(ui.get_gpu_details_state(), 0);
@@ -1758,6 +1791,8 @@ mod tests {
         st.refresh_gpu(&ui);
         assert_eq!(ui.get_gpu_details_state(), 1);
         assert_eq!(ui.get_gpu_power_w(), "");
+        assert_eq!(ui.get_gpu_limit_w(), "");
+        assert!(!ui.get_gpu_low_power_lock());
         assert_eq!(ui.get_gpu_apps(), "");
         st.refresh_gpu(&ui);
         assert_eq!(ui.get_gpu_details_state(), 0);
@@ -2403,6 +2438,7 @@ mod tests {
                         ui.invoke_cancel_editor();
                     }
                     2 => {
+                        save(name, "dynamic-boost", theme);
                         ui.invoke_feature_command("power preset=max".into());
                         save(name, "max", theme);
                         ui.invoke_feature_command("power preset=balanced".into());
@@ -2514,6 +2550,16 @@ mod tests {
             ui.set_page(4);
             for (name, gpu) in [
                 ("gpu-awake", demo_gpu()),
+                (
+                    "gpu-low-power-lock",
+                    GpuReadings {
+                        enforced_limit_mw: Some(25000),
+                        power_mw: Some(24000),
+                        util: Some(94),
+                        low_power_lock: true,
+                        ..demo_gpu()
+                    },
+                ),
                 (
                     "gpu-telemetry-asleep",
                     GpuReadings {

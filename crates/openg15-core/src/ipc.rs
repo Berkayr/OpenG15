@@ -18,14 +18,17 @@
 //!   `rule-del app=NAME` removes it; `battery-rule on|off` sets the battery flag.
 //! - `caps` → `ok caps` with feature flags and supported timeout options.
 //!   `power=0 powerwhy=thermald|firmware` identifies external CPU power management.
+//!   Linux `dboost=1 dbooston=0|1 dboostactive=0|1` reports availability, enablement and activity.
 //! - `gpu` → `ok gpu state=none|sleep|unknown|on`; only `on` includes
-//!   `power` (mW), `clock` (MHz), `vram` (used/total MiB), `util` (%),
+//!   `power`, `limit` (enforced), `defaultlimit`, `maxlimit` (all mW),
+//!   `lowpower=0|1` (low-power lock warning), `clockreasons` (NVML event mask), `clock` (MHz), `vram` (used/total MiB), `util` (%),
 //!   `apps` (comma-separated escaped process names; empty = no apps, `-` = unavailable),
 //!   and `partial=0|1` (some apps omitted). Values `-` mean unavailable.
 //!   Commas in names are %2C, a literal `-` is %2D. Reply including LF ≤ MAX_REPLY_BYTES.
 //! - `info` → `ok info` with battery, power and keyboard readings; "-" means unknown.
 //! - `charge start=N stop=N` or `charge mode=standard`; `power preset=silent|balanced|max`.
 //! - `kbd level=0|1|2`; `kbd-timeout ac=V batt=V`; `fnlock on|off`; `gmode on|off`.
+//! - `dboost on|off` enables/disables NVIDIA Dynamic Boost on AC (Linux only).
 //! - Mutations return the ordinary `ok mode=...` settings reply.
 //! - Invalid commands return `err <reason>`.
 //!
@@ -338,7 +341,15 @@ pub fn request_line(socket: &std::path::Path, req: Request) -> std::io::Result<S
     use std::time::Duration;
 
     let mut stream = UnixStream::connect(socket)?;
-    stream.set_read_timeout(Some(Duration::from_secs(1)))?;
+    let timeout = if matches!(
+        req,
+        Request::Feature(crate::features::Command::DynamicBoost(_))
+    ) {
+        Duration::from_secs(30)
+    } else {
+        Duration::from_secs(1)
+    };
+    stream.set_read_timeout(Some(timeout))?;
     stream.set_write_timeout(Some(Duration::from_secs(1)))?;
     stream.write_all(format!("{req}\n").as_bytes())?;
     let mut line = String::new();

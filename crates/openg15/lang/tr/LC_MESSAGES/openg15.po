@@ -672,3 +672,24 @@ msgstr "Uygulama bildirilmedi"
 
 msgid "Some apps could not be listed."
 msgstr "Bazı uygulamalar listelenemedi."
+
+msgid "Inactive"
+msgstr "Etkin değil"
+
+msgid "Dynamic Boost on AC"
+msgstr "Prize bağlıyken Dynamic Boost"
+
+msgid "Allows higher GPU power on AC. Keeps the GPU awake while active."
+msgstr "Prize bağlıyken daha yüksek GPU gücü sağlar. Etkinken GPU’yu uyanık tutar."
+
+msgid "Power limit {0} W"
+msgstr "Güç sınırı {0} W"
+
+msgid "Power limit {0} W (up to {1} W with Dynamic Boost)"
+msgstr "Güç sınırı {0} W (Dynamic Boost ile {1} W’a kadar)"
+
+msgid "GPU power may be locked to laptop mode"
+msgstr "GPU gücü dizüstü moduna kilitlenmiş olabilir"
+
+msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
+msgstr "Düşük güçlü veya USB-C adaptörü GPU’yu sınırlıyor olabilir. Orijinal 240 W Dell adaptörünü yuvarlak güç girişinde kullanın."

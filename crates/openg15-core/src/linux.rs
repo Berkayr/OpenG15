@@ -11,6 +11,30 @@ use crate::profile::ThermalProfile;
 
 pub use crate::backend::{Reading, Snapshot};
 
+pub fn on_ac(root: &Path) -> Option<bool> {
+    let entries = fs::read_dir(root.join("sys/class/power_supply")).ok()?;
+    let mut offline = false;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let kind = read_trim(&path.join("type")).unwrap_or_default();
+        // UCSI reports system USB-C chargers separately from the barrel-port Mains supply.
+        let system_usb =
+            kind.starts_with("USB") && read_trim(&path.join("scope")).is_ok_and(|s| s == "System");
+        if kind != "Mains" && !system_usb {
+            continue;
+        }
+        match fs::read_to_string(path.join("online"))
+            .as_deref()
+            .map(str::trim)
+        {
+            Ok("1") => return Some(true),
+            Ok("0") => offline = true,
+            _ => {}
+        }
+    }
+    offline.then_some(false)
+}
+
 /// CPU package power from the RAPL energy counter (needs root to read).
 #[derive(Debug)]
 pub struct Rapl {

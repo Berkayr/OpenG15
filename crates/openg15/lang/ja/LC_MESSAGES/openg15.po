@@ -669,3 +669,24 @@ msgstr "報告されたアプリはありません"
 
 msgid "Some apps could not be listed."
 msgstr "一部のアプリを表示できませんでした。"
+
+msgid "Inactive"
+msgstr "停止中"
+
+msgid "Dynamic Boost on AC"
+msgstr "AC 電源接続時の Dynamic Boost"
+
+msgid "Allows higher GPU power on AC. Keeps the GPU awake while active."
+msgstr "AC 電源使用時に GPU の電力上限を引き上げます。動作中は GPU がスリープしません。"
+
+msgid "Power limit {0} W"
+msgstr "電力上限 {0} W"
+
+msgid "Power limit {0} W (up to {1} W with Dynamic Boost)"
+msgstr "電力上限 {0} W（Dynamic Boost で最大 {1} W）"
+
+msgid "GPU power may be locked to laptop mode"
+msgstr "GPU の電力がラップトップモードに固定されている可能性があります"
+
+msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
+msgstr "低出力または USB-C の電源アダプターが GPU を制限している可能性があります。丸型電源端子に純正の Dell 240 W アダプターを接続してください。"

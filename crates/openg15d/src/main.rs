@@ -15,6 +15,8 @@
 mod automatic;
 mod cli;
 mod conflict;
+#[cfg(target_os = "linux")]
+mod dboost;
 #[cfg(windows)]
 mod features_windows;
 mod firmware;
@@ -206,7 +208,12 @@ fn saved_features(state: &Path) -> Vec<Command> {
         .lines()
         .skip(1)
         .filter_map(|line| Command::parse(line).ok())
-        .filter(|command| !matches!(command, Command::Caps | Command::Info | Command::GMode(_)))
+        .filter(|command| {
+            !matches!(
+                command,
+                Command::Caps | Command::Info | Command::GMode(_) | Command::DynamicBoost(_)
+            )
+        })
         .collect()
 }
 
@@ -223,6 +230,9 @@ impl Shared {
     }
 
     fn feature_request(&mut self, command: Command) -> Result<String, String> {
+        if matches!(command, Command::DynamicBoost(_)) {
+            return Err("feature unavailable".into());
+        }
         #[cfg(not(windows))]
         if let Some(hardware) = &self.features {
             match command {
@@ -458,6 +468,18 @@ fn run(
     }
     #[cfg(not(windows))]
     let _feature_restore = FeatureRestore(shared.clone());
+    #[cfg(target_os = "linux")]
+    if !dry {
+        // Unit operations can wait for systemd jobs; keep them off the fan-control thread.
+        std::thread::spawn(|| {
+            while !STOP.load(Ordering::SeqCst) {
+                if let Err(e) = dboost::reconcile(Path::new("/")) {
+                    eprintln!("openg15d: Dynamic Boost: {e}");
+                }
+                std::thread::sleep(SCAN_INTERVAL);
+            }
+        });
+    }
     let _listener = if !cfg!(windows) || !dry {
         let shared = shared.clone();
         Some(transport::listen(socket, move |line| {

@@ -672,3 +672,24 @@ msgstr "Keine Apps gemeldet"
 
 msgid "Some apps could not be listed."
 msgstr "Einige Apps konnten nicht aufgelistet werden."
+
+msgid "Inactive"
+msgstr "Inaktiv"
+
+msgid "Dynamic Boost on AC"
+msgstr "Dynamic Boost im Netzbetrieb"
+
+msgid "Allows higher GPU power on AC. Keeps the GPU awake while active."
+msgstr "Ermöglicht höhere GPU-Leistung am Netz. Hält die GPU bei Aktivität wach."
+
+msgid "Power limit {0} W"
+msgstr "Leistungsgrenze {0} W"
+
+msgid "Power limit {0} W (up to {1} W with Dynamic Boost)"
+msgstr "Leistungsgrenze {0} W (bis zu {1} W mit Dynamic Boost)"
+
+msgid "GPU power may be locked to laptop mode"
+msgstr "GPU-Leistung möglicherweise auf Laptop-Modus begrenzt"
+
+msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
+msgstr "Ein schwaches oder USB-C-Netzteil kann die GPU begrenzen. Verwenden Sie das originale Dell-Netzteil mit 240 W am Rundsteckeranschluss."

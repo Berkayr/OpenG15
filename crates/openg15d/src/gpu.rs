@@ -18,6 +18,8 @@ mod linux {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::ptr;
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
 
     const SUCCESS: i32 = 0;
     type Device = *mut c_void;
@@ -25,6 +27,7 @@ mod linux {
     type Shutdown = unsafe extern "C" fn() -> i32;
     type Handle = unsafe extern "C" fn(*const libc::c_char, *mut Device) -> i32;
     type Value<T> = unsafe extern "C" fn(Device, *mut T) -> i32;
+    type Constraints = unsafe extern "C" fn(Device, *mut u32, *mut u32) -> i32;
     type Clock = unsafe extern "C" fn(Device, u32, *mut u32) -> i32;
     type Processes = unsafe extern "C" fn(Device, *mut u32, *mut ProcessInfo) -> i32;
 
@@ -191,6 +194,20 @@ mod linux {
                 .then_some(value)
         }
 
+        fn max_limit(&self) -> Option<u32> {
+            // SAFETY: this API writes minimum and maximum power limits in milliwatts.
+            let query: Constraints = unsafe {
+                self.library
+                    .symbol(c"nvmlDeviceGetPowerManagementLimitConstraints")
+            }?;
+            let (mut min, mut max) = (0, 0);
+            // SAFETY: both output slots are writable and the device belongs to this session.
+            let result = self
+                .power
+                .call(|| unsafe { query(self.device, &mut min, &mut max) })?;
+            (result == SUCCESS && max > 0 && min <= max).then_some(max)
+        }
+
         fn clock(&self) -> Option<u32> {
             // SAFETY: nvmlDeviceGetClockInfo has this signature; 0 is NVML_CLOCK_GRAPHICS.
             let query: Clock = unsafe { self.library.symbol(c"nvmlDeviceGetClockInfo") }?;
@@ -283,6 +300,16 @@ mod linux {
     ) -> Option<GpuReadings> {
         let session = Session::open(guard, bdf, load)?;
         let power_mw = session.value(c"nvmlDeviceGetPowerUsage");
+        let enforced_limit_mw = session
+            .value(c"nvmlDeviceGetEnforcedPowerLimit")
+            .filter(|&n| n > 0);
+        let default_limit_mw = session
+            .value(c"nvmlDeviceGetPowerManagementDefaultLimit")
+            .filter(|&n| n > 0);
+        let max_limit_mw = session.max_limit();
+        let clock_event_reasons = session
+            .value(c"nvmlDeviceGetCurrentClocksEventReasons")
+            .or_else(|| session.value(c"nvmlDeviceGetCurrentClocksThrottleReasons"));
         let clock_mhz = session.clock();
         // V2 reports driver-reserved memory separately, matching nvidia-smi's used field.
         let vram = session
@@ -308,11 +335,16 @@ mod linux {
         Some(GpuReadings {
             state: GpuState::On,
             power_mw,
+            enforced_limit_mw,
+            default_limit_mw,
+            max_limit_mw,
+            clock_event_reasons,
             clock_mhz,
             vram,
             util,
             apps,
             apps_partial,
+            ..Default::default()
         })
     }
 
@@ -361,8 +393,55 @@ mod linux {
         }
     }
 
+    #[derive(Default)]
+    struct LowPowerLock {
+        since: Option<Duration>,
+        last: Option<Duration>,
+    }
+
+    impl LowPowerLock {
+        fn update(&mut self, gpu: &GpuReadings, on_ac: Option<bool>, now: Duration) -> bool {
+            let on_ac = gpu.state == GpuState::On && on_ac == Some(true);
+            // Low draw is normal at idle, whereas a low enforced limit is an actual cap.
+            let loaded = on_ac && gpu.util.is_some_and(|util| util >= 50);
+            let below_half = |value: Option<u32>| {
+                value
+                    .zip(gpu.default_limit_mw)
+                    .is_some_and(|(mw, default)| mw > 0 && u64::from(mw) * 2 < u64::from(default))
+            };
+            let immediate = on_ac && below_half(gpu.enforced_limit_mw);
+            // NVML SW_POWER_CAP (0x4) and HW_POWER_BRAKE_SLOWDOWN (0x80).
+            let throttled = loaded
+                && below_half(gpu.power_mw)
+                && gpu.clock_event_reasons.is_some_and(|mask| mask & 0x84 != 0);
+            // Health polls every two seconds; gaps cannot establish continuous throttling.
+            if !throttled
+                || self
+                    .last
+                    .is_none_or(|last| now.saturating_sub(last) > Duration::from_secs(5))
+            {
+                self.since = None;
+            }
+            self.last = Some(now);
+            if !throttled {
+                return immediate;
+            }
+            let since = *self.since.get_or_insert(now);
+            immediate || now.saturating_sub(since) > Duration::from_secs(30)
+        }
+    }
+
     pub fn read() -> GpuReadings {
-        read_with(Path::new("/"), sample)
+        static START: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
+        static LOCK: Mutex<LowPowerLock> = Mutex::new(LowPowerLock {
+            since: None,
+            last: None,
+        });
+        let mut detector = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let root = Path::new("/");
+        let mut gpu = read_with(root, sample);
+        gpu.low_power_lock = detector.update(&gpu, crate::automatic::on_ac(root), START.elapsed());
+        gpu
     }
 
     #[cfg(test)]
@@ -418,6 +497,16 @@ mod linux {
                     b"nvmlShutdown" => fake_shutdown as Shutdown as *const (),
                     b"nvmlDeviceGetHandleByPciBusId_v2" => fake_handle as Handle as *const (),
                     b"nvmlDeviceGetPowerUsage" => fake_power as Value<u32> as *const (),
+                    b"nvmlDeviceGetEnforcedPowerLimit" => fake_enforced as Value<u32> as *const (),
+                    b"nvmlDeviceGetPowerManagementDefaultLimit" => {
+                        fake_default as Value<u32> as *const ()
+                    }
+                    b"nvmlDeviceGetPowerManagementLimitConstraints" => {
+                        fake_constraints as Constraints as *const ()
+                    }
+                    b"nvmlDeviceGetCurrentClocksEventReasons" => {
+                        fake_reasons as Value<u64> as *const ()
+                    }
                     b"nvmlDeviceGetClockInfo" => fake_clock as Clock as *const (),
                     b"nvmlDeviceGetMemoryInfo_v2" if self.memory_v2 => {
                         fake_memory_v2 as Value<MemoryV2> as *const ()
@@ -459,6 +548,29 @@ mod linux {
             record("power");
             // SAFETY: Session passes a writable u32.
             unsafe { *out = 18500 };
+            SUCCESS
+        }
+        unsafe extern "C" fn fake_enforced(_: Device, out: *mut u32) -> i32 {
+            record("enforced");
+            unsafe { *out = 115000 };
+            SUCCESS
+        }
+        unsafe extern "C" fn fake_default(_: Device, out: *mut u32) -> i32 {
+            record("default");
+            unsafe { *out = 115000 };
+            SUCCESS
+        }
+        unsafe extern "C" fn fake_constraints(_: Device, min: *mut u32, max: *mut u32) -> i32 {
+            record("constraints");
+            unsafe {
+                *min = 5000;
+                *max = 140000;
+            }
+            SUCCESS
+        }
+        unsafe extern "C" fn fake_reasons(_: Device, out: *mut u64) -> i32 {
+            record("reasons");
+            unsafe { *out = 0x4 };
             SUCCESS
         }
         unsafe extern "C" fn fake_clock(_: Device, domain: u32, out: *mut u32) -> i32 {
@@ -535,6 +647,54 @@ mod linux {
         }
 
         #[test]
+        fn low_power_lock_requires_ac_and_a_low_limit_or_continuous_throttling() {
+            let mut detector = LowPowerLock::default();
+            let mut gpu = GpuReadings {
+                state: GpuState::On,
+                util: Some(90),
+                default_limit_mw: Some(115000),
+                enforced_limit_mw: Some(25000),
+                power_mw: Some(25000),
+                ..Default::default()
+            };
+            let mut update = |gpu: &GpuReadings, ac, seconds| {
+                detector.update(gpu, ac, Duration::from_secs(seconds))
+            };
+            assert!(update(&gpu, Some(true), 0));
+            assert!(!update(&gpu, Some(false), 1));
+            assert!(!update(&gpu, None, 2));
+            gpu.util = Some(0);
+            assert!(update(&gpu, Some(true), 3)); // The reported cap is low even at idle.
+            gpu.enforced_limit_mw = Some(57500);
+            assert!(!update(&gpu, Some(true), 4)); // Exactly half is not below half.
+            gpu.enforced_limit_mw = Some(115000);
+            gpu.clock_event_reasons = Some(0x4);
+            for second in 5..=36 {
+                assert!(!update(&gpu, Some(true), second));
+            }
+            gpu.util = Some(90);
+            gpu.clock_event_reasons = None;
+            assert!(!update(&gpu, Some(true), 37));
+            for reason in [0x4, 0x80] {
+                gpu.clock_event_reasons = Some(reason);
+                let base = if reason == 0x4 { 40 } else { 100 };
+                for second in base..=base + 30 {
+                    assert!(!update(&gpu, Some(true), second));
+                }
+                assert!(update(&gpu, Some(true), base + 31));
+                assert!(!update(&gpu, Some(true), base + 40));
+            }
+            gpu.power_mw = Some(100000);
+            assert!(!update(&gpu, Some(true), 142));
+            gpu.power_mw = Some(25000);
+            gpu.state = GpuState::Sleep;
+            assert!(!update(&gpu, Some(true), 144));
+            gpu.state = GpuState::On;
+            gpu.default_limit_mw = None;
+            assert!(!update(&gpu, Some(true), 146));
+        }
+
+        #[test]
         fn fake_nvml_reads_all_fields_and_releases_session() {
             let tree = Tree::new();
             let status = tree.device("0000:01:00.0", "active");
@@ -556,11 +716,16 @@ mod linux {
                 GpuReadings {
                     state: GpuState::On,
                     power_mw: Some(18500),
+                    enforced_limit_mw: Some(115000),
+                    default_limit_mw: Some(115000),
+                    max_limit_mw: Some(140000),
+                    clock_event_reasons: Some(4),
                     clock_mhz: Some(1725),
                     vram: Some((1240, 8188)),
                     util: Some(24),
                     apps: Some(vec!["blender".into(), "gamescope".into()]),
-                    apps_partial: false
+                    apps_partial: false,
+                    ..Default::default()
                 }
             );
             assert_eq!(
@@ -570,6 +735,10 @@ mod linux {
                     "init",
                     "handle",
                     "power",
+                    "enforced",
+                    "default",
+                    "constraints",
+                    "reasons",
                     "clock",
                     "memory_v2",
                     "util",

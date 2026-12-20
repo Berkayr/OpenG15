@@ -46,25 +46,7 @@ pub fn scan_processes(root: &Path) -> Vec<ProcInfo> {
 }
 
 #[cfg(not(windows))]
-pub fn on_ac(root: &Path) -> Option<bool> {
-    let entries = fs::read_dir(root.join("sys/class/power_supply")).ok()?;
-    let mut offline = false;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !fs::read_to_string(path.join("type")).is_ok_and(|v| v.trim() == "Mains") {
-            continue;
-        }
-        match fs::read_to_string(path.join("online"))
-            .as_deref()
-            .map(str::trim)
-        {
-            Ok("1") => return Some(true),
-            Ok("0") => offline = true,
-            _ => {}
-        }
-    }
-    offline.then_some(false)
-}
+pub use openg15_core::linux::on_ac;
 
 pub struct Selection {
     pub active: u8,
@@ -155,6 +137,13 @@ mod tests {
         assert_eq!(decide(), (2, "app:steam-game".into()));
         fs::remove_file(root.0.join("proc/2/cmdline")).unwrap();
         assert_eq!(decide(), (4, "battery".into()));
+        root.write("sys/class/power_supply/usb/type", "USB\n");
+        root.write("sys/class/power_supply/usb/scope", "Device\n");
+        root.write("sys/class/power_supply/usb/online", "1\n");
+        assert_eq!(on_ac(&root.0), Some(false));
+        root.write("sys/class/power_supply/usb/scope", "System\n");
+        assert_eq!(on_ac(&root.0), Some(true));
+        fs::remove_dir_all(root.0.join("sys/class/power_supply/usb")).unwrap();
         root.write("sys/class/power_supply/AC2/type", "Mains\n");
         root.write("sys/class/power_supply/AC2/online", "1\n");
         assert_eq!(decide(), (1, String::new()));

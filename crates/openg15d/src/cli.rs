@@ -82,9 +82,23 @@ fn format_gpu(gpu: &GpuReadings) -> String {
             } else {
                 ""
             };
-            format!(
+            let mut text = format!(
                 "GPU power: {power}\nGPU core clock: {clock}\nGPU VRAM: {vram}\nGPU utilisation: {util}\nGPU apps: {apps}{partial}\n"
-            )
+            );
+            if let Some(limit) = gpu.enforced_limit_mw {
+                text.push_str(&format!(
+                    "GPU power limit: {:.1} W",
+                    f64::from(limit) / 1000.0
+                ));
+                if let Some(max) = gpu.max_limit_mw {
+                    text.push_str(&format!(" (maximum {:.1} W)", f64::from(max) / 1000.0));
+                }
+                text.push('\n');
+            }
+            if gpu.low_power_lock {
+                text.push_str("GPU power may be locked to laptop mode. Use the original 240 W Dell adapter on the barrel port.\n");
+            }
+            text
         }
     }
 }

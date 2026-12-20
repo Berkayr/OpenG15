@@ -655,6 +655,9 @@ export component AppWindow inherits Window {
     in property <bool> cap-timeout;
     in property <bool> cap-fnlock;
     in property <bool> cap-gmode;
+    in property <bool> cap-dboost;
+    in property <bool> dboost-on;
+    in property <bool> dboost-active;
     in property <string> battery-health: "–";
     in property <string> battery-cycles: "–";
     in property <string> battery-capacity: "–";
@@ -669,6 +672,9 @@ export component AppWindow inherits Window {
     in property <[string]> sensor-lines;
     in property <int> gpu-details-state;
     in property <string> gpu-power-w;
+    in property <string> gpu-limit-w;
+    in property <string> gpu-max-limit-w;
+    in property <bool> gpu-low-power-lock;
     in property <string> gpu-clock-mhz;
     in property <string> gpu-vram;
     in property <float> gpu-vram-frac;
@@ -1321,6 +1327,12 @@ export component AppWindow inherits Window {
                     }
                     Text { text: root.power-preset == 0 ? @tr("Limits sustained CPU power to 55 W for quieter operation.") : root.power-preset == 1 ? @tr("Uses the firmware's original sustained CPU power limit.") : @tr("Allows up to 115 W sustained CPU power, within firmware limits."); color: Theme.muted; wrap: word-wrap; }
                 }
+                if root.service-ok && !root.windows-platform && root.cap-dboost: Card {
+                    vertical-stretch: 0;
+                    title: @tr("GPU power");
+                    note: root.dboost-active ? @tr("Active") : @tr("Inactive");
+                    Option { title: @tr("Dynamic Boost on AC"); detail: @tr("Allows higher GPU power on AC. Keeps the GPU awake while active."); on: root.dboost-on; toggled => { root.feature-command(root.dboost-on ? "dboost off" : "dboost on"); } }
+                }
                 if root.service-ok && root.cap-gmode: Card {
                     vertical-stretch: 0; title: @tr("G-Mode");
                     Text { text: @tr("Gaming mode with fans at 100%. Turn off to return to your previous mode."); color: Theme.muted; wrap: word-wrap; }
@@ -1350,6 +1362,15 @@ export component AppWindow inherits Window {
                             Stat { label: @tr("VRAM"); value: root.gpu-vram == "" ? @tr("–") : root.gpu-vram; unit: root.gpu-vram == "" ? "" : @tr("MiB"); fraction: root.gpu-vram-frac; bar: Theme.gpu; }
                             Stat { label: @tr("GPU utilisation"); value: root.gpu-util == "" ? @tr("–") : root.gpu-util; unit: root.gpu-util == "" ? "" : "%"; fraction: root.gpu-util.to-float() / 100; bar: Theme.gpu; }
                         }
+                    }
+                    if root.gpu-details-state == 2 && root.gpu-limit-w != "": Text {
+                        text: root.gpu-max-limit-w == "" ? @tr("Power limit {0} W", root.gpu-limit-w) : @tr("Power limit {0} W (up to {1} W with Dynamic Boost)", root.gpu-limit-w, root.gpu-max-limit-w);
+                        color: Theme.muted; wrap: word-wrap;
+                    }
+                    if root.gpu-details-state == 2 && root.gpu-low-power-lock: VerticalLayout {
+                        spacing: 5px;
+                        Text { text: @tr("GPU power may be locked to laptop mode"); color: #d9822b; font-weight: 650; wrap: word-wrap; }
+                        Text { text: @tr("A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."); color: Theme.text; wrap: word-wrap; }
                     }
                     if root.gpu-details-state == 2: VerticalLayout {
                         spacing: 5px;

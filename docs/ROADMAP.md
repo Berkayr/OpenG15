@@ -15,7 +15,9 @@ Nothing here is promised; order may change.
 - Warning when another fan controller (AWCC, tcc-g15, NBFC, …) is running; settings the firmware resets
   (sleep, display off) are re-applied.
 - Linux: NVIDIA GPU power, core clock, VRAM, utilisation and compute/graphics process names in Health,
-  queried through NVML only while the GPU is runtime-active.
+  queried through NVML only while the GPU is runtime-active. Health also shows enforced and maximum
+  power limits and detects the low-power "laptop mode" GPU lock (Dell KB 000215120).
+- Linux: NVIDIA Dynamic Boost toggle on AC power, automatically suspending the power daemon on battery.
 - Linux: battery health, charge limit, keyboard light and timeouts, Fn Lock, CPU power presets (where
   neither thermald nor the firmware owns the limits).
 - Windows 10/11: AWCC WMI backend (no driver), Windows service, battery health; charge limit, keyboard
@@ -37,8 +39,6 @@ Nothing here is promised; order may change.
 | GPU overclock preset with a stability test first | core +150 / memory +1500 MHz: 30.3 → 32.0 TFLOPS, 227 → 249 GB/s, Blender OptiX 3245 → 3439, no errors |
 | CPU long-term power limit (PL1, RAPL) | PL1 85 W: same work, less heat (5.61 → 5.99 GFLOPS/W); 55 W quiet preset |
 | Windows CPU frequency cap | `PROCFREQMAX` 4500 MHz: CPU 57 W / 83 °C → 36 W / 71 °C, no difference in games |
-| NVIDIA Dynamic Boost toggle | GPU limit 115 → 140 W when `nvidia-powerd` runs |
-| Detect the "laptop mode" GPU power lock | warn when the GPU is stuck at 25–30 W (Dell KB 000215120) |
 
 ## Later: care and health
 - Thermal paste health check: same load once a month, °C per W trend, "time to clean / repaste".

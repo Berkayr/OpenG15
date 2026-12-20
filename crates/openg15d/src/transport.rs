@@ -18,6 +18,30 @@ pub(super) fn serve(line: &str, shared: &Mutex<Shared>) -> String {
         if req == Request::Gpu {
             return Ok(crate::gpu::read().reply());
         }
+        #[cfg(target_os = "linux")]
+        if let Request::Feature(command) = &req {
+            use openg15_core::features::Command;
+            if matches!(command, Command::Caps | Command::DynamicBoost(_)) {
+                let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
+                let supported = sh.features.is_some();
+                let root = std::path::Path::new("/");
+                if let Command::DynamicBoost(on) = command {
+                    if !supported {
+                        return Err("feature unavailable".into());
+                    }
+                    drop(sh);
+                    crate::dboost::set(root, *on)?;
+                    let sh = shared.lock().unwrap_or_else(|e| e.into_inner());
+                    return Ok(ipc::reply(sh.data.settings, &sh.live));
+                }
+                let mut caps = sh.request(req)?;
+                drop(sh);
+                if supported {
+                    caps.push_str(&crate::dboost::caps(root));
+                }
+                return Ok(caps);
+            }
+        }
         #[cfg(windows)]
         if let Request::Feature(command) = &req
             && command.bios_write()
