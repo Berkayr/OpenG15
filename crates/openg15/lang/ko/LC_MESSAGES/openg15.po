@@ -579,3 +579,6 @@ msgstr "곡선 지점 {0}"
 
 msgid "Mode"
 msgstr "모드"
+
+msgid "BIOS settings are locked by a BIOS password."
+msgstr "BIOS 설정이 BIOS 암호로 잠겨 있습니다."

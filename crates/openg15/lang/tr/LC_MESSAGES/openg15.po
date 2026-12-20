@@ -582,3 +582,6 @@ msgstr "Eğri noktası {0}"
 
 msgid "Mode"
 msgstr "Mod"
+
+msgid "BIOS settings are locked by a BIOS password."
+msgstr "BIOS ayarları bir BIOS parolasıyla kilitlenmiş."

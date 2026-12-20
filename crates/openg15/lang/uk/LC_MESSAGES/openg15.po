@@ -579,3 +579,6 @@ msgstr "Точка кривої {0}"
 
 msgid "Mode"
 msgstr "Режим"
+
+msgid "BIOS settings are locked by a BIOS password."
+msgstr "Налаштування BIOS заблоковано паролем BIOS."

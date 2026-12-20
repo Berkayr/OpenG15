@@ -582,3 +582,6 @@ msgstr "Punkt krzywej {0}"
 
 msgid "Mode"
 msgstr "Tryb"
+
+msgid "BIOS settings are locked by a BIOS password."
+msgstr "Ustawienia BIOS-u są zablokowane hasłem BIOS-u."

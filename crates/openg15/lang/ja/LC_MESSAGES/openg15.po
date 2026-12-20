@@ -579,3 +579,6 @@ msgstr "カーブの点 {0}"
 
 msgid "Mode"
 msgstr "モード"
+
+msgid "BIOS settings are locked by a BIOS password."
+msgstr "BIOS の設定は BIOS パスワードでロックされています。"

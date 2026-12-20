@@ -579,3 +579,6 @@ msgstr "Punto della curva {0}"
 
 msgid "Mode"
 msgstr "Modalità"
+
+msgid "BIOS settings are locked by a BIOS password."
+msgstr "Le impostazioni del BIOS sono bloccate da una password del BIOS."

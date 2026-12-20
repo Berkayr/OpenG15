@@ -465,6 +465,7 @@ impl State {
         let has = |key| caps.get(key) == Some(&"1");
         ui.set_cap_health(has("health"));
         ui.set_cap_charge(has("charge"));
+        ui.set_bios_password_set(caps.get("bioswhy") == Some(&"password"));
         ui.set_cap_power(has("power"));
         ui.set_power_managed_by_thermald(caps.get("powerwhy") == Some(&"thermald"));
         ui.set_power_managed_by_firmware(caps.get("powerwhy") == Some(&"firmware"));
@@ -2130,6 +2131,15 @@ mod tests {
                         ui.invoke_feature_command("kbd level=1".into());
                         ui.invoke_feature_command("fnlock on".into());
                         save(name, "restart-required", theme);
+                        ui.set_cap_kbd(false);
+                        ui.set_timeout_ac("1m".into());
+                        ui.set_timeout_batt("1m".into());
+                        ui.window().set_size(slint::PhysicalSize::new(900, 600));
+                        save(name, "windows-900x600", theme);
+                        ui.window().set_size(slint::PhysicalSize::new(1100, 760));
+                        ui.set_cap_kbd(true);
+                        ui.set_timeout_ac("30s".into());
+                        ui.set_timeout_batt("10s".into());
                         ui.invoke_feature_command("fnlock off".into());
                         ui.set_pending_reboot(false);
                     }
@@ -2255,9 +2265,7 @@ mod tests {
             }
         }
         ui.set_page(4);
-        ui.set_cap_charge(false);
         save("health", "windows-900x600", "dark");
-        ui.set_cap_charge(true);
         ui.set_page(2);
         ui.set_cap_power(false);
         ui.set_power_managed_by_thermald(true);

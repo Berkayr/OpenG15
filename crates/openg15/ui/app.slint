@@ -638,6 +638,7 @@ export component AppWindow inherits Window {
     callback validate-rule(string);
     in property <bool> cap-health;
     in property <bool> cap-charge;
+    in property <bool> bios-password-set;
     in property <bool> cap-power;
     in property <bool> power-managed-by-thermald;
     in property <bool> power-managed-by-firmware;
@@ -1261,6 +1262,7 @@ export component AppWindow inherits Window {
                     Text { text: root.battery-health == "–" ? @tr("Battery health is unavailable") : root.battery-health.to-float() >= 80 ? @tr("Battery health is good") : @tr("Battery capacity has declined"); color: Theme.text; }
                     Text { text: (!root.on-ac-known ? @tr("Unknown") : root.on-ac ? @tr("AC connected") : @tr("On battery")) + " · " + (root.battery-status == 1 ? @tr("Charging") : root.battery-status == 2 ? @tr("Discharging") : root.battery-status == 3 ? @tr("Full") : root.battery-status == 4 ? @tr("Not charging") : @tr("Unknown")); color: Theme.muted; }
                 }
+                if root.bios-password-set: Text { text: @tr("BIOS settings are locked by a BIOS password."); color: Theme.muted; wrap: word-wrap; }
                 if root.cap-charge: Card {
                     vertical-stretch: 0; title: @tr("Charge limit");
                     Choices {
@@ -1292,7 +1294,8 @@ export component AppWindow inherits Window {
                 visible: root.page == 5;
                 page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 18px;
                 Text { text: @tr("Keyboard lights"); font-size: 22px; font-weight: 700; color: Theme.text; }
-                if !root.cap-kbd && !root.cap-timeout && !root.cap-fnlock: Text { text: @tr("Keyboard controls are unavailable on this machine."); color: Theme.muted; }
+                if !root.bios-password-set && !root.cap-kbd && !root.cap-timeout && !root.cap-fnlock: Text { text: @tr("Keyboard controls are unavailable on this machine."); color: Theme.muted; }
+                if root.bios-password-set: Text { text: @tr("BIOS settings are locked by a BIOS password."); color: Theme.muted; wrap: word-wrap; }
                 if root.cap-kbd: Card {
                     vertical-stretch: 0; title: @tr("Brightness");
                     Text { text: @tr("This model has a single white lighting zone."); color: Theme.muted; }

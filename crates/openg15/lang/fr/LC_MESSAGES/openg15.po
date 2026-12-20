@@ -579,3 +579,6 @@ msgstr "Point de courbe {0}"
 
 msgid "Mode"
 msgstr "Mode"
+
+msgid "BIOS settings are locked by a BIOS password."
+msgstr "Les paramètres du BIOS sont verrouillés par un mot de passe BIOS."

@@ -582,3 +582,6 @@ msgstr "Kurvenpunkt {0}"
 
 msgid "Mode"
 msgstr "Modus"
+
+msgid "BIOS settings are locked by a BIOS password."
+msgstr "Die BIOS-Einstellungen sind durch ein BIOS-Passwort gesperrt."

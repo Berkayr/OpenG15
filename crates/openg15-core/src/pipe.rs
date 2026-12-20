@@ -12,9 +12,18 @@ use windows::Win32::Storage::FileSystem::*;
 use windows::Win32::System::{IO::*, Pipes::*, Threading::*};
 use windows::core::{PCWSTR, w};
 
-use crate::ipc::{MAX_LINE_BYTES as LIMIT, MAX_REPLY_BYTES};
+use crate::ipc::{MAX_LINE_BYTES as LIMIT, MAX_REPLY_BYTES, Request};
 
 pub const TIMEOUT: Duration = Duration::from_secs(2);
+
+// BIOS transactions may include several synchronous WMI operations and rollback.
+fn reply_deadline(line: &str, deadline: Instant) -> Instant {
+    if matches!(Request::parse(line), Ok(Request::Feature(command)) if command.bios_write()) {
+        Instant::now() + Duration::from_secs(30)
+    } else {
+        deadline
+    }
+}
 
 fn invalid_line() -> io::Error {
     io::Error::new(
@@ -137,7 +146,7 @@ pub fn request(path: &Path, line: &str) -> io::Result<String> {
     };
     let handle = HANDLE(pipe.as_raw_handle());
     write_line(handle, line, deadline, LIMIT)?;
-    read_line(handle, deadline, MAX_REPLY_BYTES)
+    read_line(handle, reply_deadline(line, deadline), MAX_REPLY_BYTES)
 }
 
 pub struct Server(OwnedHandle);
@@ -195,10 +204,11 @@ impl Server {
         let result = connected.and_then(|_| {
             let deadline = Instant::now() + TIMEOUT;
             let line = read_line(handle, deadline, LIMIT)?;
+            let deadline = reply_deadline(&line, deadline);
             let reply = answer(&line);
             write_line(handle, &reply, deadline, MAX_REPLY_BYTES)?;
             // Wait for the client to close so disconnect cannot discard an unread reply.
-            let _ = read(handle, &mut [0], deadline);
+            let _ = read(handle, &mut [0], deadline.min(Instant::now() + TIMEOUT));
             Ok(())
         });
         // SAFETY: all overlapped operations have completed; the handle can serve another client.
@@ -220,6 +230,29 @@ mod tests {
             r"\\.\pipe\openg15-test-{}-{suffix}",
             std::process::id()
         ))
+    }
+
+    #[test]
+    fn only_bios_writes_extend_the_reply_deadline() {
+        let now = Instant::now();
+        let deadline = now + TIMEOUT;
+        for line in [
+            "caps\n",
+            "info\n",
+            "get\n",
+            "kbd level=2\n",
+            "charge start=95 stop=99\n",
+        ] {
+            assert_eq!(reply_deadline(line, deadline), deadline);
+        }
+        for line in [
+            "charge mode=standard\n",
+            "charge start=50 stop=60\n",
+            "kbd-timeout ac=5s batt=Never\n",
+            "fnlock on\n",
+        ] {
+            assert!(reply_deadline(line, deadline) >= now + Duration::from_secs(30));
+        }
     }
 
     #[test]

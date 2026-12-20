@@ -24,6 +24,14 @@ GitHub, not in public issues.
   `is-active thermald.service`); no part of a request reaches a command line.
 - On stop or error the firmware `balanced` profile, fan boost 0 and initial RAPL limits are restored.
 - On Windows, the service runs as LocalSystem and controls fans through the Dell AWCC WMI
-  interface. The local-only named pipe `\\.\pipe\openg15d` grants authenticated users equivalent
-  IPC access, with the same request limit and read deadline. Settings, custom modes and rules
+  interface. It also writes six attributes via the native Dell `BIOSAttributeInterface.SetAttribute`
+  method: `PrimaryBattChargeCfg`, `CustomChargeStart`, `CustomChargeStop`,
+  `KbdBacklightTimeoutAc`, `KbdBacklightTimeoutBatt` and `FnLock`. The service checks that both Admin
+  and System BIOS passwords are unset and validates writes against a successful BIOS snapshot at most
+  60 seconds old. It refreshes the snapshot after writes and every five minutes, and never requests
+  or stores passwords. Values must match the service's bounded request vocabulary and the firmware's
+  reported options and integer bounds. Multi-attribute writes attempt to restore completed changes
+  in reverse order on failure. The local-only named pipe `\\.\pipe\openg15d` grants authenticated users equivalent
+  IPC access, with the same request limit and read deadline. BIOS write replies have a 30-second
+  deadline to allow for synchronous WMI operations. Settings, custom modes and rules
   are stored in the administrator-protected `C:\ProgramData\OpenG15` directory.

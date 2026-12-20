@@ -16,6 +16,9 @@ struct FakeService {
     batt: String,
     fnlock: bool,
     gmode: bool,
+    windows: bool,
+    pending: bool,
+    password: bool,
 }
 
 impl Default for FakeService {
@@ -39,6 +42,9 @@ impl Default for FakeService {
             batt: "10s".into(),
             fnlock: false,
             gmode: false,
+            windows: false,
+            pending: false,
+            password: false,
         }
     }
 }
@@ -57,14 +63,20 @@ impl FakeService {
             match cmd {
                 Command::Caps => {
                     return format!(
-                        "ok caps health=1 charge=1 power=1 kbd=1 timeout=1 fnlock=1 gmode=1 acopts={} battopts={}\n",
+                        "ok caps health=1 charge={2} power={0} kbd={0} timeout={2} fnlock={2} gmode={0} acopts={1} battopts={1}{3}\n",
+                        u8::from(!self.windows),
                         TIMEOUTS.join(","),
-                        TIMEOUTS.join(",")
+                        u8::from(!self.password),
+                        if self.password {
+                            " bioswhy=password"
+                        } else {
+                            ""
+                        }
                     );
                 }
                 Command::Info => {
                     return format!(
-                        "ok info health=94 cycles=126 capacity=78 ac=1 start={} stop={} standard={} pl1=85000000 pl2=191000000 watts=38 preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending=0\n",
+                        "ok info health=94 cycles=126 capacity=78 ac=1 start={} stop={} standard={} pl1=85000000 pl2=191000000 watts=38 preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={}\n",
                         self.charge.0,
                         self.charge.1,
                         u8::from(self.charge.2),
@@ -72,18 +84,29 @@ impl FakeService {
                         self.level,
                         self.ac,
                         self.batt,
-                        if self.fnlock { "Enabled" } else { "Disabled" }
+                        if self.fnlock { "Enabled" } else { "Disabled" },
+                        u8::from(self.pending)
                     );
+                }
+                command if self.password && command.bios_write() => {
+                    return "err BIOS password state prevents writes\n".into();
                 }
                 Command::Charge(start, stop) => self.charge = (start, stop, false),
                 Command::Standard => self.charge.2 = true,
+                Command::Power(_) | Command::Keyboard(_) | Command::GMode(_) if self.windows => {
+                    return "err feature unavailable\n".into();
+                }
                 Command::Power(n) => self.preset = n,
                 Command::Keyboard(n) => self.level = n,
                 Command::Timeout(ac, batt) => {
                     self.ac = ac;
                     self.batt = batt;
+                    self.pending |= self.windows;
                 }
-                Command::FnLock(on) => self.fnlock = on,
+                Command::FnLock(on) => {
+                    self.fnlock = on;
+                    self.pending |= self.windows;
+                }
                 Command::GMode(on) => self.gmode = on,
             }
         } else if let Err(e) = self.data.execute(req) {
@@ -173,13 +196,25 @@ impl Connection {
         }
     }
 
-    pub(super) fn reset(&self, smart: bool, gmode: bool, fnlock: bool, battery: bool) {
+    pub(super) fn reset(
+        &self,
+        smart: bool,
+        gmode: bool,
+        fnlock: bool,
+        battery: bool,
+        windows: bool,
+    ) {
         let mut service = FakeService::default();
         service.data.settings.auto = smart;
         service.data.battery = battery;
         service.gmode = gmode;
         service.fnlock = fnlock;
+        service.windows = windows;
         *self.service.lock().unwrap() = service;
+    }
+
+    pub(super) fn lock_bios(&self) {
+        self.service.lock().unwrap().password = true;
     }
 
     pub(super) fn take_lines(&self) -> Vec<String> {

@@ -4,7 +4,7 @@
 
 <h1 align="center">OpenG15</h1>
 
-<p align="center">A light, open control center for Dell G15 laptops on Linux: quiet fan curves, one-click modes and automatic switching.</p>
+<p align="center">A light, open control center for Dell G15 laptops on Linux and Windows: quiet fan curves, one-click modes and automatic switching.</p>
 
 <p align="center">
   <a href="https://github.com/Berkayr/OpenG15/actions/workflows/ci.yml"><img src="https://github.com/Berkayr/OpenG15/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -60,8 +60,10 @@ This installs the `OpenG15` service and a Start Menu shortcut. The installer sto
 Command Center or tcc-g15 is running; close or uninstall them first. `.\uninstall.ps1` removes
 everything again (`-Purge` also removes saved settings and rules from `C:\ProgramData\OpenG15`).
 On Windows, OpenG15 talks to the same Dell firmware interface (AWCC WMI) that Alienware Command
-Center uses; no driver is installed. Charge limits, CPU power presets and keyboard light settings
-are Linux-only for now and are hidden on Windows.
+Center uses; no driver is installed. The service also uses Dell's native agentless BIOS WMI interface for charge limits,
+keyboard backlight timeouts and Fn Lock. These controls require the corresponding firmware
+attributes and no Admin or System BIOS password. CPU power presets and live keyboard brightness
+remain Linux-only.
 
 ## What it does
 
@@ -74,10 +76,11 @@ are Linux-only for now and are hidden on Windows.
 - **Automatic switching.** Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS → Render / 3D;
   Steam games and gamescope → Gaming; unplugged → Battery. Your choice comes back 15 seconds after
   they close. See [Rules](#rules).
-- **Battery care (Linux).** Battery health and charge cycles, plus a charge limit (50–60 %,
-  75–80 % or a custom range) so a laptop that lives on the desk does not sit at 100 %. Battery
-  health is shown on Windows too.
-- **Keyboard light and Fn Lock (Linux).** Brightness, separate timeouts on AC and on battery, Fn Lock.
+- **Battery care.** Battery health and charge cycles, plus a charge limit (50–60 %,
+  75–80 %, a custom range or full charge) on Linux and Windows with supported firmware.
+- **Keyboard light and Fn Lock.** Set separate backlight timeouts on AC and on battery, and Fn Lock
+  on Linux and Windows with supported firmware. Live brightness control is available on Linux.
+  Windows timeout and Fn Lock changes show a restart-required note until the service restarts.
 - **G-Mode.** One click (or the tray) for full fan speed; turn it off to return to your mode.
 - **Honest readings.** A sleeping NVIDIA GPU is shown as *asleep*, not as the 30 °C placeholder the
   firmware reports, and OpenG15 never wakes it just to read a number.
@@ -101,17 +104,22 @@ app wins, then battery, then your own choice. A custom file replaces the built-i
 |---|---|
 | Dell G15 5530 | tested |
 | Other Dell G15 / G16 with the `alienware-wmi` thermal interface | untested, please send a [hardware report](https://github.com/Berkayr/OpenG15/issues/new?template=hardware_report.yml) |
-| Dell G15 5530 on Windows 11 | tested (fan modes, custom modes, rules, tray, battery health) |
+| Dell G15 5530 on Windows 11 | tested (fan modes, custom modes, rules, tray, battery health, charge limit, keyboard timeouts, Fn Lock) |
 
 Requirements: Linux kernel with `alienware-wmi` thermal support (`ls /sys/class/platform-profile/`
 shows a profile and `openg15d status` lists fans), systemd. Windows: the Dell AWCC WMI interface
-(`openg15d.exe status` in an administrator PowerShell lists fans).
+(`openg15d.exe status` in an administrator PowerShell lists fans). BIOS controls also require
+`root\dcim\sysman\biosattributes` and a confirmed unset Admin and System password in
+`root\dcim\sysman\wmisecurity`.
 
 ## Privacy and security
 
 Nothing leaves your computer; there is no network code. The background service runs as root because
-fan control files are root-only; it writes only the thermal profile, the fan boost and its own
-settings file. The window runs as you and talks to the service through a local socket. Details in
+fan control files are root-only. On Windows it runs as LocalSystem. In addition to fan controls
+and configuration, it writes the supported battery and keyboard settings (and CPU power limits on
+Linux). Windows BIOS writes are limited to `PrimaryBattChargeCfg`, `CustomChargeStart`,
+`CustomChargeStop`, `KbdBacklightTimeoutAc`, `KbdBacklightTimeoutBatt` and `FnLock`. The window
+runs as you and talks to the service through a local socket or named pipe. Details in
 [SECURITY.md](SECURITY.md).
 
 ## System tray

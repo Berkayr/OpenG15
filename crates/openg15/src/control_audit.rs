@@ -19,18 +19,28 @@ enum View {
     Health,
     Keyboard,
     FnLock,
+    WindowsHealth,
+    WindowsKeyboard,
+    WindowsFnLock,
     Settings,
 }
 
 impl View {
+    fn windows(self) -> bool {
+        matches!(
+            self,
+            Self::WindowsHealth | Self::WindowsKeyboard | Self::WindowsFnLock
+        )
+    }
+
     fn page(self) -> i32 {
         match self {
             Self::Home => 0,
             Self::Fans | Self::NewMode | Self::EditMode => 1,
             Self::Performance | Self::GMode => 2,
             Self::Auto | Self::Manual | Self::Rule => 3,
-            Self::Health => 4,
-            Self::Keyboard | Self::FnLock => 5,
+            Self::Health | Self::WindowsHealth => 4,
+            Self::Keyboard | Self::FnLock | Self::WindowsKeyboard | Self::WindowsFnLock => 5,
             Self::Settings => 6,
         }
     }
@@ -53,8 +63,9 @@ impl Fixture {
         connection.reset(
             view != View::Manual,
             view == View::GMode,
-            view == View::FnLock,
+            matches!(view, View::FnLock | View::WindowsFnLock),
             view != View::Manual,
+            view.windows(),
         );
         let ui = AppWindow::new().unwrap();
         // Fit every page control in the viewport. Dropdowns are scrolled separately.
@@ -441,6 +452,16 @@ fn check_action(
     slint::platform::update_timers_and_animations();
     let lines = connection.take_lines();
     let changed = before != fixture.observable();
+    if view.windows()
+        && expected
+            .as_ref()
+            .is_some_and(|line| line.starts_with("fnlock ") || line.starts_with("kbd-timeout "))
+    {
+        assert!(ui.get_pending_reboot());
+    }
+    if view == View::WindowsHealth {
+        assert!(!ui.get_pending_reboot());
+    }
     let writes: Vec<_> = lines
         .iter()
         .filter(|line| {
@@ -565,7 +586,7 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
                 "Turn on G-Mode"
             },
         ],
-        View::Health => &[
+        View::Health | View::WindowsHealth => &[
             "Plugged in (50–60%)",
             "Balanced (75–80%)",
             "Full charge (100%)",
@@ -576,6 +597,7 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
         View::Keyboard | View::FnLock => {
             &["Off", "Low", "High", "On AC power", "On battery", "Fn Lock"]
         }
+        View::WindowsKeyboard | View::WindowsFnLock => &["On AC power", "On battery", "Fn Lock"],
         View::Settings => &[
             "Language",
             "System",
@@ -641,6 +663,9 @@ fn every_control_has_an_effect() {
         View::Health,
         View::Keyboard,
         View::FnLock,
+        View::WindowsHealth,
+        View::WindowsKeyboard,
+        View::WindowsFnLock,
         View::Settings,
     ] {
         let fixture = Fixture::new(&connection, view);
@@ -659,6 +684,23 @@ fn every_control_has_an_effect() {
             assert_eq!(
                 ElementHandle::find_by_accessible_label(&fixture.ui, warning).count(),
                 1
+            );
+        }
+        if view.windows() {
+            assert!(
+                fixture.ui.get_cap_charge()
+                    && fixture.ui.get_cap_timeout()
+                    && fixture.ui.get_cap_fnlock()
+            );
+            assert!(
+                !fixture.ui.get_cap_kbd()
+                    && !fixture.ui.get_cap_power()
+                    && !fixture.ui.get_cap_gmode()
+            );
+            assert!(
+                !keys
+                    .iter()
+                    .any(|key| matches!(key.label.as_str(), "Off" | "Low" | "High"))
             );
         }
         verify_inventory(&fixture, view, &keys, &mut failures);
@@ -701,6 +743,26 @@ fn every_control_has_an_effect() {
                     count += 1;
                 }
             }
+        }
+    }
+    {
+        let fixture = Fixture::new(&connection, View::WindowsHealth);
+        connection.lock_bios();
+        fixture.state.borrow_mut().refresh_features(&fixture.ui);
+        let ui = &fixture.ui;
+        assert!(ui.get_bios_password_set());
+        assert!(!ui.get_cap_charge() && !ui.get_cap_timeout() && !ui.get_cap_fnlock());
+        for page in [4, 5] {
+            ui.set_page(page);
+            slint::platform::update_timers_and_animations();
+            assert_eq!(
+                ElementHandle::find_by_accessible_label(
+                    ui,
+                    "BIOS settings are locked by a BIOS password."
+                )
+                .count(),
+                1
+            );
         }
     }
     let fixture = Fixture::new(&connection, View::EditMode);

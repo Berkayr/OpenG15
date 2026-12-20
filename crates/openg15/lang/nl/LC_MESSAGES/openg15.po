@@ -579,3 +579,6 @@ msgstr "Curvepunt {0}"
 
 msgid "Mode"
 msgstr "Modus"
+
+msgid "BIOS settings are locked by a BIOS password."
+msgstr "De BIOS-instellingen zijn vergrendeld met een BIOS-wachtwoord."

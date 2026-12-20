@@ -6,6 +6,8 @@ pub mod controller;
 pub mod curve;
 #[cfg(not(windows))]
 pub mod feature_linux;
+#[cfg(any(windows, test))]
+pub mod feature_windows;
 pub mod features;
 pub mod ipc;
 #[cfg(not(windows))]

@@ -8,6 +8,9 @@ use std::rc::Rc;
 use windows::Win32::Foundation::RPC_E_TOO_LATE;
 use windows::Win32::System::Rpc::{RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE};
 use windows::Win32::System::{Com::*, Variant::*, Wmi::*};
+
+mod bios;
+pub use bios::{apply_bios, read_bios};
 use windows::core::{BSTR, PCWSTR, w};
 
 use crate::ThermalProfile;
@@ -79,6 +82,7 @@ impl Value {
                 VT_I4 => Ok(v.Anonymous.lVal as u32),
                 VT_UI4 => Ok(v.Anonymous.ulVal),
                 VT_UI2 => Ok(u32::from(v.Anonymous.uiVal)),
+                VT_UI1 => Ok(u32::from(v.Anonymous.bVal)),
                 VT_I2 => Ok(v.Anonymous.iVal as u16 as u32),
                 _ => Err(error(format!(
                     "unexpected unsigned WMI VARIANT type {}",
@@ -109,7 +113,7 @@ impl Value {
         unsafe {
             let v = &*self.0.Anonymous.Anonymous;
             if v.vt != VT_BSTR {
-                return Err(error("WMI instance path is not a string"));
+                return Err(error("WMI value is not a string"));
             }
             Ok(BSTR::clone(&v.Anonymous.bstrVal))
         }
@@ -153,15 +157,22 @@ fn connect_namespace(namespace: &str) -> io::Result<IWbemServices> {
     }
 }
 
-fn query_first(services: &IWbemServices, query: &str) -> io::Result<IWbemClassObject> {
-    // SAFETY: services and the returned objects belong to the calling COM apartment.
-    unsafe {
-        let instances = services.ExecQuery(
+fn query_instances(services: &IWbemServices, query: &str) -> io::Result<IEnumWbemClassObject> {
+    // SAFETY: services and the enumerator belong to the calling COM apartment.
+    Ok(unsafe {
+        services.ExecQuery(
             &BSTR::from("WQL"),
             &BSTR::from(query),
             WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
             None,
-        )?;
+        )?
+    })
+}
+
+fn query_first(services: &IWbemServices, query: &str) -> io::Result<IWbemClassObject> {
+    let instances = query_instances(services, query)?;
+    // SAFETY: instances and the returned object belong to the calling COM apartment.
+    unsafe {
         let mut objects = [None];
         let mut returned = 0;
         instances.Next(5000, &mut objects, &mut returned).ok()?;
@@ -225,24 +236,24 @@ struct Wmi {
 }
 
 impl Wmi {
-    fn connect() -> io::Result<Self> {
+    fn connect(namespace: &str, class_name: &str) -> io::Result<Self> {
         let apartment = Apartment::initialize()?;
-        let services = connect_namespace("root\\WMI")?;
-        let instance = query_first(&services, "SELECT * FROM AWCCWmiMethodFunction")?;
+        let services = connect_namespace(namespace)?;
+        let instance = query_first(&services, &format!("SELECT * FROM {class_name}"))?;
         // SAFETY: COM is initialized; all interface outputs and strings are owned by this scope.
         let (class, path) = unsafe {
             let mut path = Value::default();
             instance.Get(w!("__PATH"), 0, &mut path.0, None, None)?;
             let mut class = None;
             services.GetObject(
-                &BSTR::from("AWCCWmiMethodFunction"),
+                &BSTR::from(class_name),
                 WBEM_GENERIC_FLAG_TYPE(0),
                 None,
                 Some(&mut class),
                 None,
             )?;
             (
-                class.ok_or_else(|| error("AWCC WMI class not found"))?,
+                class.ok_or_else(|| error("WMI class not found"))?,
                 path.string()?,
             )
         };
@@ -254,7 +265,12 @@ impl Wmi {
         })
     }
 
-    fn call(&self, method: &str, arg: u32) -> io::Result<u32> {
+    fn invoke(
+        &self,
+        method: &str,
+        params: &[(PCWSTR, Value)],
+        result_name: PCWSTR,
+    ) -> io::Result<u32> {
         let mut input = None;
         let mut output = None;
         let mut out_signature = None;
@@ -265,9 +281,11 @@ impl Wmi {
             self.class
                 .GetMethod(PCWSTR(method.as_ptr()), 0, &mut input, &mut out_signature)?;
             let input = input
-                .ok_or_else(|| error("missing AWCC input signature"))?
+                .ok_or_else(|| error("missing WMI input signature"))?
                 .SpawnInstance(0)?;
-            input.Put(w!("arg2"), 0, &Value::uint(arg).0, 0)?;
+            for (name, value) in params {
+                input.Put(*name, 0, &value.0, 0)?;
+            }
             self.services.ExecMethod(
                 &self.path,
                 &method,
@@ -278,8 +296,8 @@ impl Wmi {
                 None,
             )?;
             output
-                .ok_or_else(|| error("missing AWCC method result"))?
-                .Get(w!("argr"), 0, &mut result.0, None, None)?;
+                .ok_or_else(|| error("missing WMI method result"))?
+                .Get(result_name, 0, &mut result.0, None, None)?;
         }
         result.read_uint()
     }
@@ -296,7 +314,7 @@ pub struct WindowsBackend {
 impl WindowsBackend {
     pub fn detect(trace: bool) -> io::Result<Self> {
         let mut backend = Self {
-            wmi: Wmi::connect()?,
+            wmi: Wmi::connect("root\\WMI", "AWCCWmiMethodFunction")?,
             fans: Vec::new(),
             sensors: Vec::new(),
             balanced: Cell::new(None),
@@ -331,7 +349,9 @@ impl WindowsBackend {
     }
 
     fn call(&self, method: &str, arg: u32) -> io::Result<u32> {
-        let raw = self.wmi.call(method, arg);
+        let raw = self
+            .wmi
+            .invoke(method, &[(w!("arg2"), Value::uint(arg))], w!("argr"));
         if self.trace {
             match &raw {
                 Ok(value) => {

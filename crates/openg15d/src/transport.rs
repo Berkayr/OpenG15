@@ -18,6 +18,12 @@ pub(super) fn serve(line: &str, shared: &Mutex<Shared>) -> String {
         return "err request must end within 256 bytes\n".into();
     }
     let result = Request::parse(line).and_then(|req| {
+        #[cfg(windows)]
+        if let Request::Feature(command) = &req
+            && command.bios_write()
+        {
+            return crate::features_windows::request(shared, command.clone());
+        }
         shared
             .lock()
             .unwrap_or_else(|e| e.into_inner())

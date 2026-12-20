@@ -68,6 +68,13 @@ impl Command {
         }
     }
 
+    pub fn bios_write(&self) -> bool {
+        matches!(
+            self,
+            Self::Charge(..) | Self::Standard | Self::Timeout(..) | Self::FnLock(_)
+        )
+    }
+
     pub fn key(&self) -> &'static str {
         match self {
             Self::Caps => "caps",

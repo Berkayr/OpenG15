@@ -15,6 +15,8 @@
 mod automatic;
 mod cli;
 mod conflict;
+#[cfg(windows)]
+mod features_windows;
 mod firmware;
 #[cfg(target_os = "linux")]
 mod keys;
@@ -177,7 +179,7 @@ struct Shared {
     gmode_previous: Option<(u8, String)>,
     package_w: Option<f32>,
     #[cfg(windows)]
-    battery: openg15_core::features::BatteryInfo,
+    windows_features: features_windows::Features,
     #[cfg(not(windows))]
     features: Option<openg15_core::feature_linux::Features>,
 }
@@ -284,13 +286,10 @@ impl Shared {
         #[cfg(windows)]
         match command {
             Command::Caps => {
-                return Ok(format!(
-                    "ok caps health={} charge=0 power=0 kbd=0 timeout=0 fnlock=0 gmode=0",
-                    u8::from(self.battery.available())
-                ));
+                return Ok(self.windows_features.caps());
             }
             Command::Info => {
-                return Ok(format!("ok info {} watts=- gmode=0", self.battery.fields()));
+                return Ok(self.windows_features.info());
             }
             _ => {}
         }
@@ -421,7 +420,7 @@ fn run(
         gmode_previous: None,
         package_w: None,
         #[cfg(windows)]
-        battery: Default::default(),
+        windows_features: Default::default(),
         #[cfg(not(windows))]
         features,
         state,
@@ -430,19 +429,7 @@ fn run(
     }));
     #[cfg(windows)]
     if !dry {
-        let shared = Arc::downgrade(&shared);
-        // WMI battery queries can block; keep them off the fan controller and IPC threads.
-        std::thread::spawn(move || {
-            while !STOP.load(Ordering::SeqCst) {
-                let battery = openg15_core::windows::read_battery();
-                let Some(shared) = shared.upgrade() else {
-                    break;
-                };
-                shared.lock().unwrap_or_else(|e| e.into_inner()).battery = battery;
-                drop(shared);
-                std::thread::sleep(SCAN_INTERVAL);
-            }
-        });
+        features_windows::start(&shared);
     }
     #[cfg(not(windows))]
     let _feature_restore = FeatureRestore(shared.clone());
@@ -778,7 +765,7 @@ mod tests {
             gmode_previous: None,
             package_w: None,
             #[cfg(windows)]
-            battery: Default::default(),
+            windows_features: Default::default(),
             #[cfg(not(windows))]
             features: None,
             state: root.join("settings"),
@@ -894,7 +881,7 @@ mod tests {
             gmode_previous: None,
             package_w: None,
             #[cfg(windows)]
-            battery: Default::default(),
+            windows_features: Default::default(),
             features: Some(openg15_core::feature_linux::Features::new(
                 &root,
                 &root.join("settings"),
@@ -956,7 +943,7 @@ mod tests {
                 gmode_previous: None,
                 package_w: None,
                 #[cfg(windows)]
-                battery: Default::default(),
+                windows_features: Default::default(),
                 features: Some(Features::new(&root, &state)),
                 state: state.clone(),
                 modes: root.join("modes"),
