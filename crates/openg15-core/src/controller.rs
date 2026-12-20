@@ -69,7 +69,7 @@ impl ControllerConfig {
 }
 
 impl Default for ControllerConfig {
-    /// The values the reference G15 5530 has run with since 12.12.2026.
+    /// Defaults for the reference G15 5530: tuned on 12.12.2026, 2 °C deadband added 20.12.2026.
     fn default() -> Self {
         Self {
             curve: FanCurve::g15_quiet(),
