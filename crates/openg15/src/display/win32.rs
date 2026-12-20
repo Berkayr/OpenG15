@@ -1,4 +1,4 @@
-use super::{Mode, Panel};
+use super::{Mode, ModeDetails, Panel};
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Devices::Display::*;
@@ -58,10 +58,12 @@ fn mode_info(mode: &DEVMODEW) -> Mode {
     Mode {
         width: mode.dmPelsWidth,
         height: mode.dmPelsHeight,
-        depth: mode.dmBitsPerPel,
-        // SAFETY: EnumDisplaySettingsExW returned a display DEVMODE, not a printer DEVMODE.
-        orientation: unsafe { mode.Anonymous1.Anonymous2.dmDisplayOrientation },
-        flags: unsafe { mode.Anonymous2.dmDisplayFlags },
+        details: ModeDetails::Windows {
+            depth: mode.dmBitsPerPel,
+            // SAFETY: EnumDisplaySettingsExW returned a display DEVMODE, not a printer DEVMODE.
+            orientation: unsafe { mode.Anonymous1.Anonymous2.dmDisplayOrientation },
+            flags: unsafe { mode.Anonymous2.dmDisplayFlags },
+        },
         rate: mode.dmDisplayFrequency,
     }
 }
@@ -137,7 +139,7 @@ pub(super) fn panel() -> Result<Option<Panel>, String> {
     if mode.rate <= 1 {
         return Ok(None);
     }
-    let mut rates = Vec::new();
+    let mut modes = Vec::new();
     for index in 0.. {
         let Some(candidate) = read_mode(&device, index) else {
             break;
@@ -146,31 +148,31 @@ pub(super) fn panel() -> Result<Option<Panel>, String> {
         if candidate.rate > 1
             && (Mode {
                 rate: mode.rate,
-                ..candidate
+                ..candidate.clone()
             }) == mode
         {
-            rates.push(candidate.rate);
+            modes.push(candidate);
         }
     }
-    rates.sort_unstable();
-    rates.dedup();
+    modes.sort_by_key(|mode| mode.rate);
+    modes.dedup();
     let name = wide_text(&target_name.monitorFriendlyDeviceName);
     Ok(Some(Panel {
         id,
         name,
         device,
         mode,
-        rates,
+        modes,
     }))
 }
 
-pub(super) fn apply(expected: &Panel, rate: u32) -> Result<(), String> {
+pub(super) fn apply(expected: &Panel, target: &Mode) -> Result<(), String> {
     // Revalidate the topology and mode just before a device-specific registry update.
     let current = panel()?.ok_or("Internal display is no longer active")?;
     if current.id != expected.id
         || current.device != expected.device
         || current.mode != expected.mode
-        || !current.rates.contains(&rate)
+        || !current.modes.contains(target)
     {
         return Err("The display mode changed before the refresh-rate update".into());
     }
@@ -182,7 +184,7 @@ pub(super) fn apply(expected: &Panel, rate: u32) -> Result<(), String> {
     mode.dmFields &=
         DM_PELSWIDTH | DM_PELSHEIGHT | DM_BITSPERPEL | DM_DISPLAYORIENTATION | DM_DISPLAYFLAGS;
     mode.dmFields |= DM_DISPLAYFREQUENCY;
-    mode.dmDisplayFrequency = rate;
+    mode.dmDisplayFrequency = target.rate;
     // SAFETY: the initialized DEVMODE and GDI device name remain valid for the call.
     let result = unsafe {
         ChangeDisplaySettingsExW(
@@ -197,13 +199,7 @@ pub(super) fn apply(expected: &Panel, rate: u32) -> Result<(), String> {
         return Err(format!("ChangeDisplaySettingsExW: {result}"));
     }
     let actual = panel()?.ok_or("Internal display is no longer active")?;
-    if actual.id != current.id
-        || actual.mode
-            != (Mode {
-                rate,
-                ..current.mode
-            })
-    {
+    if actual.id != current.id || actual.mode != *target {
         return Err("Windows did not report the requested display mode".into());
     }
     Ok(())
@@ -222,7 +218,10 @@ pub(super) fn print_modes() {
     }
     match panel() {
         Ok(Some(panel)) => {
-            let mode = panel.mode;
+            let mode = &panel.mode;
+            let ModeDetails::Windows { depth, .. } = mode.details else {
+                unreachable!()
+            };
             println!(
                 "Internal panel: {} ({})",
                 if panel.name.is_empty() {
@@ -234,9 +233,9 @@ pub(super) fn print_modes() {
             );
             println!(
                 "Current mode: {}x{}, {}-bit, {} Hz",
-                mode.width, mode.height, mode.depth, mode.rate
+                mode.width, mode.height, depth, mode.rate
             );
-            println!("Available rates (Hz): {:?}", panel.rates);
+            println!("Available rates (Hz): {:?}", panel.rates());
         }
         Ok(None) => println!("No independently active internal panel"),
         Err(e) => println!("Could not query internal panel: {e}"),

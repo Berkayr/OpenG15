@@ -113,6 +113,7 @@ impl Fixture {
         show_service(&ui, &state.borrow().data, live);
         state.borrow_mut().refresh_features(&ui);
         if view == View::WindowsSettings {
+            ui.set_refresh_supported(true);
             connection.set_ac(Some(false));
             state.borrow_mut().refresh_features(&ui);
             state.borrow_mut().display.mock_panel();
@@ -1036,9 +1037,10 @@ fn every_control_has_an_effect() {
             );
         }
     }
-    {
+    for windows in [false, true] {
         let fixture = Fixture::new(&connection, View::WindowsSettings);
         let ui = &fixture.ui;
+        ui.set_windows_platform(windows);
         let switch = Control {
             role: Role::Switch,
             label: "Lower refresh rate on battery".into(),

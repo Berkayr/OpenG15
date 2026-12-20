@@ -842,6 +842,7 @@ export component AppWindow inherits Window {
     in property <bool> keep-in-tray: true;
     in property <bool> start-with-system;
     in property <bool> lower-refresh;
+    in property <bool> refresh-supported;
     in property <bool> refresh-available;
     in property <int> refresh-battery;
     in property <int> refresh-ac;
@@ -1583,7 +1584,7 @@ export component AppWindow inherits Window {
                     Option { title: @tr("Start with the system"); on: root.start-with-system; toggled => { root.start-with-system-changed(!root.start-with-system); } }
                     if root.startup-error: Text { text: @tr("Could not change startup settings."); color: #d9822b; wrap: word-wrap; }
                 }
-                if root.windows-platform && (root.refresh-available || root.lower-refresh || root.refresh-error): Card {
+                if root.refresh-supported && (root.refresh-available || root.lower-refresh || root.refresh-error): Card {
                     vertical-stretch: 0;
                     Option {
                         title: @tr("Lower refresh rate on battery");

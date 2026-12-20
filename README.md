@@ -70,7 +70,7 @@ To uninstall, run the included `.\uninstall.ps1` as administrator (also installe
 `%ProgramFiles%\OpenG15`). Add `-Purge` to remove the system-wide data in
 `C:\ProgramData\OpenG15`. Uninstall restores the original CPU frequency caps.
 
-Uninstall stops the installed UI and removes its startup entry for the invoking user (Linux: `~/.config`), preserves their preferences unless purged, and on Windows restores their owned refresh-rate change when run as administrator in that user's interactive desktop.
+Uninstall stops the installed UI and removes its startup entry for the invoking user (Linux: `$XDG_CONFIG_HOME`, default `~/.config`), preserves their preferences unless purged, and restores their owned refresh-rate change in that user's interactive desktop (Windows or KDE Plasma).
 
 ## Features
 
@@ -85,7 +85,7 @@ Uninstall stops the installed UI and removes its startup entry for the invoking 
 | CPU power presets (Silent, Balanced, Max) | Intel RAPL sustained power (PL1): up to 55 W, original limit, up to 115 W within firmware limits | Frequency cap (AC/DC): 3000 MHz, original caps, unlimited |
 | NVIDIA GPU activity, power, clock, VRAM, utilisation, app names and power-limit warning | NVML, while GPU is awake | — |
 | Dynamic Boost on AC | When `nvidia-powerd.service` is available | — |
-| Lower internal-display refresh rate on battery | — | Optional |
+| Lower internal-display refresh rate on battery | Optional (KDE Plasma with `kscreen-doctor`) | Optional |
 | Live temperatures, fan speeds, 10-minute chart and 30-day local history | Yes | Yes (no CPU package power or confirmed GPU sleep state) |
 | Passive cooling trend | With CPU package power readings | — |
 
@@ -107,10 +107,12 @@ changes still need device confirmation. On Linux, CPU presets are disabled while
 the firmware manages the limits. Dynamic Boost starts the enabled NVIDIA power daemon on AC
 and stops it on battery (it can keep the GPU awake).
 
-**Display (Windows).** Settings → **Lower refresh rate on battery** selects 60 Hz (or the lowest
-available rate of at least 48 Hz) and the highest rate on AC for the internal display. Keep the
-UI running (the tray is sufficient). A manual display-mode change pauses automation until you
-toggle the option off and on.
+**Display (Windows and KDE Plasma).** Settings → **Lower refresh rate on battery** selects 60 Hz
+when it is below the maximum, or the lowest available rate of at least 48 Hz, and the highest
+rate on AC for the internal display at its current resolution. On Linux, this requires KDE Plasma
+(X11 or Wayland) and `kscreen-doctor` on PATH. GNOME and other desktops are not yet supported.
+Keep the UI running (the tray is sufficient). A manual display-mode change pauses automation
+until you toggle the option off and on.
 
 **History.** Health shows 24-hour, 7-day and 30-day temperature ranges and average CPU package
 power and fan speed. The service records one sample per minute in a local ring of up to
@@ -203,8 +205,10 @@ openg15d run --dry-run --seconds 60 --socket "$demo_dir/service.sock" --state "$
 The controller also accepts `--mode N` (0–4 built-in modes, 5–12 existing custom modes),
 `--steady` and `--predict`. Windows foreground dry runs omit IPC and hardware writes.
 The UI, `get`, `history` and `gmode toggle` accept `--socket PATH` to connect to an alternate local service.
-Windows also provides `openg15 --display-modes` for internal-display diagnostics and the
-administrator-only `openg15d restore-power` command used by the uninstaller.
+`openg15 --display-modes` reports internal-display modes on Windows and KDE Plasma.
+`openg15 --restore-display` restores an owned mode in the same user's desktop session.
+Windows also provides the administrator-only `openg15d restore-power` command used by the
+uninstaller.
 
 The CLI, settings and custom-mode files, rules and local IPC protocol form the 0.x interface.
 System data lives in `/var/lib/openg15` (rules in `/etc/openg15`) or

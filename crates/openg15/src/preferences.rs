@@ -12,9 +12,7 @@ pub struct Preferences {
     pub theme: usize,
     pub keep_in_tray: bool,
     pub lower_refresh: bool,
-    #[cfg(any(windows, test))]
     pub refresh_change: Option<crate::display::Change>,
-    #[cfg(any(windows, test))]
     pub refresh_paused: bool,
 }
 
@@ -25,9 +23,7 @@ impl Default for Preferences {
             theme: 0,
             keep_in_tray: true,
             lower_refresh: false,
-            #[cfg(any(windows, test))]
             refresh_change: None,
-            #[cfg(any(windows, test))]
             refresh_paused: false,
         }
     }
@@ -43,9 +39,7 @@ impl Preferences {
                     "theme" => prefs.theme = index(&THEMES, value.trim()).unwrap_or(0),
                     "tray" => prefs.keep_in_tray = value.trim() != "false",
                     "lower-refresh" => prefs.lower_refresh = value.trim() == "true",
-                    #[cfg(any(windows, test))]
                     "refresh-paused" => prefs.refresh_paused = value.trim() == "true",
-                    #[cfg(any(windows, test))]
                     "refresh-change" => {
                         prefs.refresh_change = crate::display::Change::parse(value.trim())
                     }
@@ -69,9 +63,7 @@ impl Preferences {
             "lang={}\ntheme={}\ntray={}\nlower-refresh={}\n",
             LANGUAGES[self.language], THEMES[self.theme], self.keep_in_tray, self.lower_refresh
         );
-        #[cfg(any(windows, test))]
         let text = format!("{text}refresh-paused={}\n", self.refresh_paused);
-        #[cfg(any(windows, test))]
         let text = if let Some(change) = &self.refresh_change {
             format!("{text}refresh-change={}\n", change.encode())
         } else {

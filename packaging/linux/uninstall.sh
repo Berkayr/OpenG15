@@ -41,6 +41,7 @@ fi
 # Do user-controlled filesystem operations with the invoking user's privileges.
 # shellcheck disable=SC2016
 runuser -u "$user" -- sh -eu -c '
+    desktop_env=
     if [ "$4" != 0 ]; then
         PATH=$3
         export PATH
@@ -48,6 +49,9 @@ runuser -u "$user" -- sh -eu -c '
             if [ "$(readlink "$exe" 2>/dev/null || true)" = /usr/local/bin/openg15 ]; then
                 pid=${exe#/proc/}
                 pid=${pid%/exe}
+                if [ -z "$desktop_env" ]; then
+                    desktop_env=$(tr "\000" "\n" < "/proc/$pid/environ" 2>/dev/null | sed -nE "/^(XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_CONFIG_HOME|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|PATH)=/p")
+                fi
                 kill -TERM "$pid" 2>/dev/null || true
                 for _ in 1 2 3 4 5; do
                     [ "$(readlink "$exe" 2>/dev/null || true)" = /usr/local/bin/openg15 ] || break
@@ -55,12 +59,52 @@ runuser -u "$user" -- sh -eu -c '
                 done
                 if [ "$(readlink "$exe" 2>/dev/null || true)" = /usr/local/bin/openg15 ]; then
                     kill -KILL "$pid" 2>/dev/null || true
+                    sleep 1
+                    if [ "$(readlink "$exe" 2>/dev/null || true)" = /usr/local/bin/openg15 ]; then
+                        echo "Could not stop the installed OpenG15 UI." >&2
+                        exit 1
+                    fi
                 fi
             fi
         done
     fi
 
-    config=$1/.config
+    # sudo may have dropped the desktop environment. Prefer the running UI session,
+    # then the Plasma environment imported into the user manager if the UI was stopped.
+    if [ "$4" != 0 ] && [ -z "$desktop_env" ] && [ -d "/run/user/$4" ]; then
+        XDG_RUNTIME_DIR=/run/user/$4
+        DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+        export XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS
+        desktop_env=$(/usr/bin/systemd-run --user --quiet --wait --pipe --collect /usr/bin/env 2>/dev/null |
+            sed -nE "/^(XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_CONFIG_HOME|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|PATH)=/p")
+    fi
+    while IFS= read -r assignment; do
+        case $assignment in
+            XDG_CURRENT_DESKTOP=*|XDG_SESSION_TYPE=*|DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|XDG_CONFIG_HOME=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|PATH=*)
+                export "$assignment" ;;
+        esac
+    done <<EOF
+$desktop_env
+EOF
+    case ${XDG_CONFIG_HOME:-} in
+        /*) config=$XDG_CONFIG_HOME ;;
+        *) config=$1/.config ;;
+    esac
+    prefs=$config/openg15/ui.conf
+    if [ -f "$prefs" ] && [ ! -r "$prefs" ]; then
+        echo "Could not read the display preferences at $prefs." >&2
+        exit 1
+    fi
+    if [ -f "$prefs" ] && grep -q "^[[:space:]]*refresh-change[[:space:]]*=" "$prefs"; then
+        if [ ! -x /usr/local/bin/openg15 ] || ! /usr/local/bin/openg15 --restore-display; then
+            echo "Could not restore the owned display mode. Run the uninstaller from the same KDE desktop session with the internal panel active." >&2
+            exit 1
+        fi
+        if [ ! -r "$prefs" ] || grep -q "^[[:space:]]*refresh-change[[:space:]]*=" "$prefs"; then
+            echo "The display ownership record remains; cannot uninstall yet." >&2
+            exit 1
+        fi
+    fi
     startup=$config/autostart/openg15.desktop
     if [ -L "$config" ] || [ -L "$config/autostart" ]; then
         echo "Skipping symlinked configuration/autostart directory." >&2
@@ -93,4 +137,4 @@ if [ "$purge" = true ]; then
     # Includes the local history ring, settings and custom modes.
     rm -rf --one-file-system /var/lib/openg15
 fi
-echo "OpenG15 uninstalled. Per-user cleanup was limited to $user's ~/.config; other users' homes were not touched."
+echo "OpenG15 uninstalled. Per-user cleanup was limited to $user's configuration; other users' homes were not touched."

@@ -21,7 +21,6 @@ use openg15_core::{FanCurve, ModePolicy, noise_db};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 mod autostart;
-#[cfg(any(windows, test))]
 mod display;
 mod first_run;
 mod history;
@@ -335,7 +334,6 @@ struct State {
     gpu: VecDeque<Option<f32>>,
     t0: Instant,
     prefs: Preferences,
-    #[cfg(any(windows, test))]
     display: display::Controller,
     config: Option<PathBuf>,
     language_override: Option<usize>,
@@ -425,9 +423,8 @@ impl State {
         }
     }
 
-    #[cfg(any(windows, test))]
     fn update_refresh(&mut self, ui: &AppWindow, toggled: bool) {
-        if !ui.get_windows_platform() || (self.demo && !cfg!(test)) {
+        if !ui.get_refresh_supported() || (self.demo && !cfg!(test)) {
             return;
         }
         let ac = (ui.get_service_ok() && ui.get_on_ac_known()).then(|| ui.get_on_ac());
@@ -491,7 +488,6 @@ impl State {
         if ui.get_service_ok() {
             self.refresh_features(ui);
         }
-        #[cfg(any(windows, test))]
         self.update_refresh(ui, false);
         self.redraw(ui);
         #[cfg(not(windows))]
@@ -1225,13 +1221,11 @@ fn main() -> Result<(), slint::PlatformError> {
         return Ok(());
     }
     if args.iter().any(|a| a == "--display-modes") {
-        #[cfg(all(windows, not(test)))]
+        #[cfg(not(test))]
         display::print_modes();
-        #[cfg(not(windows))]
-        println!("Internal display mode diagnostics are available on Windows.");
         return Ok(());
     }
-    #[cfg(all(windows, not(test)))]
+    #[cfg(not(test))]
     if let Some(action) = args.get(1) {
         let result = match action.as_str() {
             "--restore-display" => Some(display::restore_display()),
@@ -1258,6 +1252,8 @@ fn main() -> Result<(), slint::PlatformError> {
         .select()?;
     let ui = AppWindow::new()?;
     ui.set_windows_platform(cfg!(windows));
+    #[cfg(not(test))]
+    ui.set_refresh_supported(display::available() && !args.iter().any(|a| a == "--demo"));
     #[cfg(windows)]
     fit_initial_window(&ui);
     ui.set_curves(ModelRc::new(VecModel::from(curves())));
@@ -1298,7 +1294,6 @@ fn main() -> Result<(), slint::PlatformError> {
         gpu: VecDeque::with_capacity(HISTORY),
         t0: Instant::now(),
         prefs,
-        #[cfg(any(windows, test))]
         display: Default::default(),
         config,
         language_override,
@@ -1588,12 +1583,11 @@ fn connect_callbacks(
             ui.set_keep_in_tray(on);
         }
     });
-    #[cfg(any(windows, test))]
     {
         let (weak, st) = (ui.as_weak(), state.clone());
         ui.on_lower_refresh_changed(move |on| {
             if let Some(ui) = weak.upgrade()
-                && ui.get_windows_platform()
+                && ui.get_refresh_supported()
                 && (!on || ui.get_refresh_available())
             {
                 let mut st = st.borrow_mut();
@@ -2561,12 +2555,14 @@ mod tests {
                         use i_slint_backend_testing::{MotionPreference, set_motion_preference};
                         set_motion_preference(MotionPreference::Reduced);
                         ui.set_windows_platform(true);
+                        ui.set_refresh_supported(true);
                         state.borrow_mut().display.mock_panel();
                         state.borrow_mut().update_refresh(&ui, false);
                         save(name, "refresh-off", theme);
                         ui.invoke_lower_refresh_changed(true);
                         save(name, "refresh-on", theme);
                         ui.invoke_lower_refresh_changed(false);
+                        ui.set_refresh_supported(false);
                         ui.set_windows_platform(false);
                         set_motion_preference(MotionPreference::NoPreference);
                         use i_slint_backend_testing::{AccessibleRole, ElementHandle};
