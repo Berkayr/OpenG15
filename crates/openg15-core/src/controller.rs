@@ -42,6 +42,9 @@ pub struct ControllerConfig {
     pub down_step: u8,
     pub down_interval_s: f64,
     pub boost_max: u8,
+    /// The fan slows down only once the temperature is this far below the
+    /// point that set its speed, so a game's 1-2 °C ripple does not pump it.
+    pub deadband_c: f32,
     pub steady: bool,
     pub steady_band_c: f32,
     pub steady_hold_s: f64,
@@ -80,8 +83,9 @@ impl Default for ControllerConfig {
             down_step: 1,
             down_interval_s: 4.0,
             boost_max: 100,
+            deadband_c: 2.0,
             steady: false,
-            steady_band_c: 4.0,
+            steady_band_c: 2.0,
             steady_hold_s: 300.0,
             predictive: false,
             predictive_band_c: 10.0,
@@ -279,7 +283,7 @@ impl Controller {
         let mut act = Action::default();
         let target = c.curve.boost_at(avg).min(c.boost_max);
         // The temperature used to decide on going down.
-        let mut down_c = avg;
+        let mut down_c = avg + c.deadband_c;
         let mut hold_s = c.hold_s;
         let mut interval = c.down_interval_s;
         if c.steady {
@@ -441,6 +445,42 @@ mod tests {
         let mut t = 0.0;
         let (high, low) = swing(&mut steady, &mut t);
         assert_eq!(low, high, "steady keeps the speed");
+    }
+
+    /// Gaming curve, package temperature lagging the fan, plus a game-like
+    /// load ripple: after it settles the fan must not keep going up and down.
+    #[test]
+    fn settles_under_rippling_game_load() {
+        for (hot, cool, ripple) in [
+            (76.0, 66.0, 1.5),
+            (80.0, 70.0, 1.5),
+            (82.0, 72.0, 0.0),
+            (84.0, 72.0, 1.5),
+            (90.0, 74.0, 0.0),
+        ] {
+            let mut c = Controller::new(ControllerConfig::for_mode(2), 50.0);
+            let (mut temp, mut t) = (50.0f32, 0.0f64);
+            let (mut last, mut dir, mut reversals) = (0u8, 0i8, 0);
+            while t < 3600.0 {
+                t += DT;
+                let target = hot - (hot - cool) * f32::from(c.boost()) / 100.0;
+                temp += (target - temp) * (DT as f32 / 15.0);
+                let wave = ripple * ((t as f32 / 7.0).sin() + 0.5 * (t as f32 / 31.0).sin());
+                c.step(t, (temp + wave).round());
+                let d = (i16::from(c.boost()) - i16::from(last)).signum() as i8;
+                if t > 1800.0 && d != 0 && dir != 0 && d != dir {
+                    reversals += 1;
+                }
+                if d != 0 {
+                    dir = d;
+                }
+                last = c.boost();
+            }
+            assert_eq!(
+                reversals, 0,
+                "hot {hot} cool {cool} ripple {ripple}: fan pumps"
+            );
+        }
     }
 
     fn load(w: f32) -> Load {
