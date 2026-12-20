@@ -3,24 +3,29 @@
 Measurements below are from the reference machine: Dell G15 5530, i9-13900HX, RTX 4060 Laptop.
 Nothing here is promised; order may change.
 
-## 0.1 (first public release, Linux)
+## 0.1 (first public release, Linux and Windows)
 - Five one-click modes (Silent, Balanced, Gaming, Render / 3D, Battery), each with its own fan curve
-  and a noise ceiling ([fan-noise.md](fan-noise.md)).
+  and a noise ceiling ([fan-noise.md](fan-noise.md)); custom modes with name, emoji and a drag-point
+  curve editor.
 - Smooth fan control: quick up, slow down, optional "steady" and "predictive" holds; emergency full
   speed at 95 °C.
-- Automatic switching by running app (Blender, DaVinci Resolve, Steam games, …) and by power source.
-- Live sensors and a 10-minute history.
-- Languages: English, Turkish, German, Spanish, Polish.
-- systemd service, install/uninstall scripts.
+- Automatic switching by running app (Blender, DaVinci Resolve, Steam games, …) and by power source;
+  app rules editable in the app.
+- Live sensors and a 10-minute history; G-Mode.
+- Linux: battery health, charge limit, keyboard light and timeouts, Fn Lock, CPU power presets (where
+  neither thermald nor the firmware owns the limits).
+- Windows 10/11: AWCC WMI backend (no driver), Windows service, battery health.
+- Tray icon, start with the system, 15 languages.
+- systemd service and PowerShell install/uninstall scripts.
 
 ## Next
 | Feature | What it does | Linux | Windows |
 |---|---|---|---|
-| Windows backend | Same modes and fan control | — | AWCC WMI thermal mode and fan boost (no kernel driver) |
-| Fan curve editor | Drag points on the curve | `fan*_boost` | AWCC fan boost |
-| G-Mode | Full fans + highest power, one key | `performance` + boost 100 | AWCC G-Mode |
+| G key | Toggle G-Mode with the laptop's G key | Dell WMI hotkey event | AWCC |
+| Plug/unplug actions | Change mode, keyboard light, display refresh rate on AC change | sysfs + desktop session | `ChangeDisplaySettingsEx` |
+| Conflict warning | Tell when another fan controller is running | process/unit check | process/service check |
 | GPU readings | GPU power, clocks, VRAM without waking a sleeping GPU | NVML | NVML |
-| Tray icon | Quick mode switch | StatusNotifierItem | notification area |
+| Charge limit on Windows | Same presets as Linux | — | Dell BIOS attributes (WMI) |
 
 ## Later: performance (measured on the reference machine)
 | Feature | Measurement |
@@ -33,7 +38,6 @@ Nothing here is promised; order may change.
 
 ## Later: care and health
 - Thermal paste health check: same load once a month, °C per W trend, "time to clean / repaste".
-- Battery charge limit (stop at 75–80 %) via `dell_wmi_sysman`.
 - Idle fan on/off fix: steady low speed instead of the fan starting and stopping every few minutes.
 - GPU sleep checker: tells which app keeps the GPU awake.
 - Local temperature and power history.

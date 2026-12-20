@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/Berkayr/OpenG15/actions/workflows/ci.yml"><img src="https://github.com/Berkayr/OpenG15/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
-  <img src="https://img.shields.io/badge/platform-Linux-informational" alt="Linux">
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-informational" alt="Linux and Windows">
 </p>
 
 <p align="center">
@@ -19,7 +19,10 @@
   </picture>
 </p>
 
-<p align="center"><img src="docs/img/fans.png" width="640" alt="Fan curves for the five modes"></p>
+<p align="center">
+  <img src="docs/img/fans.png" width="420" alt="Fan modes with their curves">
+  <img src="docs/img/health.png" width="420" alt="Battery health and charge limit">
+</p>
 
 ## Install (Linux)
 
@@ -43,16 +46,40 @@ cargo build --release --workspace
 sudo sh packaging/linux/install.sh
 ```
 
+## Install (Windows 10/11)
+
+Download `openg15-<version>-windows-x86_64.zip` from [Releases](https://github.com/Berkayr/OpenG15/releases),
+extract it, then in PowerShell **run as administrator** inside the extracted folder:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\install.ps1
+```
+
+This installs the `OpenG15` service and a Start Menu shortcut. The installer stops if Alienware
+Command Center or tcc-g15 is running; close or uninstall them first. `.\uninstall.ps1` removes
+everything again (`-Purge` also removes saved settings and rules from `C:\ProgramData\OpenG15`).
+On Windows, OpenG15 talks to the same Dell firmware interface (AWCC WMI) that Alienware Command
+Center uses; no driver is installed. Charge limits, CPU power presets and keyboard light settings
+are Linux-only for now and are hidden on Windows.
+
 ## What it does
 
 - **Five modes, one click.** Silent, Balanced, Gaming, Render / 3D and Battery. Each has its own fan
   curve with a noise ceiling: Balanced stays around 39 dB until the laptop really needs more.
+- **Your own modes.** Duplicate a mode, give it a name and an emoji, drag the curve points. It
+  appears on the home screen and in the tray next to the built-in ones.
 - **No fan pumping.** Fans speed up quickly and slow down gently. Two optional holds: *Steady* ignores
   small temperature dips; *Predictive* keeps the speed while the CPU load lasts.
 - **Automatic switching.** Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS → Render / 3D;
   Steam games and gamescope → Gaming; unplugged → Battery. Your choice comes back 15 seconds after
   they close. See [Rules](#rules).
-- **Safe by design.** Uses only the kernel's `alienware-wmi` interface. If the service stops or
+- **Battery care (Linux).** Battery health and charge cycles, plus a charge limit (50–60 %,
+  75–80 % or a custom range) so a laptop that lives on the desk does not sit at 100 %. Battery
+  health is shown on Windows too.
+- **Keyboard light and Fn Lock (Linux).** Brightness, separate timeouts on AC and on battery, Fn Lock.
+- **G-Mode.** One click (or the tray) for full fan speed; turn it off to return to your mode.
+- **Safe by design.** On Linux it uses only the kernel's `alienware-wmi` interface. If the service stops or
   crashes, the firmware's own balanced profile is restored. 95 °C always means full speed.
 - **Light.** The service uses about 3 MB of RAM; the window opens only when you want it.
 - **Your language.** English, Türkçe, Deutsch, Español, Polski, Français, Italiano, Português (Brasil), Русский, Українська, 日本語, 简体中文, 한국어, Nederlands, Čeština. For Japanese, Chinese and Korean on Linux, install system fonts covering those languages (for example Noto Sans CJK).
@@ -70,10 +97,11 @@ app wins, then battery, then your own choice. A custom file replaces the built-i
 |---|---|
 | Dell G15 5530 | tested |
 | Other Dell G15 / G16 with the `alienware-wmi` thermal interface | untested, please send a [hardware report](https://github.com/Berkayr/OpenG15/issues/new?template=hardware_report.yml) |
-| Windows | not yet (planned, see [roadmap](docs/ROADMAP.md)) |
+| Dell G15 5530 on Windows 11 | tested (fan modes, custom modes, rules, tray, battery health) |
 
 Requirements: Linux kernel with `alienware-wmi` thermal support (`ls /sys/class/platform-profile/`
-shows a profile and `openg15d status` lists fans), systemd.
+shows a profile and `openg15d status` lists fans), systemd. Windows: the Dell AWCC WMI interface
+(`openg15d.exe status` in an administrator PowerShell lists fans).
 
 ## Privacy and security
 
