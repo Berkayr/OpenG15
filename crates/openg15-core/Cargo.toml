@@ -1,0 +1,9 @@
+[package]
+name = "openg15-core"
+description = "Hardware-free logic for OpenG15: fan curves and the thermal controller"
+license = "MIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]

@@ -1,0 +1,46 @@
+# Roadmap
+
+Measurements below are from the reference machine: Dell G15 5530, i9-13900HX, RTX 4060 Laptop.
+Nothing here is promised; order may change.
+
+## 0.1 (first public release, Linux)
+- Five one-click modes (Silent, Balanced, Gaming, Render / 3D, Battery), each with its own fan curve
+  and a noise ceiling ([fan-noise.md](fan-noise.md)).
+- Smooth fan control: quick up, slow down, optional "steady" and "predictive" holds; emergency full
+  speed at 95 °C.
+- Automatic switching by running app (Blender, DaVinci Resolve, Steam games, …) and by power source.
+- Live sensors and a 10-minute history.
+- Languages: English, Turkish, German, Spanish, Polish.
+- systemd service, install/uninstall scripts.
+
+## Next
+| Feature | What it does | Linux | Windows |
+|---|---|---|---|
+| Windows backend | Same modes and fan control | — | AWCC WMI thermal mode and fan boost (no kernel driver) |
+| Fan curve editor | Drag points on the curve | `fan*_boost` | AWCC fan boost |
+| G-Mode | Full fans + highest power, one key | `performance` + boost 100 | AWCC G-Mode |
+| GPU readings | GPU power, clocks, VRAM without waking a sleeping GPU | NVML | NVML |
+| Tray icon | Quick mode switch | StatusNotifierItem | notification area |
+
+## Later: performance (measured on the reference machine)
+| Feature | Measurement |
+|---|---|
+| GPU overclock preset with a stability test first | core +150 / memory +1500 MHz: 30.3 → 32.0 TFLOPS, 227 → 249 GB/s, Blender OptiX 3245 → 3439, no errors |
+| CPU long-term power limit (PL1, RAPL) | PL1 85 W: same work, less heat (5.61 → 5.99 GFLOPS/W); 55 W quiet preset |
+| Windows CPU frequency cap | `PROCFREQMAX` 4500 MHz: CPU 57 W / 83 °C → 36 W / 71 °C, no difference in games |
+| NVIDIA Dynamic Boost toggle | GPU limit 115 → 140 W when `nvidia-powerd` runs |
+| Detect the "laptop mode" GPU power lock | warn when the GPU is stuck at 25–30 W (Dell KB 000215120) |
+
+## Later: care and health
+- Thermal paste health check: same load once a month, °C per W trend, "time to clean / repaste".
+- Battery charge limit (stop at 75–80 %) via `dell_wmi_sysman`.
+- Idle fan on/off fix: steady low speed instead of the fan starting and stopping every few minutes.
+- GPU sleep checker: tells which app keeps the GPU awake.
+- Local temperature and power history.
+- Keyboard light colours and per-app colours.
+
+## Principles
+- Only interfaces the vendor or kernel exposes (ACPI/WMI, sysfs, NVML, power plans). No direct EC
+  writes, no kernel driver on Windows.
+- Every change is undone when the service stops or crashes.
+- No code copied from GPL or unclear-licence projects; behaviour is re-implemented from documentation.

@@ -1,0 +1,52 @@
+name: Build release binaries
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: false
+        type: string
+        description: Release tag to build
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  linux:
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    runs-on: ubuntu-22.04 # older glibc, so the binaries run on more distributions
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: 1.99.1
+      - name: Install Slint build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev libwayland-dev
+      - run: cargo build --release --locked
+      - name: Package
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          name="openg15-${TAG}-linux-x86_64"
+          mkdir "$name"
+          cp target/release/openg15d target/release/openg15 packaging/linux/* LICENSE README.md "$name"/
+          tar -czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: openg15-*.tar.gz
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          draft: true
+          files: |
+            openg15-*.tar.gz
+            openg15-*.tar.gz.sha256

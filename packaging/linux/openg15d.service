@@ -1,0 +1,19 @@
+[Unit]
+Description=OpenG15 thermal control service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/openg15d run
+Restart=on-failure
+# The desktop UI needs to reach the Unix socket as an unprivileged user.
+RuntimeDirectory=openg15
+RuntimeDirectoryMode=0755
+StateDirectory=openg15
+# Protect installed files while keeping /sys writable for thermal control.
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

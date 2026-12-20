@@ -1,0 +1,10 @@
+[package]
+name = "openg15d"
+description = "OpenG15 background service: reads sensors and drives fans and thermal profiles"
+license = "MIT"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+openg15-core = { path = "../openg15-core" }

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=OpenG15
+Exec=openg15
+Icon=openg15
+Categories=Settings;HardwareSettings;
+Terminal=false

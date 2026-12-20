@@ -1,0 +1,25 @@
+name: Hardware report
+description: Tell us OpenG15 works (or not) on your laptop
+labels: [hardware]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Laptop model
+      description: Run `cat /sys/class/dmi/id/product_name`.
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options: [Works, Partly works, Does not work]
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `openg15d status` and `ls /sys/class/platform-profile/*/`
+      render: text
+    validations:
+      required: true

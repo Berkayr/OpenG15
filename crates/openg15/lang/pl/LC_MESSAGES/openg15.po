@@ -1,0 +1,278 @@
+msgid ""
+msgstr ""
+"Language: pl\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "About"
+msgstr "Informacje"
+
+msgid "Active"
+msgstr "Aktywny"
+
+msgid "Almost inaudible fan. Study, films, night."
+msgstr "Niemal niesłyszalny wentylator. Nauka, filmy, noc."
+
+msgid "Auto"
+msgstr "Automatycznie"
+
+msgid "Auto switch"
+msgstr "Tryb automatyczny"
+
+msgid "Balanced"
+msgstr "Zrównoważony"
+
+msgid "Battery"
+msgstr "Bateria"
+
+msgid "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+msgstr "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "CPU and GPU temperatures"
+msgstr "Temperatury CPU i GPU"
+
+msgid "CPU power"
+msgstr "Moc CPU"
+
+msgid "Computer is cool; Dell's own settings control the fan"
+msgstr "Komputer jest chłodny; Dell steruje wentylatorem"
+
+msgid "Dark"
+msgstr "Ciemny"
+
+msgid "Default rules"
+msgstr "Reguły domyślne"
+
+msgid "Dell/Alienware driver not found; readings unavailable"
+msgstr "Brak sterownika Dell/Alienware; brak odczytów"
+
+msgid "Deutsch"
+msgstr "Deutsch"
+
+msgid "Edit /etc/openg15/rules to change them."
+msgstr "Edytuj /etc/openg15/rules, aby je zmienić."
+
+msgid "English"
+msgstr "English"
+
+msgid "Español"
+msgstr "Español"
+
+msgid "Everyday use. Balanced heat and noise."
+msgstr "Codzienne użycie. Równowaga ciepła i hałasu."
+
+msgid "Fan"
+msgstr "Wentylator"
+
+msgid "Fan behaviour"
+msgstr "Zachowanie wentylatora"
+
+msgid "Fan curve · {0}"
+msgstr "Krzywa wentylatora · {0}"
+
+msgid "Fans"
+msgstr "Wentylatory"
+
+msgid "Fans at full power; check ventilation"
+msgstr "Wentylatory na pełnej mocy; sprawdź wentylację"
+
+msgid "Full GPU power, fans start early."
+msgstr "Pełna moc GPU, wentylatory włączają się wcześnie."
+
+msgid "Full speed at {0} °C"
+msgstr "Pełna prędkość przy {0} °C"
+
+msgid "GPU"
+msgstr "GPU"
+
+msgid "GPU active"
+msgstr "GPU aktywna"
+
+msgid "GPU asleep when idle (battery friendly)"
+msgstr "GPU uśpiona w bezczynności (oszczędza baterię)"
+
+msgid "Gaming"
+msgstr "Gry"
+
+msgid "Home"
+msgstr "Strona główna"
+
+msgid "Keep steady"
+msgstr "Utrzymuj stałą prędkość"
+
+msgid "Keeps fan speed steady when temperature drops a few degrees; no noise fluctuations."
+msgstr "Utrzymuje obroty przy spadku temperatury o kilka stopni; bez wahań hałasu."
+
+msgid "Language"
+msgstr "Język"
+
+msgid "Last 10 minutes"
+msgstr "Ostatnie 10 minut"
+
+msgid "Light"
+msgstr "Jasny"
+
+msgid "Longest time away from the socket."
+msgstr "Najdłuższy czas bez zasilacza."
+
+msgid "MIT License"
+msgstr "Licencja MIT"
+
+msgid "Maintains fan speed while CPU and GPU load continues, slows down very gradually afterwards."
+msgstr "Utrzymuje obroty przy obciążeniu CPU i GPU, potem bardzo powoli je zmniejsza."
+
+msgid "Manual"
+msgstr "Ręcznie"
+
+msgid "Normal heating, fans are on"
+msgstr "Normalne nagrzewanie, wentylatory działają"
+
+msgid "Now"
+msgstr "Teraz"
+
+msgid "Now: {0}"
+msgstr "Teraz: {0}"
+
+msgid "On battery"
+msgstr "Na baterii"
+
+msgid "OpenG15"
+msgstr "OpenG15"
+
+msgid "OpenG15 controls the fan · fan power {0}%"
+msgstr "OpenG15 steruje wentylatorem · moc {0}%"
+
+msgid "OpenG15 service is not running; choices change on screen only"
+msgstr "Usługa OpenG15 nie działa; wybór zmienia się tylko na ekranie"
+
+msgid "OpenG15 {0}"
+msgstr "OpenG15 {0}"
+
+msgid "Polski"
+msgstr "Polski"
+
+msgid "Predictive"
+msgstr "Predykcyjny"
+
+msgid "Render / 3D"
+msgstr "Render / 3D"
+
+msgid "Sensor readings unavailable"
+msgstr "Brak odczytów czujników"
+
+msgid "Settings"
+msgstr "Ustawienia"
+
+msgid "Silent"
+msgstr "Cichy"
+
+msgid "Smart"
+msgstr "Inteligentnie"
+
+msgid "Steady speed under sustained load; no slowdown as it heats up."
+msgstr "Stałe obroty pod długim obciążeniem, bez spadku przy nagrzaniu."
+
+msgid "Steam games, gamescope"
+msgstr "Gry Steam, gamescope"
+
+msgid "System"
+msgstr "Systemowy"
+
+msgid "Temperatures are normal"
+msgstr "Temperatury w normie"
+
+msgid "Theme"
+msgstr "Motyw"
+
+msgid "Türkçe"
+msgstr "Türkçe"
+
+msgid "Updates every 2 s"
+msgstr "Odświeżanie co 2 s"
+
+msgid "Using your choice: {0}"
+msgstr "Twój wybór: {0}"
+
+msgid "Version {}"
+msgstr "Wersja {}"
+
+msgid "W"
+msgstr "W"
+
+msgid "Your computer is comfortable"
+msgstr "Twój komputer pracuje spokojnie"
+
+msgid "Your computer is very hot"
+msgstr "Twój komputer jest bardzo gorący"
+
+msgid "Your computer is working"
+msgstr "Twój komputer pracuje"
+
+msgid "a Steam game is running"
+msgstr "działa gra Steam"
+
+msgid "automatic switching"
+msgstr "automatyczne przełączanie"
+
+msgid "fan quiet"
+msgstr "cichy wentylator"
+
+msgid "fan speed by temperature"
+msgstr "obroty według temperatury"
+
+msgid "fans spinning"
+msgstr "wentylatory pracują"
+
+msgid "fans stopped"
+msgstr "wentylatory stoją"
+
+msgid "good"
+msgstr "dobrze"
+
+msgid "https://github.com/Berkayr/OpenG15"
+msgstr "https://github.com/Berkayr/OpenG15"
+
+msgid "noise ceiling ≈{0} dB"
+msgstr "limit hałasu ≈{0} dB"
+
+msgid "now {0}° · {1}"
+msgstr "teraz {0}° · {1}"
+
+msgid "rpm"
+msgstr "rpm"
+
+msgid "running on battery"
+msgstr "pracuje na baterii"
+
+msgid "{0} because {1}"
+msgstr "{0}, ponieważ {1}"
+
+msgid "{0} is running"
+msgstr "{0} działa"
+
+msgid "{0} · {1}"
+msgstr "{0} · {1}"
+
+msgid "{0}%"
+msgstr "{0}%"
+
+msgid "{0}°"
+msgstr "{0}°"
+
+msgid "°C"
+msgstr "°C"
+
+msgid "–"
+msgstr "–"
+
+msgid "≈{0} dB"
+msgstr "≈{0} dB"
+
+msgid "● CPU {0}"
+msgstr "● CPU {0}"
+
+msgid "● GPU {0}"
+msgstr "● GPU {0}"

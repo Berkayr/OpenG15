@@ -1,0 +1,41 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Laptop model
+      description: For example "Dell G15 5530". Run `cat /sys/class/dmi/id/product_name`.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and kernel
+      description: For example "Ubuntu 24.04, kernel 6.14". Run `uname -r`.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OpenG15 version
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `openg15d status`
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Service log
+      description: "`journalctl -u openg15d -b --no-pager | tail -50`. Remove anything private."
+      render: text

@@ -1,0 +1,278 @@
+msgid ""
+msgstr ""
+"Language: tr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "About"
+msgstr "Hakkında"
+
+msgid "Active"
+msgstr "Etkin"
+
+msgid "Almost inaudible fan. Study, films, night."
+msgstr "Fan neredeyse duyulmaz. Ders, film, gece."
+
+msgid "Auto"
+msgstr "Otomatik"
+
+msgid "Auto switch"
+msgstr "Otomatik geçiş"
+
+msgid "Balanced"
+msgstr "Dengeli"
+
+msgid "Battery"
+msgstr "Pil"
+
+msgid "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+msgstr "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+
+msgid "CPU"
+msgstr "İşlemci"
+
+msgid "CPU and GPU temperatures"
+msgstr "İşlemci ve ekran kartı sıcaklığı"
+
+msgid "CPU power"
+msgstr "İşlemci gücü"
+
+msgid "Computer is cool; Dell's own settings control the fan"
+msgstr "Bilgisayar serin; fanı Dell'in kendi ayarı yönetiyor"
+
+msgid "Dark"
+msgstr "Koyu"
+
+msgid "Default rules"
+msgstr "Varsayılan kurallar"
+
+msgid "Dell/Alienware driver not found; readings unavailable"
+msgstr "Dell/Alienware sürücüsü bulunamadı; değerler gösterilemiyor"
+
+msgid "Deutsch"
+msgstr "Deutsch"
+
+msgid "Edit /etc/openg15/rules to change them."
+msgstr "Değiştirmek için /etc/openg15/rules dosyasını düzenle."
+
+msgid "English"
+msgstr "English"
+
+msgid "Español"
+msgstr "Español"
+
+msgid "Everyday use. Balanced heat and noise."
+msgstr "Günlük kullanım. Isı ve ses dengede."
+
+msgid "Fan"
+msgstr "Fan"
+
+msgid "Fan behaviour"
+msgstr "Fan davranışı"
+
+msgid "Fan curve · {0}"
+msgstr "Fan eğrisi · {0}"
+
+msgid "Fans"
+msgstr "Fanlar"
+
+msgid "Fans at full power; check ventilation"
+msgstr "Fanlar tam güçte; havalandırmayı kontrol et"
+
+msgid "Full GPU power, fans start early."
+msgstr "Ekran kartı tam güç, fanlar erken açılır."
+
+msgid "Full speed at {0} °C"
+msgstr "{0} °C'de tam hız"
+
+msgid "GPU"
+msgstr "Ekran kartı"
+
+msgid "GPU active"
+msgstr "Ekran kartı çalışıyor"
+
+msgid "GPU asleep when idle (battery friendly)"
+msgstr "Ekran kartı boşta uyuyor (pil dostu)"
+
+msgid "Gaming"
+msgstr "Oyun"
+
+msgid "Home"
+msgstr "Ana sayfa"
+
+msgid "Keep steady"
+msgstr "Sabit tut"
+
+msgid "Keeps fan speed steady when temperature drops a few degrees; no noise fluctuations."
+msgstr "Sıcaklık birkaç derece düşünce fanı hemen indirmez; ses inip çıkmaz."
+
+msgid "Language"
+msgstr "Dil"
+
+msgid "Last 10 minutes"
+msgstr "Son 10 dakika"
+
+msgid "Light"
+msgstr "Açık"
+
+msgid "Longest time away from the socket."
+msgstr "Prizden uzakta en uzun süre."
+
+msgid "MIT License"
+msgstr "MIT Lisansı"
+
+msgid "Maintains fan speed while CPU and GPU load continues, slows down very gradually afterwards."
+msgstr "İşlemci yükü ve ekran kartı sürüyorsa fanı korur, yük bitince çok yavaş iner."
+
+msgid "Manual"
+msgstr "Elle"
+
+msgid "Normal heating, fans are on"
+msgstr "Isınma normal, fanlar devrede"
+
+msgid "Now"
+msgstr "Şu an"
+
+msgid "Now: {0}"
+msgstr "Şu an: {0}"
+
+msgid "On battery"
+msgstr "Pilde"
+
+msgid "OpenG15"
+msgstr "OpenG15"
+
+msgid "OpenG15 controls the fan · fan power {0}%"
+msgstr "OpenG15 fanı yönetiyor · fan gücü %{0}"
+
+msgid "OpenG15 service is not running; choices change on screen only"
+msgstr "OpenG15 servisi çalışmıyor; seçimler yalnız ekranda değişir"
+
+msgid "OpenG15 {0}"
+msgstr "OpenG15 {0}"
+
+msgid "Polski"
+msgstr "Polski"
+
+msgid "Predictive"
+msgstr "Tahminli"
+
+msgid "Render / 3D"
+msgstr "Render / 3D"
+
+msgid "Sensor readings unavailable"
+msgstr "Sensör değerleri gösterilemiyor"
+
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgid "Silent"
+msgstr "Sessiz"
+
+msgid "Smart"
+msgstr "Akıllı"
+
+msgid "Steady speed under sustained load; no slowdown as it heats up."
+msgstr "Uzun yükte sabit hız, ısınınca düşmez."
+
+msgid "Steam games, gamescope"
+msgstr "Steam oyunları, gamescope"
+
+msgid "System"
+msgstr "Sistem"
+
+msgid "Temperatures are normal"
+msgstr "Sıcaklıklar normal"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "Türkçe"
+msgstr "Türkçe"
+
+msgid "Updates every 2 s"
+msgstr "2 sn'de bir yenilenir"
+
+msgid "Using your choice: {0}"
+msgstr "Seçimin kullanılıyor: {0}"
+
+msgid "Version {}"
+msgstr "Sürüm {}"
+
+msgid "W"
+msgstr "W"
+
+msgid "Your computer is comfortable"
+msgstr "Bilgisayarın şu an rahat"
+
+msgid "Your computer is very hot"
+msgstr "Bilgisayarın çok sıcak"
+
+msgid "Your computer is working"
+msgstr "Bilgisayarın çalışıyor"
+
+msgid "a Steam game is running"
+msgstr "bir Steam oyunu çalışıyor"
+
+msgid "automatic switching"
+msgstr "otomatik geçiş"
+
+msgid "fan quiet"
+msgstr "fan sessiz"
+
+msgid "fan speed by temperature"
+msgstr "fan hızı, sıcaklığa göre"
+
+msgid "fans spinning"
+msgstr "fanlar dönüyor"
+
+msgid "fans stopped"
+msgstr "fanlar duruyor"
+
+msgid "good"
+msgstr "iyi"
+
+msgid "https://github.com/Berkayr/OpenG15"
+msgstr "https://github.com/Berkayr/OpenG15"
+
+msgid "noise ceiling ≈{0} dB"
+msgstr "ses tavanı ≈{0} dB"
+
+msgid "now {0}° · {1}"
+msgstr "şu an {0}° · {1}"
+
+msgid "rpm"
+msgstr "rpm"
+
+msgid "running on battery"
+msgstr "pilde çalışıyor"
+
+msgid "{0} because {1}"
+msgstr "{0} ({1})"
+
+msgid "{0} is running"
+msgstr "{0} çalışıyor"
+
+msgid "{0} · {1}"
+msgstr "{0} · {1}"
+
+msgid "{0}%"
+msgstr "%{0}"
+
+msgid "{0}°"
+msgstr "{0}°"
+
+msgid "°C"
+msgstr "°C"
+
+msgid "–"
+msgstr "–"
+
+msgid "≈{0} dB"
+msgstr "≈{0} dB"
+
+msgid "● CPU {0}"
+msgstr "● İşlemci {0}"
+
+msgid "● GPU {0}"
+msgstr "● Ekran kartı {0}"

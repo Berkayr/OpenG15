@@ -1,0 +1,9 @@
+# First matching app wins, followed by battery mode and the user's chosen mode.
+# Copy to /etc/openg15/rules to customize, then restart openg15d.
+blender = render
+freecad = render
+resolve = render
+kdenlive = render
+obs = render
+steam-game = gaming
+gamescope = gaming

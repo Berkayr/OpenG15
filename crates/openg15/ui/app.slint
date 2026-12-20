@@ -1,0 +1,885 @@
+// OpenG15 main window, layout "B · Sade" (chosen 20.12.2026), light and dark.
+
+import { Palette, AboutSlint, ScrollView } from "std-widgets.slint";
+
+export global Theme {
+    in property <int> preference;
+    out property <bool> dark: preference == 2 || (preference == 0 && Palette.color-scheme == ColorScheme.dark);
+    out property <color> bg: dark ? #16181d : #f6f7f9;
+    out property <color> side: dark ? #1c1f25 : #eef0f3;
+    out property <color> card: dark ? #20232a : #ffffff;
+    out property <color> line: dark ? #2c3038 : #e3e6ea;
+    out property <color> soft: dark ? #191c21 : #f6f7f9;
+    out property <color> text: dark ? #e9ebef : #1c1e22;
+    out property <color> muted: dark ? #8d94a1 : #6b717c;
+    out property <color> nav-on: dark ? #2a2e36 : #ffffff;
+    // Dell blue; a lighter tone on dark so it does not sink into the background.
+    out property <color> accent: dark ? #2f8ff0 : #0672cb;
+    out property <color> accent-soft: dark ? #17263a : #eef5fc;
+    out property <color> accent-text: dark ? #a8cdf2 : #234f78;
+    out property <color> gpu: dark ? #2fc496 : #12a37a;
+    out property <color> neutral: dark ? #69717e : #8a94a3;
+    out property <color> track: dark ? #2c3038 : #e5e8ec;
+    out property <color> grid: dark ? #2a2e35 : #eceef1;
+    out property <color> ok-bg: dark ? #18322a : #e6f6ec;
+    out property <color> ok: dark ? #4ad295 : #1a8a4a;
+}
+
+export struct CurveInfo {
+    line: string,
+    area: string,
+    ceiling: int,
+    noise: int,
+    full: int,
+}
+
+export struct ModeInfo {
+    icon: string,
+    title: string,
+    desc: string,
+}
+
+component Logo inherits Rectangle {
+    // "G" in Dell blue, no tile (logo option 2, chosen 20.12.2026).
+    width: 28px;
+    height: 28px;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 64;
+        viewbox-height: 64;
+        commands: "M 46 18.5 A 19 19 0 1 0 51 35 L 35 35";
+        stroke: Theme.accent;
+        stroke-width: 4px;
+        stroke-line-cap: round;
+    }
+}
+
+component NavItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked;
+    height: 36px;
+    border-radius: 9px;
+    background: active ? Theme.nav-on : transparent;
+    drop-shadow-blur: active && !Theme.dark ? 3px : 0px;
+    drop-shadow-color: #00000014;
+    HorizontalLayout {
+        padding-left: 10px;
+        spacing: 10px;
+        Text {
+            text: icon;
+            width: 18px;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            color: active ? Theme.text : Theme.muted;
+        }
+        Text {
+            text: label;
+            vertical-alignment: center;
+            font-size: 14px;
+            wrap: word-wrap;
+            color: active ? Theme.text : Theme.muted;
+        }
+    }
+    TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component ModeCard inherits Rectangle {
+    in property <ModeInfo> info;
+    in property <bool> active;
+    in property <bool> chosen;
+    callback clicked;
+    min-height: 128px;
+    border-radius: 14px;
+    background: active ? Theme.accent-soft : Theme.card;
+    border-width: active ? 2px : 1px;
+    border-color: active || chosen ? Theme.accent : (touch.has-hover ? Theme.muted : Theme.line);
+    VerticalLayout {
+        padding: 14px;
+        spacing: 6px;
+        alignment: start;
+        Text {
+            text: info.icon;
+            font-size: 22px;
+            color: active ? Theme.accent : Theme.text;
+        }
+        Text {
+            text: info.title;
+            font-size: 15px;
+            font-weight: 650;
+            color: active ? Theme.accent : Theme.text;
+        }
+        Text {
+            text: info.desc;
+            font-size: 12px;
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component Stat inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> unit;
+    in property <float> fraction;
+    in property <color> bar;
+    border-radius: 11px;
+    background: Theme.soft;
+    vertical-stretch: 0;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 4px;
+        alignment: start;
+        Text {
+            text: label;
+            font-size: 12px;
+            color: Theme.muted;
+        }
+        HorizontalLayout {
+            spacing: 3px;
+            alignment: start;
+            Text {
+                text: value;
+                font-size: 26px;
+                font-weight: 700;
+                color: Theme.text;
+            }
+            Text {
+                text: unit;
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: bottom;
+                height: 26px;
+            }
+        }
+        Rectangle {
+            height: 5px;
+            border-radius: 3px;
+            background: Theme.track;
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp(fraction, 0, 1);
+                border-radius: 3px;
+                background: bar;
+            }
+        }
+    }
+}
+
+component Card inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+    border-radius: 14px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            Text {
+                text: title;
+                font-size: 14px;
+                font-weight: 650;
+                color: Theme.text;
+            }
+            Text {
+                text: note;
+                font-size: 12px;
+                color: Theme.muted;
+                horizontal-alignment: right;
+            }
+        }
+        @children
+    }
+}
+
+component Chart inherits Rectangle {
+    // SVG path commands in pixel coordinates of the plot area, built by the app
+    // from plot-width/plot-height (the path is not stretched, so sizes must match).
+    out property <float> plot-width: self.width / 1px;
+    out property <float> plot-height: (self.height - 22px) / 1px;
+    in property <string> cpu-path;
+    in property <string> gpu-path;
+    in property <float> cpu-now;
+    in property <float> gpu-now;
+    in property <bool> cpu-available;
+    in property <bool> gpu-available;
+    // Grid at 90, 60 and 30 °C (the plot spans 0–100 °C).
+    for deg in [90, 60, 30]: Rectangle {
+        y: (root.height - 22px) * (1 - deg / 100);
+        height: 1px;
+        background: Theme.grid;
+        Text {
+            x: 0;
+            y: -14px;
+            text: @tr("{0}°", deg);
+            font-size: 10px;
+            color: Theme.muted;
+        }
+    }
+    for p[i] in [{ c: root.cpu-path, k: Theme.accent }, { c: root.gpu-path, k: Theme.gpu }]: Path {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height - 22px;
+        viewbox-width: root.plot-width;
+        viewbox-height: root.plot-height;
+        commands: p.c;
+        stroke: p.k;
+        stroke-width: 2.5px;
+    }
+    HorizontalLayout {
+        y: parent.height - 18px;
+        height: 18px;
+        alignment: start;
+        spacing: 14px;
+        Text {
+            text: @tr("● CPU {0}", root.cpu-available ? @tr("{0}°", round(cpu-now)) : @tr("–"));
+            color: Theme.accent;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        Text {
+            text: @tr("● GPU {0}", root.gpu-available ? @tr("{0}°", round(gpu-now)) : @tr("–"));
+            color: Theme.gpu;
+            font-size: 12px;
+            font-weight: 600;
+        }
+    }
+}
+
+component CurveChart inherits Rectangle {
+    // Fan boost (0–100 %) over temperature (30–100 °C). Paths in pixel
+    // coordinates of the plot, built by the app from plot-width/plot-height.
+    in property <string> curve-path;
+    in property <string> area-path;
+    in property <float> now-c;
+    in property <float> now-boost;
+    in property <float> ceiling;
+    in property <int> ceiling-noise;
+    in property <int> now-noise;
+    in property <bool> show-now;
+    property <length> pw: self.width - 34px;
+    property <length> ph: self.height - 18px;
+    for v in [100, 50, 0]: Rectangle {
+        x: 34px;
+        width: root.pw;
+        y: root.ph * (1 - v / 100);
+        height: 1px;
+        background: Theme.grid;
+        Text {
+            x: -34px;
+            y: -7px;
+            text: @tr("{0}%", v);
+            font-size: 10px;
+            color: Theme.muted;
+        }
+    }
+    for t in [30, 50, 70, 90]: Text {
+        x: 34px + root.pw * (t - 30) / 70 - 8px;
+        y: root.ph + 3px;
+        text: @tr("{0}°", t);
+        font-size: 10px;
+        color: Theme.muted;
+    }
+    Path {
+        x: 34px;
+        y: 0;
+        width: root.pw;
+        height: root.ph;
+        viewbox-width: 700;
+        viewbox-height: 100;
+        fit: fill;
+        commands: root.area-path;
+        fill: Theme.accent.with-alpha(0.16);
+    }
+    Path {
+        x: 34px;
+        y: 0;
+        width: root.pw;
+        height: root.ph;
+        viewbox-width: 700;
+        viewbox-height: 100;
+        fit: fill;
+        commands: root.curve-path;
+        stroke: Theme.accent;
+        stroke-width: 2.5px;
+    }
+    // Quiet ceiling: the mode stays here until the thermal limit.
+    for i in 40: Rectangle {
+        x: 34px + root.pw * i / 40;
+        y: root.ph * (1 - root.ceiling / 100);
+        width: root.pw / 80;
+        height: 1.5px;
+        background: Theme.muted;
+    }
+    Text {
+        x: 34px + 6px;
+        y: root.ph * (1 - root.ceiling / 100) - 16px;
+        text: @tr("noise ceiling ≈{0} dB", root.ceiling-noise);
+        font-size: 11px;
+        color: Theme.muted;
+    }
+    // Current temperature marker.
+    if root.show-now: Rectangle {
+        x: 34px + root.pw * clamp((root.now-c - 30) / 70, 0, 1);
+        y: 0;
+        width: 1px;
+        height: root.ph;
+        background: #ff8a3d;
+    }
+    if root.show-now: Rectangle {
+        x: 34px + root.pw * clamp((root.now-c - 30) / 70, 0, 1) - 5px;
+        y: root.ph * (1 - root.now-boost / 100) - 5px;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: #ff8a3d;
+    }
+    if root.show-now: Text {
+        x: min(34px + root.pw * clamp((root.now-c - 30) / 70, 0, 1) + 6px, root.width - self.preferred-width);
+        y: 0;
+        text: @tr("now {0}° · {1}", round(root.now-c), root.now-boost == 0 ? @tr("fan quiet") : @tr("≈{0} dB", root.now-noise));
+        font-size: 11px;
+        font-weight: 600;
+        color: #ff8a3d;
+    }
+}
+
+component Option inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> on;
+    callback toggled();
+    height: 54px;
+    border-radius: 10px;
+    background: Theme.soft;
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.title;
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            Text {
+                text: root.detail;
+                font-size: 11px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+        }
+        Rectangle {
+            width: 38px;
+            height: 22px;
+            y: (54px - 22px) / 2;
+            border-radius: 11px;
+            background: root.on ? Theme.accent : (Theme.dark ? #3a3f49 : #c9ced6);
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                y: 3px;
+                x: root.on ? 19px : 3px;
+                border-radius: 8px;
+                background: #ffffff;
+                animate x { duration: 120ms; }
+            }
+        }
+    }
+    TouchArea {
+        clicked => {
+            root.toggled();
+        }
+    }
+}
+
+component Choices inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> selected;
+    callback changed(int);
+    height: 34px;
+    border-radius: 10px;
+    background: Theme.dark ? #2a2e36 : #e7e9ed;
+    HorizontalLayout {
+        padding: 3px;
+        for label[i] in root.labels: Rectangle {
+            border-radius: 8px;
+            background: i == root.selected ? (Theme.dark ? #3a3f49 : #ffffff) : transparent;
+            Text {
+                text: label;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-size: 13px;
+                font-weight: i == root.selected ? 600 : 400;
+                color: i == root.selected ? Theme.text : Theme.muted;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.changed(i); }
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: @tr("OpenG15");
+    preferred-width: 1180px;
+    preferred-height: 760px;
+    min-width: 960px;
+    min-height: 600px;
+    background: Theme.bg;
+    default-font-size: 14px;
+
+    icon: @image-url("openg15.svg");
+    property <[ModeInfo]> modes: [
+        { icon: "🌙", title: @tr("Silent"), desc: @tr("Almost inaudible fan. Study, films, night.") },
+        { icon: "⚖️", title: @tr("Balanced"), desc: @tr("Everyday use. Balanced heat and noise.") },
+        { icon: "🎮", title: @tr("Gaming"), desc: @tr("Full GPU power, fans start early.") },
+        { icon: "🧊", title: @tr("Render / 3D"), desc: @tr("Steady speed under sustained load; no slowdown as it heats up.") },
+        { icon: "🔋", title: @tr("Battery"), desc: @tr("Longest time away from the socket.") },
+    ];
+    in property <[CurveInfo]> curves: [ {}, {}, {}, {}, {} ];
+    in-out property <int> chosen-mode: 1;
+    in property <int> active-mode: 1;
+    in property <int> reason-kind;
+    in property <string> reason-app;
+    property <string> reason: root.reason-kind == 1 ? @tr("{0} is running", root.reason-app)
+        : root.reason-kind == 2 ? @tr("a Steam game is running")
+        : root.reason-kind == 3 ? @tr("running on battery") : @tr("automatic switching");
+    property <string> active-title: root.modes[root.active-mode].title;
+    property <string> chosen-title: root.modes[root.chosen-mode].title;
+    out property <string> override-status: @tr("{0} because {1}", root.active-title, root.reason);
+    property <float> hottest: max(root.cpu-temp, root.gpu-temp);
+    property <string> headline: !root.driver-found ? @tr("Sensor readings unavailable")
+        : root.hottest < 70 ? @tr("Your computer is comfortable")
+        : root.hottest < 88 ? @tr("Your computer is working") : @tr("Your computer is very hot");
+    property <string> thermal-status: root.hottest < 70 ? @tr("Temperatures are normal")
+        : root.hottest < 88 ? @tr("Normal heating, fans are on") : @tr("Fans at full power; check ventilation");
+    property <string> subline: !root.driver-found ? @tr("Dell/Alienware driver not found; readings unavailable")
+        : @tr("{0} · {1}", root.thermal-status, root.fan-rpm < 1 ? @tr("fans stopped") : @tr("fans spinning"));
+    in property <bool> driver-found;
+    in property <bool> cpu-available;
+    in property <bool> gpu-available;
+    in property <bool> fan-available;
+    in property <float> cpu-temp;
+    in property <float> gpu-temp;
+    in property <string> power;
+    in property <float> power-frac;
+    in property <float> fan-rpm;
+    in property <string> rpm-text;
+    in property <string> cpu-path;
+    in property <string> gpu-path;
+    in property <bool> gpu-asleep;
+    in-out property <bool> smart: true;
+    in-out property <bool> steady;
+    in-out property <bool> predictive;
+    callback options-changed();
+    in property <bool> service-ok;
+    in property <bool> service-custom;
+    in property <int> service-boost;
+    property <string> service-note: !root.service-ok ? @tr("OpenG15 service is not running; choices change on screen only")
+        : root.service-custom ? @tr("OpenG15 controls the fan · fan power {0}%", root.service-boost)
+        : @tr("Computer is cool; Dell's own settings control the fan");
+    in-out property <int> page: 0;
+    callback mode-selected(int);
+    out property <float> plot-width: chart.plot-width;
+    out property <float> plot-height: chart.plot-height;
+    in property <float> curve-boost;
+    in property <int> curve-noise;
+    in-out property <int> language-index;
+    in-out property <int> theme-index <=> Theme.preference;
+    in property <string> version;
+    callback language-changed(int);
+    callback theme-changed(int);
+
+    HorizontalLayout {
+        Rectangle {
+            width: 212px;
+            background: Theme.side;
+            VerticalLayout {
+                padding: 14px;
+                padding-top: 20px;
+                spacing: 4px;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-bottom: 18px;
+                    spacing: 10px;
+                    alignment: start;
+                    Logo { }
+                    Text {
+                        text: @tr("OpenG15");
+                        font-size: 17px;
+                        font-weight: 700;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                }
+                for item[i] in [
+                    { icon: "⌂", label: @tr("Home") },
+                    { icon: "≋", label: @tr("Fans") },
+                    { icon: "↻", label: @tr("Auto switch") },
+                ]: NavItem {
+                    icon: item.icon;
+                    label: item.label;
+                    active: root.page == i;
+                    clicked => {
+                        root.page = i;
+                    }
+                }
+                Rectangle { }
+                NavItem {
+                    icon: "⚙";
+                    label: @tr("Settings");
+                    active: root.page == 3;
+                    clicked => {
+                        root.page = 3;
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            VerticalLayout {
+                visible: root.page == 0;
+                padding: 26px;
+                padding-top: 24px;
+                spacing: 18px;
+                HorizontalLayout {
+                    VerticalLayout {
+                        spacing: 3px;
+                        Text {
+                            text: root.headline;
+                            font-size: 22px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                        Text {
+                            text: root.subline;
+                            font-size: 13px;
+                            color: Theme.muted;
+                        }
+                        if root.active-mode != root.chosen-mode: Text {
+                            text: root.override-status;
+                            color: Theme.accent;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                        }
+                    }
+                    Choices {
+                        width: 156px;
+                        labels: [@tr("Manual"), @tr("Smart")];
+                        selected: root.smart ? 1 : 0;
+                        changed(i) => {
+                            root.smart = i == 1;
+                            root.options-changed();
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    for m[i] in root.modes: ModeCard {
+                        // Equal widths: without this, long English text makes uneven cards.
+                        preferred-width: 1px;
+                        min-width: 0px;
+                        horizontal-stretch: 1;
+                        info: m;
+                        active: root.active-mode == i;
+                        chosen: root.chosen-mode == i;
+                        clicked => {
+                            root.mode-selected(i);
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 16px;
+                    Card {
+                        horizontal-stretch: 1.25;
+                        title: @tr("Last 10 minutes");
+                        note: @tr("CPU and GPU temperatures");
+                        chart := Chart {
+                            vertical-stretch: 1;
+                            cpu-path: root.cpu-path;
+                            gpu-path: root.gpu-path;
+                            cpu-now: root.cpu-temp;
+                            cpu-available: root.cpu-available;
+                            gpu-available: root.gpu-available;
+                            gpu-now: root.gpu-temp;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: @tr("Fan curve · {0}", root.active-title);
+                                font-size: 14px;
+                                font-weight: 650;
+                                color: Theme.text;
+                            }
+                            Text {
+                                text: @tr("fan speed by temperature");
+                                font-size: 12px;
+                                color: Theme.muted;
+                                horizontal-alignment: right;
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                overflow: elide;
+                            }
+                        }
+                        CurveChart {
+                            vertical-stretch: 1;
+                            curve-path: root.curves[root.active-mode].line;
+                            area-path: root.curves[root.active-mode].area;
+                            now-c: max(root.cpu-temp, root.gpu-temp);
+                            now-boost: root.curve-boost;
+                            ceiling: root.curves[root.active-mode].ceiling;
+                            ceiling-noise: root.curves[root.active-mode].noise;
+                            now-noise: root.curve-noise;
+                            show-now: root.cpu-available || root.gpu-available;
+                        }
+                    }
+
+                    Card {
+                        horizontal-stretch: 1;
+                        title: @tr("Now");
+                        note: @tr("Updates every 2 s");
+                        GridLayout {
+                            spacing: 10px;
+                            vertical-stretch: 0;
+                            Row {
+                                Stat {
+                                    label: @tr("CPU");
+                                    value: root.cpu-available ? round(root.cpu-temp) : @tr("–");
+                                    unit: root.cpu-available ? @tr("°C") : "";
+                                    fraction: root.cpu-temp / 100;
+                                    bar: Theme.accent;
+                                }
+                                Stat {
+                                    label: @tr("GPU");
+                                    value: root.gpu-available ? round(root.gpu-temp) : @tr("–");
+                                    unit: root.gpu-available ? @tr("°C") : "";
+                                    fraction: root.gpu-temp / 100;
+                                    bar: Theme.gpu;
+                                }
+                            }
+                            Row {
+                                Stat {
+                                    label: @tr("CPU power");
+                                    value: root.power == "" ? @tr("–") : root.power;
+                                    unit: root.power != "" ? @tr("W") : "";
+                                    fraction: root.power-frac;
+                                    bar: Theme.neutral;
+                                }
+                                Stat {
+                                    label: @tr("Fan");
+                                    value: root.fan-available ? root.rpm-text : @tr("–");
+                                    unit: root.fan-available ? @tr("rpm") : "";
+                                    fraction: root.fan-rpm / 5500;
+                                    bar: Theme.neutral;
+                                }
+                            }
+                        }
+                        if root.driver-found: Rectangle {
+                            height: 36px;
+                            border-radius: 10px;
+                            background: Theme.soft;
+                            HorizontalLayout {
+                                padding-left: 11px;
+                                padding-right: 11px;
+                                Text {
+                                    text: root.gpu-asleep ? @tr("GPU asleep when idle (battery friendly)") : @tr("GPU active");
+                                    font-size: 13px;
+                                    color: Theme.text;
+                                    vertical-alignment: center;
+                                }
+                                Rectangle {
+                                    width: 40px;
+                                    height: 20px;
+                                    y: 8px;
+                                    border-radius: 10px;
+                                    background: Theme.ok-bg;
+                                    visible: root.gpu-asleep;
+                                    Text {
+                                        text: @tr("good");
+                                        font-size: 11px;
+                                        font-weight: 650;
+                                        color: Theme.ok;
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            text: @tr("Fan behaviour");
+                            font-size: 13px;
+                            font-weight: 650;
+                            color: Theme.text;
+                        }
+                        Text {
+                            text: root.service-note;
+                            visible: root.service-note != "";
+                            font-size: 11px;
+                            color: root.service-ok ? Theme.muted : #d9822b;
+                            wrap: word-wrap;
+                        }
+                        Option {
+                            title: @tr("Keep steady");
+                            detail: @tr("Keeps fan speed steady when temperature drops a few degrees; no noise fluctuations.");
+                            on: root.steady;
+                            toggled => {
+                                root.steady = !root.steady;
+                                root.options-changed();
+                            }
+                        }
+                        Option {
+                            title: @tr("Predictive");
+                            detail: @tr("Maintains fan speed while CPU and GPU load continues, slows down very gradually afterwards.");
+                            on: root.predictive;
+                            toggled => {
+                                root.predictive = !root.predictive;
+                                root.options-changed();
+                            }
+                        }
+
+                        Rectangle { vertical-stretch: 1; }
+                    }
+                }
+            }
+            VerticalLayout {
+                visible: root.page == 1;
+                padding: 26px;
+                spacing: 12px;
+                Text { text: @tr("Fans"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    content-width: self.width - 14px;
+                    content-height: fan-list.min-height;
+                    horizontal-scrollbar-policy: always-off;
+                    fan-list := VerticalLayout {
+                        spacing: 10px;
+                        for m[i] in root.modes: Rectangle {
+                            min-height: 116px;
+                            border-radius: 14px;
+                            background: root.active-mode == i ? Theme.accent-soft : Theme.card;
+                            border-width: root.active-mode == i ? 2px : 1px;
+                            border-color: root.active-mode == i ? Theme.accent : Theme.line;
+                            HorizontalLayout {
+                                padding: 16px;
+                                spacing: 20px;
+                                VerticalLayout {
+                                    width: 190px;
+                                    alignment: center;
+                                    spacing: 6px;
+                                    Text { text: m.icon + " " + m.title; font-size: 16px; font-weight: 650; color: Theme.text; }
+                                    Text { text: @tr("Full speed at {0} °C", root.curves[i].full); color: Theme.muted; }
+                                    if root.active-mode == i: Text { text: @tr("Active"); color: Theme.accent; }
+                                }
+                                CurveChart {
+                                    curve-path: root.curves[i].line;
+                                    area-path: root.curves[i].area;
+                                    ceiling: root.curves[i].ceiling;
+                                    ceiling-noise: root.curves[i].noise;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                visible: root.page == 2;
+                padding: 26px;
+                spacing: 18px;
+                HorizontalLayout {
+                    Text { text: @tr("Auto switch"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                    Choices {
+                        width: 156px;
+                        labels: [@tr("Manual"), @tr("Smart")];
+                        selected: root.smart ? 1 : 0;
+                        changed(i) => { root.smart = i == 1; root.options-changed(); }
+                    }
+                }
+                Card {
+                    vertical-stretch: 0;
+                    title: root.active-mode != root.chosen-mode ? @tr("Now: {0}", root.override-status) : @tr("Using your choice: {0}", root.chosen-title);
+                    Text { text: root.service-note; color: root.service-ok ? Theme.muted : #d9822b; wrap: word-wrap; }
+                }
+                Card {
+                    vertical-stretch: 0;
+                    title: @tr("Default rules");
+                    for rule in [
+                        { apps: @tr("Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"), mode: root.modes[3].title },
+                        { apps: @tr("Steam games, gamescope"), mode: root.modes[2].title },
+                        { apps: @tr("On battery"), mode: root.modes[4].title },
+                    ]: Rectangle {
+                        min-height: 44px;
+                        border-radius: 10px;
+                        background: Theme.soft;
+                        HorizontalLayout {
+                            padding: 12px;
+                            Text { text: rule.apps; color: Theme.text; wrap: word-wrap; }
+                            Text { text: rule.mode; color: Theme.accent; horizontal-alignment: right; }
+                        }
+                    }
+                    Text { text: @tr("Edit /etc/openg15/rules to change them."); color: Theme.muted; wrap: word-wrap; }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+            VerticalLayout {
+                visible: root.page == 3;
+                padding: 26px;
+                spacing: 18px;
+                Text { text: @tr("Settings"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                Card {
+                    vertical-stretch: 0;
+                    title: @tr("Language");
+                    Choices {
+                        labels: [@tr("Auto"), @tr("English"), @tr("Türkçe"), @tr("Deutsch"), @tr("Español"), @tr("Polski")];
+                        selected: root.language-index;
+                        changed(i) => { root.language-changed(i); }
+                    }
+                }
+                Card {
+                    vertical-stretch: 0;
+                    title: @tr("Theme");
+                    Choices {
+                        labels: [@tr("System"), @tr("Light"), @tr("Dark")];
+                        selected: root.theme-index;
+                        changed(i) => { root.theme-changed(i); }
+                    }
+                }
+                Card {
+                    vertical-stretch: 0;
+                    title: @tr("About");
+                    Text { text: @tr("OpenG15 {0}", root.version); color: Theme.text; font-size: 16px; font-weight: 650; }
+                    Text { text: @tr("MIT License"); color: Theme.muted; }
+                    Text { text: @tr("https://github.com/Berkayr/OpenG15"); color: Theme.accent; }
+                    Rectangle {
+                        height: 100px;
+                        border-radius: 10px;
+                        background: Palette.background;
+                        AboutSlint { }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+        }
+    }
+}
