@@ -111,3 +111,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Translations are welcome.
 ## License
 
 MIT. The UI uses [Slint](https://slint.dev) under the Slint Royalty-free Desktop license.
+
+<a href="https://slint.dev">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-dark.svg">
+    <img alt="Made with Slint" src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg" height="48">
+  </picture>
+</a>
