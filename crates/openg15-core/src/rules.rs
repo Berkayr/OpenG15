@@ -49,13 +49,11 @@ pub fn builtin_id(name: &str) -> Option<u8> {
 }
 
 pub fn validate_app(name: &str) -> Result<(), String> {
-    if name == "@battery"
-        || name.is_empty()
-        || name.len() > 64
-        || name.trim() != name
-        || name
-            .chars()
-            .any(|c| c.is_control() || matches!(c, '=' | '#' | '\u{2028}' | '\u{2029}'))
+    if name.is_empty()
+        || name.len() > 32
+        || !name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"._+-".contains(&c))
     {
         return Err("invalid process name".into());
     }
@@ -189,6 +187,16 @@ mod tests {
         ProcInfo {
             comm: comm.into(),
             steam: false,
+        }
+    }
+
+    #[test]
+    fn process_name_character_and_length_limits() {
+        for name in ["steam-game", "A1._+-", &"a".repeat(32)] {
+            assert!(validate_app(name).is_ok());
+        }
+        for name in ["", "../etc", "with space", "é", "a\\b", &"a".repeat(33)] {
+            assert!(validate_app(name).is_err());
         }
     }
 

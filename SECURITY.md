@@ -8,18 +8,18 @@ GitHub, not in public issues.
 ## Security model
 
 - `openg15d` runs as root because thermal profiles and fan boost are root-only sysfs files. It only
-  writes `platform_profile`, the `alienware-wmi` fan boost files, and the configuration files
+  writes `platform_profile`, the `alienware-wmi` fan boost files, battery charge thresholds/type, Intel RAPL package power limits, Dell keyboard brightness and the three supported firmware attributes (keyboard timeouts and Fn Lock), and the configuration files
   `/var/lib/openg15/settings`, `/var/lib/openg15/modes` and `/etc/openg15/rules`.
   The installed systemd unit allows atomic replacements in these configuration directories.
 - The UI runs as the user and talks to the service through `/run/openg15/openg15d.sock`. The socket is
   writable by every local user, like `power-profiles-daemon`: any local user can change the fan mode
-  and fan options, create or delete custom fan modes, and edit automatic switching rules.
+  and fan options, create or delete custom fan modes, edit automatic switching rules, and change supported battery, CPU power and keyboard settings.
   Requests have a 256-byte line limit and a two-second read deadline. The service validates
-  names, icons, curve points, mode IDs and rule counts before saving. Requests cannot specify
+  names, icons, curve points, mode IDs, rule counts, charge threshold ranges, power presets and firmware-supported timeout values before saving. Requests cannot specify
   filesystem paths.
 - The service reads `/proc/*/comm` (and `cmdline` of Steam's launcher) to switch modes by app, and
   `/sys/class/power_supply` for the power source. Nothing leaves the computer; there is no network code.
-- On stop or error the firmware `balanced` profile and fan boost 0 are restored.
+- On stop or error the firmware `balanced` profile, fan boost 0 and initial RAPL limits are restored.
 - On Windows, the service runs as LocalSystem and controls fans through the Dell AWCC WMI
   interface. The local-only named pipe `\\.\pipe\openg15d` grants authenticated users equivalent
   IPC access, with the same request limit and read deadline. Settings, custom modes and rules

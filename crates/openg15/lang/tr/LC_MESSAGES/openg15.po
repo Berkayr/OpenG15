@@ -354,3 +354,156 @@ msgstr "Fiş çekildiğinde Pil moduna geç"
 
 msgid "Turn on Smart"
 msgstr "Akıllı modu aç"
+
+msgid "AC connected"
+msgstr "Adaptör bağlı"
+
+msgid "Allows up to 115 W sustained CPU power, within firmware limits."
+msgstr "Ürün yazılımı sınırları içinde 115 W'a kadar sürekli CPU gücü sağlar."
+
+msgid "Apply charge limit"
+msgstr "Şarj sınırını uygula"
+
+msgid "Backlight timeout"
+msgstr "Aydınlatma zaman aşımı"
+
+msgid "Balanced (75–80%)"
+msgstr "Dengeli (%75–80)"
+
+msgid "Battery capacity has declined"
+msgstr "Pil kapasitesi azaldı"
+
+msgid "Battery health"
+msgstr "Pil sağlığı"
+
+msgid "Battery health is good"
+msgstr "Pil sağlığı iyi"
+
+msgid "Battery health is unavailable"
+msgstr "Pil sağlığı bilgisi yok"
+
+msgid "Battery information is unavailable on this machine."
+msgstr "Bu cihazda pil bilgisi mevcut değil."
+
+msgid "Brightness"
+msgstr "Parlaklık"
+
+msgid "CPU power controls are unavailable on this machine."
+msgstr "Bu cihazda CPU güç denetimleri mevcut değil."
+
+msgid "Charge"
+msgstr "Şarj"
+
+msgid "Charge cycles"
+msgstr "Şarj döngüleri"
+
+msgid "Charge limit"
+msgstr "Şarj sınırı"
+
+msgid "Charging"
+msgstr "Şarj oluyor"
+
+msgid "Could not change hardware settings."
+msgstr "Donanım ayarları değiştirilemedi."
+
+msgid "Custom charge limit"
+msgstr "Özel şarj sınırı"
+
+msgid "Discharging"
+msgstr "Pil kullanılıyor"
+
+msgid "Fn Lock"
+msgstr "Fn kilidi"
+
+msgid "Full"
+msgstr "Dolu"
+
+msgid "Full charge (100%)"
+msgstr "Tam şarj (%100)"
+
+msgid "Full charge enabled"
+msgstr "Tam şarj etkin"
+
+msgid "Function keys"
+msgstr "İşlev tuşları"
+
+msgid "G-Mode"
+msgstr "G-Modu"
+
+msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
+msgstr "Fanlar %100 hızda çalışırken Oyun modu. Önceki moda dönmek için kapat."
+
+msgid "Health"
+msgstr "Sağlık"
+
+msgid "High"
+msgstr "Yüksek"
+
+msgid "Keyboard controls are unavailable on this machine."
+msgstr "Bu cihazda klavye denetimleri mevcut değil."
+
+msgid "Keyboard lights"
+msgstr "Klavye aydınlatması"
+
+msgid "Limits sustained CPU power to 55 W for quieter operation."
+msgstr "Daha sessiz çalışma için sürekli CPU gücünü 55 W ile sınırlar."
+
+msgid "Live temperatures and fans"
+msgstr "Anlık sıcaklıklar ve fanlar"
+
+msgid "Low"
+msgstr "Düşük"
+
+msgid "Max"
+msgstr "Maksimum"
+
+msgid "Not charging"
+msgstr "Şarj olmuyor"
+
+msgid "Off"
+msgstr "Kapalı"
+
+msgid "On AC power"
+msgstr "Adaptörle çalışırken"
+
+msgid "PL1"
+msgstr "PL1"
+
+msgid "PL2"
+msgstr "PL2"
+
+msgid "Package power"
+msgstr "İşlemci paket gücü"
+
+msgid "Performance"
+msgstr "Performans"
+
+msgid "Plugged in most of the time (50–60%)"
+msgstr "Çoğunlukla prize bağlı (%50–60)"
+
+msgid "Restart required to apply firmware settings."
+msgstr "Ürün yazılımı ayarlarını uygulamak için yeniden başlat."
+
+msgid "Start at {0}%"
+msgstr "%{0} seviyesinde başlat"
+
+msgid "Stop at {0}%"
+msgstr "%{0} seviyesinde durdur"
+
+msgid "Switch the function keys between F1–F12 and media controls."
+msgstr "İşlev tuşlarını F1–F12 ve medya denetimleri arasında değiştirir."
+
+msgid "This model has a single white lighting zone."
+msgstr "Bu modelde tek bir beyaz aydınlatma bölgesi bulunur."
+
+msgid "Turn off G-Mode"
+msgstr "G-Modunu kapat"
+
+msgid "Turn on G-Mode"
+msgstr "G-Modunu aç"
+
+msgid "Unknown"
+msgstr "Bilinmiyor"
+
+msgid "Uses the firmware's original sustained CPU power limit."
+msgstr "Ürün yazılımının özgün sürekli CPU güç sınırını kullanır."

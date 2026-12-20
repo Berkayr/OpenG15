@@ -15,6 +15,10 @@
 //! - `rules` → `ok rules on|off APP:N APP:N ...` (battery flag, then ordered rules).
 //! - `rule-add app=NAME mode=WORD|N` adds or replaces an app rule;
 //!   `rule-del app=NAME` removes it; `battery-rule on|off` sets the battery flag.
+//! - `caps` → `ok caps` with feature flags and supported timeout options.
+//! - `info` → `ok info` with battery, power and keyboard readings; "-" means unknown.
+//! - `charge start=N stop=N` or `charge mode=standard`; `power preset=silent|balanced|max`.
+//! - `kbd level=0|1|2`; `kbd-timeout ac=V batt=V`; `fnlock on|off`; `gmode on|off`.
 //! - Mutations return the ordinary `ok mode=...` settings reply.
 //! - Invalid commands return `err <reason>`.
 //!
@@ -40,7 +44,7 @@ pub const SOCKET: &str = "/run/openg15/openg15d.sock";
 #[cfg(windows)]
 pub const SOCKET: &str = r"\\.\pipe\openg15d";
 pub const MAX_LINE_BYTES: usize = 256;
-// A list can contain 64 escaped 64-byte rule names or eight mode records.
+// A list can contain 64 32-byte rule names or eight mode records.
 pub const MAX_REPLY_BYTES: usize = 16 * 1024;
 /// Number of built-in modes; custom slots start here.
 pub const MODES: u8 = 5;
@@ -101,6 +105,7 @@ impl Live {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     Get,
+    Feature(crate::features::Command),
     Modes,
     ModeSave {
         id: Option<u8>,
@@ -216,7 +221,7 @@ impl Request {
                 }
                 Ok(req)
             }
-            _ => Err("unknown command".into()),
+            _ => crate::features::Command::parse(line).map(Self::Feature),
         }
     }
 
@@ -241,6 +246,7 @@ impl fmt::Display for Request {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Get => write!(f, "get"),
+            Self::Feature(command) => command.fmt(f),
             Self::Modes => write!(f, "modes"),
             Self::Rules => write!(f, "rules"),
             Self::ModeSave { id, mode } => {
@@ -379,7 +385,7 @@ pub fn save_line(s: Settings) -> String {
 
 pub fn load_line(text: &str) -> Settings {
     let mut s = Settings::default();
-    if let Ok(r) = Request::parse(text.trim()) {
+    if let Ok(r) = Request::parse(text.lines().next().unwrap_or("").trim()) {
         r.apply(&mut s);
     }
     s
@@ -763,14 +769,14 @@ mod configuration_tests {
             },
             Request::ModeDel(12),
             Request::RuleAdd {
-                app: "my app".into(),
+                app: "my-app".into(),
                 mode: "render".into(),
             },
             Request::RuleAdd {
-                app: "my app".into(),
+                app: "my-app".into(),
                 mode: "5".into(),
             },
-            Request::RuleDel("my app".into()),
+            Request::RuleDel("my-app".into()),
             Request::BatteryRule(true),
             Request::BatteryRule(false),
         ] {
@@ -799,6 +805,9 @@ mod configuration_tests {
             "rule-add app=x mode=13",
             "rule-add app=%0A mode=1",
             "rule-add app=%23 mode=quiet",
+            "rule-add app=../etc mode=2",
+            "rule-add app=%2Fetc mode=2",
+            "rule-add app=my%20app mode=2",
             "rule-del app=%GG",
             "rule-del app=@battery",
             "rule-del app=",
@@ -830,7 +839,7 @@ mod configuration_tests {
         assert_eq!(parse_modes_reply(&reply).unwrap(), data.modes);
         assert_eq!(parse_modes(&modes_text(&data.modes)).unwrap(), data.modes);
         data.execute(Request::parse("set mode=5").unwrap()).unwrap();
-        data.execute(Request::parse("rule-add app=my%20app mode=5").unwrap())
+        data.execute(Request::parse("rule-add app=my-app mode=5").unwrap())
             .unwrap();
         data.execute(Request::BatteryRule(false)).unwrap();
         let rules_text = rules::save_file(&data.rules, data.battery, &data.modes);

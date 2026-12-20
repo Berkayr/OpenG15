@@ -81,7 +81,19 @@ pub fn nvidia_gpus(root: &Path) -> Vec<String> {
 /// so it never wakes the GPU.
 pub fn nvidia_awake(root: &Path) -> Option<bool> {
     let gpus = nvidia_gpus(root);
-    (!gpus.is_empty()).then(|| !gpus.iter().all(|b| pci_suspended(root, b)))
+    let states = gpus
+        .iter()
+        .map(|b| {
+            read_trim(&root.join(format!("sys/bus/pci/devices/{b}/power/runtime_status"))).ok()
+        })
+        .collect::<Vec<_>>();
+    if states.iter().any(|s| s.as_deref() == Some("active")) {
+        Some(true)
+    } else if !states.is_empty() && states.iter().all(|s| s.as_deref() == Some("suspended")) {
+        Some(false)
+    } else {
+        None
+    }
 }
 
 #[derive(Debug)]

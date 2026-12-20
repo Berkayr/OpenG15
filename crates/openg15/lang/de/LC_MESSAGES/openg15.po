@@ -354,3 +354,156 @@ msgstr "Bei Netztrennung in den Akkumodus wechseln"
 
 msgid "Turn on Smart"
 msgstr "Smart aktivieren"
+
+msgid "AC connected"
+msgstr "Netzteil angeschlossen"
+
+msgid "Allows up to 115 W sustained CPU power, within firmware limits."
+msgstr "Erlaubt bis zu 115 W CPU-Dauerleistung innerhalb der Firmware-Grenzen."
+
+msgid "Apply charge limit"
+msgstr "Ladegrenze anwenden"
+
+msgid "Backlight timeout"
+msgstr "Beleuchtungsdauer"
+
+msgid "Balanced (75–80%)"
+msgstr "Ausgewogen (75–80 %)"
+
+msgid "Battery capacity has declined"
+msgstr "Die Akkukapazität ist gesunken"
+
+msgid "Battery health"
+msgstr "Akkuzustand"
+
+msgid "Battery health is good"
+msgstr "Der Akkuzustand ist gut"
+
+msgid "Battery health is unavailable"
+msgstr "Akkuzustand nicht verfügbar"
+
+msgid "Battery information is unavailable on this machine."
+msgstr "Akkuinformationen sind auf diesem Gerät nicht verfügbar."
+
+msgid "Brightness"
+msgstr "Helligkeit"
+
+msgid "CPU power controls are unavailable on this machine."
+msgstr "CPU-Leistungssteuerung ist auf diesem Gerät nicht verfügbar."
+
+msgid "Charge"
+msgstr "Ladestand"
+
+msgid "Charge cycles"
+msgstr "Ladezyklen"
+
+msgid "Charge limit"
+msgstr "Ladegrenze"
+
+msgid "Charging"
+msgstr "Wird geladen"
+
+msgid "Could not change hardware settings."
+msgstr "Hardwareeinstellungen konnten nicht geändert werden."
+
+msgid "Custom charge limit"
+msgstr "Benutzerdefinierte Ladegrenze"
+
+msgid "Discharging"
+msgstr "Wird entladen"
+
+msgid "Fn Lock"
+msgstr "Fn-Sperre"
+
+msgid "Full"
+msgstr "Voll"
+
+msgid "Full charge (100%)"
+msgstr "Voll laden (100 %)"
+
+msgid "Full charge enabled"
+msgstr "Vollständiges Laden aktiviert"
+
+msgid "Function keys"
+msgstr "Funktionstasten"
+
+msgid "G-Mode"
+msgstr "G-Modus"
+
+msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
+msgstr "Gaming-Modus mit 100 % Lüfterleistung. Ausschalten, um zum vorherigen Modus zurückzukehren."
+
+msgid "Health"
+msgstr "Gesundheit"
+
+msgid "High"
+msgstr "Hoch"
+
+msgid "Keyboard controls are unavailable on this machine."
+msgstr "Tastatursteuerung ist auf diesem Gerät nicht verfügbar."
+
+msgid "Keyboard lights"
+msgstr "Tastaturbeleuchtung"
+
+msgid "Limits sustained CPU power to 55 W for quieter operation."
+msgstr "Begrenzt die CPU-Dauerleistung für leiseren Betrieb auf 55 W."
+
+msgid "Live temperatures and fans"
+msgstr "Aktuelle Temperaturen und Lüfter"
+
+msgid "Low"
+msgstr "Niedrig"
+
+msgid "Max"
+msgstr "Maximal"
+
+msgid "Not charging"
+msgstr "Wird nicht geladen"
+
+msgid "Off"
+msgstr "Aus"
+
+msgid "On AC power"
+msgstr "Bei Netzbetrieb"
+
+msgid "PL1"
+msgstr "PL1"
+
+msgid "PL2"
+msgstr "PL2"
+
+msgid "Package power"
+msgstr "CPU-Paketleistung"
+
+msgid "Performance"
+msgstr "Leistung"
+
+msgid "Plugged in most of the time (50–60%)"
+msgstr "Meist am Netz (50–60 %)"
+
+msgid "Restart required to apply firmware settings."
+msgstr "Neustart zum Anwenden der Firmware-Einstellungen erforderlich."
+
+msgid "Start at {0}%"
+msgstr "Beginnen bei {0} %"
+
+msgid "Stop at {0}%"
+msgstr "Stoppen bei {0} %"
+
+msgid "Switch the function keys between F1–F12 and media controls."
+msgstr "Schaltet die Funktionstasten zwischen F1–F12 und Mediensteuerung um."
+
+msgid "This model has a single white lighting zone."
+msgstr "Dieses Modell hat eine weiße Beleuchtungszone."
+
+msgid "Turn off G-Mode"
+msgstr "G-Modus ausschalten"
+
+msgid "Turn on G-Mode"
+msgstr "G-Modus einschalten"
+
+msgid "Unknown"
+msgstr "Unbekannt"
+
+msgid "Uses the firmware's original sustained CPU power limit."
+msgstr "Verwendet die ursprüngliche CPU-Dauerleistungsgrenze der Firmware."

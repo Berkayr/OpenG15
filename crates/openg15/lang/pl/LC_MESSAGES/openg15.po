@@ -354,3 +354,156 @@ msgstr "Przełącz na tryb baterii po odłączeniu zasilania"
 
 msgid "Turn on Smart"
 msgstr "Włącz tryb inteligentny"
+
+msgid "AC connected"
+msgstr "Zasilacz podłączony"
+
+msgid "Allows up to 115 W sustained CPU power, within firmware limits."
+msgstr "Umożliwia do 115 W stałej mocy CPU w granicach oprogramowania układowego."
+
+msgid "Apply charge limit"
+msgstr "Zastosuj limit ładowania"
+
+msgid "Backlight timeout"
+msgstr "Czas podświetlenia"
+
+msgid "Balanced (75–80%)"
+msgstr "Zrównoważony (75–80%)"
+
+msgid "Battery capacity has declined"
+msgstr "Pojemność akumulatora spadła"
+
+msgid "Battery health"
+msgstr "Kondycja akumulatora"
+
+msgid "Battery health is good"
+msgstr "Akumulator jest w dobrym stanie"
+
+msgid "Battery health is unavailable"
+msgstr "Brak danych o kondycji akumulatora"
+
+msgid "Battery information is unavailable on this machine."
+msgstr "Informacje o akumulatorze są niedostępne na tym urządzeniu."
+
+msgid "Brightness"
+msgstr "Jasność"
+
+msgid "CPU power controls are unavailable on this machine."
+msgstr "Sterowanie mocą CPU jest niedostępne na tym urządzeniu."
+
+msgid "Charge"
+msgstr "Naładowanie"
+
+msgid "Charge cycles"
+msgstr "Cykle ładowania"
+
+msgid "Charge limit"
+msgstr "Limit ładowania"
+
+msgid "Charging"
+msgstr "Ładowanie"
+
+msgid "Could not change hardware settings."
+msgstr "Nie udało się zmienić ustawień sprzętu."
+
+msgid "Custom charge limit"
+msgstr "Własny limit ładowania"
+
+msgid "Discharging"
+msgstr "Rozładowywanie"
+
+msgid "Fn Lock"
+msgstr "Blokada Fn"
+
+msgid "Full"
+msgstr "Pełny"
+
+msgid "Full charge (100%)"
+msgstr "Pełne ładowanie (100%)"
+
+msgid "Full charge enabled"
+msgstr "Pełne ładowanie włączone"
+
+msgid "Function keys"
+msgstr "Klawisze funkcyjne"
+
+msgid "G-Mode"
+msgstr "Tryb G"
+
+msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
+msgstr "Tryb Gry z wentylatorami na 100%. Wyłącz, aby wrócić do poprzedniego trybu."
+
+msgid "Health"
+msgstr "Kondycja"
+
+msgid "High"
+msgstr "Wysoka"
+
+msgid "Keyboard controls are unavailable on this machine."
+msgstr "Sterowanie klawiaturą jest niedostępne na tym urządzeniu."
+
+msgid "Keyboard lights"
+msgstr "Podświetlenie klawiatury"
+
+msgid "Limits sustained CPU power to 55 W for quieter operation."
+msgstr "Ogranicza stałą moc CPU do 55 W, zapewniając cichszą pracę."
+
+msgid "Live temperatures and fans"
+msgstr "Bieżące temperatury i wentylatory"
+
+msgid "Low"
+msgstr "Niska"
+
+msgid "Max"
+msgstr "Maksimum"
+
+msgid "Not charging"
+msgstr "Brak ładowania"
+
+msgid "Off"
+msgstr "Wyłączone"
+
+msgid "On AC power"
+msgstr "Przy zasilaniu sieciowym"
+
+msgid "PL1"
+msgstr "PL1"
+
+msgid "PL2"
+msgstr "PL2"
+
+msgid "Package power"
+msgstr "Moc pakietu CPU"
+
+msgid "Performance"
+msgstr "Wydajność"
+
+msgid "Plugged in most of the time (50–60%)"
+msgstr "Zazwyczaj podłączony (50–60%)"
+
+msgid "Restart required to apply firmware settings."
+msgstr "Uruchom ponownie, aby zastosować ustawienia oprogramowania układowego."
+
+msgid "Start at {0}%"
+msgstr "Rozpocznij przy {0}%"
+
+msgid "Stop at {0}%"
+msgstr "Zakończ przy {0}%"
+
+msgid "Switch the function keys between F1–F12 and media controls."
+msgstr "Przełącza klawisze funkcyjne między F1–F12 a sterowaniem multimediami."
+
+msgid "This model has a single white lighting zone."
+msgstr "Ten model ma jedną strefę białego podświetlenia."
+
+msgid "Turn off G-Mode"
+msgstr "Wyłącz tryb G"
+
+msgid "Turn on G-Mode"
+msgstr "Włącz tryb G"
+
+msgid "Unknown"
+msgstr "Nieznany"
+
+msgid "Uses the firmware's original sustained CPU power limit."
+msgstr "Używa pierwotnego limitu stałej mocy CPU oprogramowania układowego."

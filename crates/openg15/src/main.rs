@@ -14,6 +14,7 @@ use std::time::Instant;
 
 use openg15_core::backend::{Reading, Snapshot};
 use openg15_core::curve::CustomMode;
+use openg15_core::features::{Command, TIMEOUTS, fields};
 use openg15_core::ipc::{self, Configuration, Live, Request, Settings};
 #[cfg(not(windows))]
 use openg15_core::linux::{LinuxBackend, Rapl};
@@ -177,7 +178,14 @@ fn mode_id(data: &Configuration, index: i32) -> Option<u8> {
 
 fn show_live(ui: &AppWindow, data: &Configuration, s: Settings, l: &Live) {
     ui.set_chosen_mode(mode_index(data, s.mode));
-    ui.set_active_mode(mode_index(data, if s.auto { l.active } else { s.mode }));
+    ui.set_active_mode(mode_index(
+        data,
+        if s.auto || l.why == "gmode" {
+            l.active
+        } else {
+            s.mode
+        },
+    ));
     ui.set_steady(s.steady);
     ui.set_predictive(s.predictive);
     ui.set_smart(s.auto);
@@ -231,6 +239,7 @@ struct State {
     data: Configuration,
     editor: Option<(Option<u8>, CustomMode)>,
     selected_point: usize,
+    last_charge: Option<(i32, i32, bool)>,
 }
 
 impl State {
@@ -242,13 +251,17 @@ impl State {
             .data
             .curve(mode_id(&self.data, ui.get_active_mode()).unwrap_or(1));
         let now = ui.get_cpu_temp().max(ui.get_gpu_temp());
-        let boost = if now >= 95.0 {
+        let boost = if ui.get_gmode() || now >= 95.0 {
             100
         } else {
             curve.boost_at(now)
         };
         if self.demo {
-            ui.set_service_boost(i32::from(boost));
+            ui.set_service_boost(if ui.get_gmode() {
+                100
+            } else {
+                i32::from(boost)
+            });
         }
         ui.set_curve_boost(f32::from(boost));
         ui.set_curve_noise(noise_db(boost).round() as i32);
@@ -347,6 +360,18 @@ impl State {
             )
             .into(),
         );
+        ui.set_sensor_lines(ModelRc::new(VecModel::from(
+            s.temps
+                .iter()
+                .map(|r| format!("{} · {:.0} °C", r.label, r.value).into())
+                .chain(
+                    s.fans
+                        .iter()
+                        .map(|r| format!("{} · {:.0} rpm", r.label, r.value).into()),
+                )
+                .collect::<Vec<SharedString>>(),
+        )));
+        self.refresh_features(ui);
         self.redraw(ui);
         #[cfg(not(windows))]
         let power = self
@@ -355,14 +380,24 @@ impl State {
             .and_then(|r| r.watts(self.t0.elapsed().as_secs_f64()));
         #[cfg(windows)]
         let power = None;
-        if let Some(w) = if self.demo { Some(38.0) } else { power } {
+        if let Some(w) = if self.demo {
+            Some(38.0)
+        } else {
+            power.or_else(|| ui.get_package_watts().parse().ok())
+        } {
             ui.set_power(format!("{w:.0}").into());
             ui.set_power_frac(w / 157.0);
         }
         #[cfg(not(windows))]
-        ui.set_gpu_asleep(
-            !self.demo && openg15_core::linux::nvidia_awake(Path::new("/")) == Some(false),
-        );
+        let gpu_state = if self.demo {
+            Some(true)
+        } else {
+            openg15_core::linux::nvidia_awake(Path::new("/"))
+        };
+        #[cfg(windows)]
+        let gpu_state = self.demo.then_some(true);
+        ui.set_gpu_state_known(gpu_state.is_some());
+        ui.set_gpu_asleep(gpu_state == Some(false));
     }
 
     fn show_demo(&self, ui: &AppWindow, elapsed: Duration) {
@@ -374,7 +409,11 @@ impl State {
         } else {
             Vec::new()
         };
-        let (active, why) = self.data.decide(&procs, Some(true));
+        let (active, why) = if ui.get_gmode() {
+            (2, "gmode".into())
+        } else {
+            self.data.decide(&procs, Some(true))
+        };
         show_live(
             ui,
             &self.data,
@@ -387,6 +426,147 @@ impl State {
                 ..Live::default()
             },
         );
+    }
+
+    fn refresh_features(&mut self, ui: &AppWindow) {
+        if self.demo {
+            if !ui.get_cap_health() {
+                ui.set_cap_health(true);
+                ui.set_cap_charge(true);
+                ui.set_cap_power(true);
+                ui.set_cap_kbd(true);
+                ui.set_cap_timeout(true);
+                ui.set_cap_fnlock(true);
+                ui.set_cap_gmode(true);
+                ui.set_battery_health("94".into());
+                ui.set_battery_cycles("126".into());
+                ui.set_battery_capacity("78".into());
+                ui.set_battery_status(4);
+                ui.set_on_ac(true);
+                ui.set_pl1("85".into());
+                ui.set_pl2("191".into());
+                ui.set_package_watts("38".into());
+                let options = || {
+                    ModelRc::new(VecModel::from(
+                        TIMEOUTS
+                            .iter()
+                            .map(|s| SharedString::from(*s))
+                            .collect::<Vec<_>>(),
+                    ))
+                };
+                ui.set_timeout_ac_options(options());
+                ui.set_timeout_batt_options(options());
+            }
+            return;
+        }
+        let caps = ask_line(&self.socket, Request::Feature(Command::Caps)).unwrap_or_default();
+        let caps = fields(&caps);
+        let has = |key| caps.get(key) == Some(&"1");
+        ui.set_cap_health(has("health"));
+        ui.set_cap_charge(has("charge"));
+        ui.set_cap_power(has("power"));
+        ui.set_cap_kbd(has("kbd"));
+        ui.set_cap_timeout(has("timeout"));
+        ui.set_cap_fnlock(has("fnlock"));
+        ui.set_cap_gmode(has("gmode"));
+        let Ok(line) = ask_line(&self.socket, Request::Feature(Command::Info)) else {
+            return;
+        };
+        let info = fields(&line);
+        let value = |key| info.get(key).copied().unwrap_or("-");
+        let display = |key| SharedString::from(if value(key) == "-" { "–" } else { value(key) });
+        let int = |key| value(key).parse::<i32>().unwrap_or_default();
+        ui.set_battery_health(display("health"));
+        ui.set_battery_cycles(display("cycles"));
+        ui.set_battery_capacity(display("capacity"));
+        ui.set_battery_status(match value("status") {
+            "Charging" => 1,
+            "Discharging" => 2,
+            "Full" => 3,
+            "Not_charging" => 4,
+            _ => 0,
+        });
+        ui.set_on_ac(value("ac") == "1");
+        let charge = (int("start"), int("stop"), value("standard") == "1");
+        if self.last_charge != Some(charge) && charge.0 >= 50 && charge.1 >= charge.0 + 5 {
+            self.last_charge = Some(charge);
+            ui.set_charge_start(charge.0);
+            ui.set_charge_stop(charge.1);
+        }
+        ui.set_standard_charge(charge.2);
+        let watts = |key| {
+            value(key).parse::<f64>().map_or("–".into(), |v| {
+                SharedString::from(format!("{:.0}", v / 1e6))
+            })
+        };
+        ui.set_pl1(watts("pl1"));
+        ui.set_pl2(watts("pl2"));
+        ui.set_package_watts(display("watts"));
+        ui.set_power_preset(value("preset").parse().unwrap_or(1));
+        ui.set_gmode(value("gmode") == "1");
+        ui.set_keyboard_level(int("level"));
+        ui.set_timeout_ac(display("timeoutac"));
+        ui.set_timeout_batt(display("timeoutbatt"));
+        let options = |key| {
+            ModelRc::new(VecModel::from(
+                caps.get(key)
+                    .copied()
+                    .unwrap_or("")
+                    .split(',')
+                    .map(SharedString::from)
+                    .collect::<Vec<_>>(),
+            ))
+        };
+        ui.set_timeout_ac_options(options("acopts"));
+        ui.set_timeout_batt_options(options("battopts"));
+        ui.set_fnlock(value("fnlock") == "Enabled");
+        ui.set_pending_reboot(value("pending") == "1");
+    }
+
+    fn change_feature(&mut self, ui: &AppWindow, line: &str) {
+        let Ok(command) = Command::parse(line) else {
+            ui.set_feature_error(true);
+            return;
+        };
+        if self.demo {
+            self.refresh_features(ui);
+            match command {
+                Command::Charge(a, b) => {
+                    ui.set_charge_start(a.into());
+                    ui.set_charge_stop(b.into());
+                    ui.set_standard_charge(false);
+                }
+                Command::Standard => {
+                    ui.set_standard_charge(true);
+                }
+                Command::Power(n) => {
+                    ui.set_power_preset(n.into());
+                    ui.set_pl1(["55", "85", "115"][n as usize].into());
+                }
+                Command::Keyboard(n) => ui.set_keyboard_level(n.into()),
+                Command::Timeout(a, b) => {
+                    ui.set_timeout_ac(a.into());
+                    ui.set_timeout_batt(b.into());
+                }
+                Command::FnLock(on) => ui.set_fnlock(on),
+                Command::GMode(on) => {
+                    ui.set_gmode(on);
+                    self.show_demo(ui, self.t0.elapsed());
+                    self.redraw(ui);
+                }
+                _ => {}
+            }
+            ui.set_feature_error(false);
+        } else {
+            let result = ask(&self.socket, Request::Feature(command));
+            ui.set_feature_error(result.is_err());
+            if let Ok((settings, live)) = result {
+                self.data.settings = settings;
+                show_live(ui, &self.data, settings, &live);
+                self.last_charge = None;
+                self.refresh_features(ui);
+            }
+        }
     }
 
     fn mode_labels(&self, ui: &AppWindow) {
@@ -710,7 +890,7 @@ fn main() -> Result<(), slint::PlatformError> {
         .iter()
         .position(|a| a == "--mode")
         .and_then(|i| args.get(i + 1)?.parse::<u8>().ok());
-    // `--page N` opens a page (0 Home, 1 Fans, 2 Auto switch, 3 Settings); used for screenshots.
+    // `--page N` follows the sidebar order.
     if let Some(p) = args
         .iter()
         .position(|a| a == "--page")
@@ -741,6 +921,7 @@ fn main() -> Result<(), slint::PlatformError> {
         data: Configuration::default(),
         editor: None,
         selected_point: 0,
+        last_charge: None,
     }));
     {
         let mut st = state.borrow_mut();
@@ -804,6 +985,19 @@ fn main() -> Result<(), slint::PlatformError> {
 }
 
 fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_feature_command(move |line| {
+        if let Some(ui) = weak.upgrade() {
+            st.borrow_mut().change_feature(&ui, &line);
+        }
+    });
+    let weak = ui.as_weak();
+    ui.on_validate_rule(move |name| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_rule_valid(openg15_core::rules::validate_app(&name).is_ok());
+        }
+    });
+
     ui.on_open_github(|| {
         std::thread::spawn(|| {
             if let Err(e) = std::process::Command::new("xdg-open")
@@ -909,6 +1103,7 @@ fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         if let Some(ui) = weak.upgrade() {
             ui.set_running_apps(ModelRc::new(VecModel::from(running_apps(st.borrow().demo))));
             ui.set_rule_app("".into());
+            ui.set_rule_valid(false);
             ui.set_rule_mode(1);
             ui.set_rule_error(false);
             ui.set_adding_rule(true);
@@ -918,15 +1113,16 @@ fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     ui.on_save_rule(move |app, index| {
         if let Some(ui) = weak.upgrade() {
             let mut st = st.borrow_mut();
-            let ok = mode_id(&st.data, index).is_some_and(|id| {
-                st.change(
-                    &ui,
-                    Request::RuleAdd {
-                        app: app.to_string(),
-                        mode: id.to_string(),
-                    },
-                )
-            });
+            let ok = openg15_core::rules::validate_app(&app).is_ok()
+                && mode_id(&st.data, index).is_some_and(|id| {
+                    st.change(
+                        &ui,
+                        Request::RuleAdd {
+                            app: app.to_string(),
+                            mode: id.to_string(),
+                        },
+                    )
+                });
             ui.set_rule_error(!ok);
             if ok {
                 ui.set_adding_rule(false);
@@ -1054,6 +1250,7 @@ mod tests {
             data: Configuration::default(),
             editor: None,
             selected_point: 0,
+            last_charge: None,
         }));
         state.borrow().apply_preferences(&ui);
         connect_callbacks(&ui, &state);
@@ -1141,10 +1338,17 @@ mod tests {
         assert_eq!(ui.get_mode_count(), 6);
         assert_eq!(ui.invoke_mode_info(5).title, "Quiet work");
         ui.invoke_open_rule();
-        ui.invoke_save_rule("my app".into(), 5);
+        ui.invoke_validate_rule("../etc".into());
+        assert!(!ui.get_rule_valid());
+        ui.invoke_save_rule("../etc".into(), 5);
+        assert!(ui.get_adding_rule());
+        assert!(ui.get_rule_error());
+        ui.invoke_validate_rule("my-app".into());
+        assert!(ui.get_rule_valid());
+        ui.invoke_save_rule("my-app".into(), 5);
         assert_eq!(state.borrow().data.rules.last().unwrap().mode, 5);
         assert!(!ui.get_adding_rule());
-        ui.invoke_delete_rule("my app".into());
+        ui.invoke_delete_rule("my-app".into());
         assert_eq!(
             state.borrow().data.rules,
             openg15_core::rules::default_rules()
@@ -1171,5 +1375,170 @@ mod tests {
         assert!(ui.get_plot_width() > 100.0);
         assert!(ui.get_plot_height() > 40.0);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn feature_callbacks() {
+        let (ui, state, _) = demo_window();
+        ui.invoke_feature_command("charge start=50 stop=60".into());
+        assert_eq!((ui.get_charge_start(), ui.get_charge_stop()), (50, 60));
+        ui.invoke_feature_command("charge mode=standard".into());
+        assert!(ui.get_standard_charge());
+        ui.invoke_feature_command("charge start=95 stop=99".into());
+        assert!(ui.get_feature_error());
+        ui.invoke_feature_command("power preset=silent".into());
+        assert_eq!(ui.get_pl1(), "55");
+        ui.set_smart(false);
+        ui.invoke_options_changed();
+        ui.invoke_feature_command("gmode on".into());
+        assert_eq!(ui.get_active_mode(), 2);
+        assert_eq!(ui.get_service_boost(), 100);
+        ui.invoke_feature_command("gmode off".into());
+        assert_ne!(ui.get_active_mode(), 2);
+        ui.invoke_feature_command("kbd level=2".into());
+        assert_eq!(ui.get_keyboard_level(), 2);
+        ui.invoke_feature_command("kbd-timeout ac=Never batt=5s".into());
+        assert_eq!(ui.get_timeout_ac(), "Never");
+        assert_eq!(ui.get_timeout_batt(), "5s");
+        ui.invoke_feature_command("fnlock on".into());
+        assert!(ui.get_fnlock());
+        state.borrow_mut().tick(&ui);
+        assert_eq!(ui.get_keyboard_level(), 2);
+        assert_eq!(ui.get_pl1(), "55");
+    }
+
+    fn demo_window() -> (
+        AppWindow,
+        Rc<RefCell<State>>,
+        Rc<slint::platform::software_renderer::MinimalSoftwareWindow>,
+    ) {
+        use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+        use slint::platform::{Platform, WindowAdapter};
+        struct Headless(Rc<MinimalSoftwareWindow>);
+        impl Platform for Headless {
+            fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+                Ok(self.0.clone())
+            }
+        }
+        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        slint::platform::set_platform(Box::new(Headless(window.clone()))).unwrap();
+        let ui = AppWindow::new().unwrap();
+        ui.window().set_size(slint::PhysicalSize::new(1100, 760));
+        ui.set_version(env!("CARGO_PKG_VERSION").into());
+        ui.set_service_ok(true);
+        let state = Rc::new(RefCell::new(State {
+            demo: true,
+            socket: PathBuf::new(),
+            #[cfg(not(windows))]
+            backend: None,
+            #[cfg(not(windows))]
+            rapl: None,
+            cpu: VecDeque::new(),
+            gpu: VecDeque::new(),
+            t0: Instant::now(),
+            prefs: Preferences::default(),
+            config: None,
+            language_override: Some(1),
+            data: Configuration::default(),
+            editor: None,
+            selected_point: 0,
+            last_charge: None,
+        }));
+        state.borrow().apply_preferences(&ui);
+        state.borrow().sync_models(&ui);
+        for _ in 0..HISTORY {
+            state.borrow_mut().tick(&ui);
+        }
+        connect_callbacks(&ui, &state);
+        ui.show().unwrap();
+        (ui, state, window)
+    }
+
+    #[test]
+    #[ignore = "writes screenshots when OPENG15_SNAPSHOT_DIR is set"]
+    fn snapshots() {
+        use slint::Rgb8Pixel;
+        let Some(dir) = std::env::var_os("OPENG15_SNAPSHOT_DIR") else {
+            return;
+        };
+        let dir = PathBuf::from(dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (ui, state, window) = demo_window();
+        let save = |page: &str, status: &str, theme: &str| {
+            slint::platform::update_timers_and_animations();
+            state.borrow().redraw(&ui);
+            window.request_redraw();
+            let mut pixels = vec![Rgb8Pixel::default(); 1100 * 760];
+            assert!(window.draw_if_needed(|renderer| {
+                renderer.render(&mut pixels, 1100);
+            }));
+            let bytes: Vec<u8> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            let file =
+                std::fs::File::create(dir.join(format!("{page}-{status}-{theme}.png"))).unwrap();
+            let mut encoder = png::Encoder::new(file, 1100, 760);
+            encoder.set_color(png::ColorType::Rgb);
+            encoder.set_depth(png::BitDepth::Eight);
+            encoder
+                .write_header()
+                .unwrap()
+                .write_image_data(&bytes)
+                .unwrap();
+        };
+        for (theme, index) in [("dark", 2), ("light", 1)] {
+            ui.invoke_theme_changed(index);
+            for (page, name) in [
+                "home",
+                "fans",
+                "performance",
+                "auto-switch",
+                "health",
+                "keyboard",
+                "settings",
+            ]
+            .iter()
+            .enumerate()
+            {
+                ui.set_page(page as i32);
+                ui.set_smart(true);
+                ui.invoke_options_changed();
+                state.borrow().show_demo(&ui, Duration::ZERO);
+                save(name, "default", theme);
+                match page {
+                    0 => {
+                        ui.set_smart(false);
+                        ui.invoke_options_changed();
+                        save(name, "manual", theme);
+                    }
+                    1 => {
+                        ui.invoke_open_editor(1, false);
+                        save(name, "editor", theme);
+                        ui.invoke_cancel_editor();
+                    }
+                    2 => {
+                        ui.invoke_feature_command("power preset=max".into());
+                        save(name, "max", theme);
+                        ui.invoke_feature_command("power preset=balanced".into());
+                    }
+                    3 => {
+                        ui.invoke_open_rule();
+                        save(name, "add-app", theme);
+                        ui.set_adding_rule(false);
+                        ui.set_smart(false);
+                        ui.invoke_options_changed();
+                        save(name, "manual", theme);
+                    }
+                    4 => {
+                        ui.invoke_feature_command("charge start=50 stop=60".into());
+                        save(name, "plugged-in", theme);
+                        ui.invoke_feature_command("charge start=75 stop=80".into());
+                    }
+                    5 => {
+                        ui.invoke_feature_command("kbd level=2".into());
+                        save(name, "high", theme);
+                        ui.invoke_feature_command("kbd level=1".into());
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
 }

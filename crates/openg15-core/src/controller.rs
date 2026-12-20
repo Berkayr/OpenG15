@@ -136,6 +136,7 @@ pub struct Controller {
     power_ema: Option<f32>,
     /// CPU power when the fan last sped up.
     load_ref: Option<f32>,
+    curve_changed: bool,
 }
 
 impl Controller {
@@ -153,6 +154,7 @@ impl Controller {
             last_down: f64::NEG_INFINITY,
             power_ema: None,
             load_ref: None,
+            curve_changed: false,
         }
     }
 
@@ -166,9 +168,22 @@ impl Controller {
     }
 
     /// Switches to a new configuration (user changed mode or options) and keeps
-    /// the running state, so the fan moves to the new curve at the usual pace.
+    /// the running state, with a prompt transition when the curve changes.
     pub fn set_config(&mut self, cfg: ControllerConfig) {
+        self.curve_changed |= self.cfg.curve != cfg.curve || self.cfg.enter_c != cfg.enter_c;
         self.cfg = cfg;
+    }
+
+    pub fn full_speed(&mut self, raw_c: f32) -> Action {
+        self.smoothed = raw_c;
+        self.mode = Mode::Custom;
+        self.boost = self.cfg.boost_max;
+        self.curve_changed = true;
+        Action {
+            profile: Some(ThermalProfile::Custom),
+            boost: Some(self.boost),
+            event: None,
+        }
     }
 
     pub fn mode(&self) -> Mode {
@@ -221,6 +236,24 @@ impl Controller {
             self.low_since = None;
             self.cold_since = None;
             return act;
+        }
+
+        if std::mem::take(&mut self.curve_changed) {
+            let target = c.curve.boost_at(avg.max(raw_c)).min(c.boost_max);
+            self.low_since = None;
+            self.hot_since = None;
+            self.cold_since = None;
+            self.load_ref = None;
+            if self.mode == Mode::Custom || avg >= c.enter_c || target > 0 {
+                let entering = self.mode != Mode::Custom;
+                self.mode = Mode::Custom;
+                self.boost = target;
+                return Action {
+                    profile: entering.then_some(ThermalProfile::Custom),
+                    boost: Some(target),
+                    event: entering.then_some(Event::EnteredCustom),
+                };
+            }
         }
 
         if self.mode == Mode::Firmware {
@@ -463,7 +496,7 @@ mod tests {
     }
 
     #[test]
-    fn mode_switch_keeps_state_and_descends_gently() {
+    fn mode_switch_follows_new_curve_within_ten_seconds() {
         let mut c = Controller::new(ControllerConfig::for_mode(2), 50.0);
         let mut t = 0.0;
         run(&mut c, &mut t, 300.0, 80.0);
@@ -472,9 +505,26 @@ mod tests {
         c.set_config(ControllerConfig::for_mode(0));
         assert_eq!(c.mode(), Mode::Custom);
         run(&mut c, &mut t, 10.0, 80.0);
-        assert_eq!(c.boost(), high, "no jump right after the switch");
-        run(&mut c, &mut t, 600.0, 80.0);
-        assert!(c.boost() < high, "{} < {high}", c.boost());
+        assert_eq!(c.boost(), FanCurve::for_mode(0).boost_at(80.0));
+        c.set_config(ControllerConfig::for_mode(2));
+        run(&mut c, &mut t, 10.0, 80.0);
+        assert_eq!(c.boost(), FanCurve::for_mode(2).boost_at(80.0));
+        run(&mut c, &mut t, 10.0, 70.0);
+        assert_eq!(c.boost(), high, "temperature descent still holds");
+    }
+
+    #[test]
+    fn gmode_returns_to_curve_immediately() {
+        let cfg = ControllerConfig::for_mode(1);
+        let mut controller = Controller::new(cfg, 80.0);
+        let action = controller.full_speed(70.0);
+        assert_eq!(action.profile, Some(ThermalProfile::Custom));
+        assert_eq!(action.boost, Some(100));
+        assert_eq!(
+            controller.step(2.0, 70.0).boost,
+            Some(FanCurve::for_mode(1).boost_at(70.0))
+        );
+        assert_eq!(controller.step(4.0, 95.0).boost, Some(100));
     }
 
     #[test]

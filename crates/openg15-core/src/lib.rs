@@ -4,6 +4,9 @@ pub mod awcc;
 pub mod backend;
 pub mod controller;
 pub mod curve;
+#[cfg(not(windows))]
+pub mod feature_linux;
+pub mod features;
 pub mod ipc;
 #[cfg(not(windows))]
 pub mod linux;

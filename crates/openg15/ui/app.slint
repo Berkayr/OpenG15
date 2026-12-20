@@ -1,6 +1,6 @@
 // OpenG15 main window, light and dark.
 
-import { Palette, ScrollView, Button, LineEdit, ComboBox } from "std-widgets.slint";
+import { Palette, ScrollView, Button, LineEdit, ComboBox, Slider } from "std-widgets.slint";
 
 export global Theme {
     in property <int> preference;
@@ -59,7 +59,7 @@ component Logo inherits Rectangle {
 }
 
 component NavItem inherits Rectangle {
-    in property <string> icon;
+    in property <image> icon;
     in property <string> label;
     in property <bool> active;
     callback clicked;
@@ -71,12 +71,11 @@ component NavItem inherits Rectangle {
     HorizontalLayout {
         padding-left: 10px;
         spacing: 10px;
-        Text {
-            text: icon;
+        Image {
+            source: icon;
             width: 18px;
-            vertical-alignment: center;
-            horizontal-alignment: center;
-            color: active ? Theme.text : Theme.muted;
+            height: 18px;
+            colorize: active ? Theme.text : Theme.muted;
         }
         Text {
             text: label;
@@ -339,13 +338,6 @@ component CurveChart inherits Rectangle {
         height: 1.5px;
         background: Theme.muted;
     }
-    Text {
-        x: 34px + 6px;
-        y: root.ph * (1 - root.ceiling / 100) - 16px;
-        text: @tr("noise ceiling ≈{0} dB", root.ceiling-noise);
-        font-size: 11px;
-        color: Theme.muted;
-    }
     // Current temperature marker.
     if root.show-now: Rectangle {
         x: 34px + root.pw * clamp((root.now-c - 30) / 70, 0, 1);
@@ -369,6 +361,18 @@ component CurveChart inherits Rectangle {
         font-size: 11px;
         font-weight: 600;
         color: #ff8a3d;
+    }
+    Rectangle {
+        width: ceiling-label.preferred-width + 8px;
+        height: 16px;
+        x: root.width - self.width;
+        y: max(16px, root.ph * (1 - root.ceiling / 100) - 16px);
+        background: Theme.card;
+        ceiling-label := Text {
+            text: @tr("noise ceiling ≈{0} dB", root.ceiling-noise);
+            font-size: 11px;
+            color: Theme.muted;
+        }
     }
 }
 
@@ -492,6 +496,39 @@ export component AppWindow inherits Window {
     in property <bool> edit-can-remove;
     in-out property <bool> edit-error;
     in-out property <bool> rule-error;
+    in property <bool> rule-valid;
+    callback validate-rule(string);
+    in property <bool> cap-health;
+    in property <bool> cap-charge;
+    in property <bool> cap-power;
+    in property <bool> cap-kbd;
+    in property <bool> cap-timeout;
+    in property <bool> cap-fnlock;
+    in property <bool> cap-gmode;
+    in property <string> battery-health: "–";
+    in property <string> battery-cycles: "–";
+    in property <string> battery-capacity: "–";
+    in property <int> battery-status;
+    in property <bool> on-ac;
+    in-out property <int> charge-start: 75;
+    in-out property <int> charge-stop: 80;
+    in property <bool> standard-charge;
+    in property <[string]> sensor-lines;
+    in property <string> pl1: "–";
+    in property <string> pl2: "–";
+    in property <string> package-watts: "–";
+    in property <int> power-preset: 1;
+    in property <bool> gmode;
+    in property <int> keyboard-level: 1;
+    in property <[string]> timeout-ac-options;
+    in property <[string]> timeout-batt-options;
+    in property <string> timeout-ac: "30s";
+    in property <string> timeout-batt: "10s";
+    in property <bool> fnlock;
+    in property <bool> pending-reboot;
+    in property <bool> feature-error;
+    callback feature-command(string);
+
     callback open-editor(int, bool);
     callback drag-point(int, int, bool);
     callback add-point();
@@ -503,7 +540,7 @@ export component AppWindow inherits Window {
     callback save-rule(string, int);
     callback delete-rule(string);
     callback battery-changed(bool);
-    out property <string> behaviour-status: root.smart ? @tr("Smart: switches modes for your apps and on battery") : @tr("Manual: stays on {0}", root.chosen-title);
+    out property <string> behaviour-status: root.gmode ? @tr("G-Mode") : root.smart ? @tr("Smart: switches modes for your apps and on battery") : @tr("Manual: stays on {0}", root.chosen-title);
     out property <bool> manual-banner: !root.smart;
     in property <[CurveInfo]> curves: [ {}, {}, {}, {}, {} ];
     in-out property <int> chosen-mode: 1;
@@ -537,6 +574,7 @@ export component AppWindow inherits Window {
     in property <string> cpu-path;
     in property <string> gpu-path;
     in property <bool> gpu-asleep;
+    in property <bool> gpu-state-known;
     in-out property <bool> smart: true;
     in-out property <bool> steady;
     in-out property <bool> predictive;
@@ -583,26 +621,20 @@ export component AppWindow inherits Window {
                     }
                 }
                 for item[i] in [
-                    { icon: "⌂", label: @tr("Home") },
-                    { icon: "≋", label: @tr("Fans") },
-                    { icon: "↻", label: @tr("Auto switch") },
+                    { icon: @image-url("icons/home.svg"), label: @tr("Home") },
+                    { icon: @image-url("icons/fans.svg"), label: @tr("Fans") },
+                    { icon: @image-url("icons/performance.svg"), label: @tr("Performance") },
+                    { icon: @image-url("icons/auto.svg"), label: @tr("Auto switch") },
+                    { icon: @image-url("icons/health.svg"), label: @tr("Health") },
+                    { icon: @image-url("icons/keyboard.svg"), label: @tr("Keyboard lights") },
+                    { icon: @image-url("icons/settings.svg"), label: @tr("Settings") },
                 ]: NavItem {
                     icon: item.icon;
                     label: item.label;
                     active: root.page == i;
-                    clicked => {
-                        root.page = i;
-                    }
+                    clicked => { root.page = i; }
                 }
                 Rectangle { }
-                NavItem {
-                    icon: "⚙";
-                    label: @tr("Settings");
-                    active: root.page == 3;
-                    clicked => {
-                        root.page = 3;
-                    }
-                }
             }
         }
 
@@ -646,7 +678,8 @@ export component AppWindow inherits Window {
                 }
 
                 ScrollView {
-                    height: 160px;
+                    height: 140px;
+                    vertical-stretch: 0;
                     content-width: max(self.width, root.mode-count * 154px);
                     content-height: 140px;
                     vertical-scrollbar-policy: always-off;
@@ -752,7 +785,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        if root.driver-found: Rectangle {
+                        if root.gpu-state-known: Rectangle {
                             height: 36px;
                             border-radius: 10px;
                             background: Theme.soft;
@@ -833,7 +866,7 @@ export component AppWindow inherits Window {
                     fan-list := VerticalLayout {
                         spacing: 10px;
                         for i in root.mode-count: Rectangle {
-                            min-height: 116px;
+                            min-height: root.active-mode == i ? 140px : 116px;
                             border-radius: 14px;
                             background: root.active-mode == i ? Theme.accent-soft : Theme.card;
                             border-width: root.active-mode == i ? 2px : 1px;
@@ -924,7 +957,7 @@ export component AppWindow inherits Window {
                 }
             }
             VerticalLayout {
-                visible: root.page == 2;
+                visible: root.page == 3;
                 padding: 26px;
                 spacing: 18px;
                 HorizontalLayout {
@@ -954,7 +987,7 @@ export component AppWindow inherits Window {
                 if root.adding-rule: Card {
                     vertical-stretch: 0;
                     title: @tr("Add app");
-                    LineEdit { text <=> root.rule-app; placeholder-text: @tr("Process name"); }
+                    LineEdit { text <=> root.rule-app; placeholder-text: @tr("Process name"); edited(text) => { root.validate-rule(text); } }
                     HorizontalLayout {
                         spacing: 8px;
                         Text { text: @tr("Choose a running app"); color: Theme.muted; vertical-alignment: center; }
@@ -962,12 +995,12 @@ export component AppWindow inherits Window {
                             horizontal-stretch: 1;
                             model: root.running-apps;
                             current-index: -1;
-                            selected(value) => { root.rule-app = value; }
+                            selected(value) => { root.rule-app = value; root.validate-rule(value); }
                         }
                     }
                     ComboBox { model: root.mode-labels; current-index <=> root.rule-mode; }
                     HorizontalLayout {
-                        Button { text: @tr("Save"); clicked => { root.save-rule(root.rule-app, root.rule-mode); } }
+                        Button { text: @tr("Save"); enabled: root.rule-valid; clicked => { root.save-rule(root.rule-app, root.rule-mode); } }
                         Button { text: @tr("Cancel"); clicked => { root.adding-rule = false; root.rule-error = false; } }
                     }
                 }
@@ -1001,7 +1034,109 @@ export component AppWindow inherits Window {
                 }
             }
             VerticalLayout {
-                visible: root.page == 3;
+                visible: root.page == 2;
+                padding: 26px; spacing: 18px;
+                Text { text: @tr("Performance"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                if !root.cap-power: Text { text: @tr("CPU power controls are unavailable on this machine."); color: Theme.muted; wrap: word-wrap; }
+                if root.cap-power: Card {
+                    vertical-stretch: 0;
+                    title: @tr("CPU power");
+                    HorizontalLayout {
+                        Stat { label: @tr("PL1"); value: root.pl1; unit: @tr("W"); fraction: root.pl1.to-float() / 191; bar: Theme.accent; }
+                        Stat { label: @tr("PL2"); value: root.pl2; unit: @tr("W"); fraction: root.pl2.to-float() / 191; bar: Theme.accent; }
+                        Stat { label: @tr("Package power"); value: root.package-watts; unit: @tr("W"); fraction: root.package-watts.to-float() / 191; bar: Theme.accent; }
+                    }
+                    Choices {
+                        labels: [@tr("Silent"), @tr("Balanced"), @tr("Max")];
+                        selected: root.power-preset;
+                        changed(i) => { root.feature-command("power preset=" + (i == 0 ? "silent" : i == 1 ? "balanced" : "max")); }
+                    }
+                    Text { text: root.power-preset == 0 ? @tr("Limits sustained CPU power to 55 W for quieter operation.") : root.power-preset == 1 ? @tr("Uses the firmware's original sustained CPU power limit.") : @tr("Allows up to 115 W sustained CPU power, within firmware limits."); color: Theme.muted; wrap: word-wrap; }
+                }
+                if root.cap-gmode: Card {
+                    vertical-stretch: 0; title: @tr("G-Mode");
+                    Text { text: @tr("Gaming mode with fans at 100%. Turn off to return to your previous mode."); color: Theme.muted; wrap: word-wrap; }
+                    Button { text: root.gmode ? @tr("Turn off G-Mode") : @tr("Turn on G-Mode"); clicked => { root.feature-command(root.gmode ? "gmode off" : "gmode on"); } }
+                }
+                if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
+                Rectangle { vertical-stretch: 1; }
+            }
+            VerticalLayout {
+                visible: root.page == 4;
+                padding: 26px; spacing: 14px;
+                Text { text: @tr("Health"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                if !root.cap-health: Text { text: @tr("Battery information is unavailable on this machine."); color: Theme.muted; }
+                if root.cap-health: Card {
+                    vertical-stretch: 0; title: @tr("Battery");
+                    HorizontalLayout {
+                        Stat { label: @tr("Battery health"); value: root.battery-health; unit: "%"; fraction: root.battery-health.to-float() / 100; bar: Theme.gpu; }
+                        Stat { label: @tr("Charge cycles"); value: root.battery-cycles; unit: ""; fraction: 0; bar: Theme.gpu; }
+                        Stat { label: @tr("Charge"); value: root.battery-capacity; unit: "%"; fraction: root.battery-capacity.to-float() / 100; bar: Theme.gpu; }
+                    }
+                    Text { text: root.battery-health == "–" ? @tr("Battery health is unavailable") : root.battery-health.to-float() >= 80 ? @tr("Battery health is good") : @tr("Battery capacity has declined"); color: Theme.text; }
+                    Text { text: (root.on-ac ? @tr("AC connected") : @tr("On battery")) + " · " + (root.battery-status == 1 ? @tr("Charging") : root.battery-status == 2 ? @tr("Discharging") : root.battery-status == 3 ? @tr("Full") : root.battery-status == 4 ? @tr("Not charging") : @tr("Unknown")); color: Theme.muted; }
+                }
+                if root.cap-charge: Card {
+                    vertical-stretch: 0; title: @tr("Charge limit");
+                    Button { text: @tr("Plugged in most of the time (50–60%)"); clicked => { root.feature-command("charge start=50 stop=60"); } }
+                    HorizontalLayout {
+                        Button { text: @tr("Balanced (75–80%)"); clicked => { root.feature-command("charge start=75 stop=80"); } }
+                        Button { text: @tr("Full charge (100%)"); clicked => { root.feature-command("charge mode=standard"); } }
+                    }
+                    Text { text: root.standard-charge ? @tr("Full charge enabled") : @tr("Custom charge limit"); color: Theme.accent; }
+                    HorizontalLayout {
+                        Text { text: @tr("Start at {0}%", root.charge-start); width: 120px; color: Theme.text; vertical-alignment: center; }
+                        Slider { minimum: 50; maximum: 95; value: root.charge-start; changed(v) => { root.charge-start = round(v); root.charge-stop = max(root.charge-stop, root.charge-start + 5); } }
+                    }
+                    HorizontalLayout {
+                        Text { text: @tr("Stop at {0}%", root.charge-stop); width: 120px; color: Theme.text; vertical-alignment: center; }
+                        Slider { minimum: 55; maximum: 100; value: root.charge-stop; changed(v) => { root.charge-stop = round(v); root.charge-start = min(root.charge-start, root.charge-stop - 5); } }
+                    }
+                    Button { text: @tr("Apply charge limit"); clicked => { root.feature-command("charge start=" + root.charge-start + " stop=" + root.charge-stop); } }
+                }
+                Card {
+                    title: @tr("Live temperatures and fans");
+                    ScrollView {
+                        content-height: readings.min-height;
+                        readings := VerticalLayout {
+                            for reading in root.sensor-lines: Text { text: reading; color: Theme.text; }
+                        }
+                    }
+                }
+                if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
+            }
+            VerticalLayout {
+                visible: root.page == 5;
+                padding: 26px; spacing: 18px;
+                Text { text: @tr("Keyboard lights"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                if !root.cap-kbd && !root.cap-timeout && !root.cap-fnlock: Text { text: @tr("Keyboard controls are unavailable on this machine."); color: Theme.muted; }
+                if root.cap-kbd: Card {
+                    vertical-stretch: 0; title: @tr("Brightness");
+                    Text { text: @tr("This model has a single white lighting zone."); color: Theme.muted; }
+                    Choices { labels: [@tr("Off"), @tr("Low"), @tr("High")]; selected: root.keyboard-level;
+                        changed(i) => { root.feature-command("kbd level=" + i); } }
+                }
+                if root.cap-timeout: Card {
+                    vertical-stretch: 0; title: @tr("Backlight timeout");
+                    HorizontalLayout {
+                        Text { text: @tr("On AC power"); width: 140px; color: Theme.text; vertical-alignment: center; }
+                        ComboBox { model: root.timeout-ac-options; current-value: root.timeout-ac; selected(v) => { root.feature-command("kbd-timeout ac=" + v + " batt=" + root.timeout-batt); } }
+                    }
+                    HorizontalLayout {
+                        Text { text: @tr("On battery"); width: 140px; color: Theme.text; vertical-alignment: center; }
+                        ComboBox { model: root.timeout-batt-options; current-value: root.timeout-batt; selected(v) => { root.feature-command("kbd-timeout ac=" + root.timeout-ac + " batt=" + v); } }
+                    }
+                }
+                if root.cap-fnlock: Card {
+                    vertical-stretch: 0; title: @tr("Function keys");
+                    Option { title: @tr("Fn Lock"); detail: @tr("Switch the function keys between F1–F12 and media controls."); on: root.fnlock; toggled => { root.feature-command(root.fnlock ? "fnlock off" : "fnlock on"); } }
+                }
+                if root.pending-reboot: Text { text: @tr("Restart required to apply firmware settings."); color: Theme.accent; }
+                if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
+                Rectangle { vertical-stretch: 1; }
+            }
+            VerticalLayout {
+                visible: root.page == 6;
                 padding: 26px;
                 spacing: 18px;
                 Text { text: @tr("Settings"); font-size: 22px; font-weight: 700; color: Theme.text; }
