@@ -295,6 +295,42 @@ component Chart inherits Rectangle {
     }
 }
 
+component HistoryChart inherits Rectangle {
+    in property <string> cpu-band;
+    in property <string> gpu-band;
+    in property <string> cpu-line;
+    in property <string> gpu-line;
+    for deg in [120, 90, 60, 30]: Rectangle {
+        x: 30px;
+        width: root.width - 30px;
+        y: root.height * (125 - deg) / 125;
+        height: 1px;
+        background: Theme.grid;
+        Text { x: -30px; width: 25px; horizontal-alignment: right; y: -7px; text: @tr("{0}°", deg); font-size: 10px; color: Theme.muted; }
+    }
+    for p in [{ c: root.cpu-band, k: Theme.accent }, { c: root.gpu-band, k: Theme.gpu }]: Path {
+        x: 30px;
+        width: root.width - 30px;
+        height: root.height;
+        viewbox-width: 960;
+        viewbox-height: 150;
+        fit: fill;
+        commands: p.c;
+        fill: p.k.with-alpha(0.20);
+    }
+    for p in [{ c: root.cpu-line, k: Theme.accent }, { c: root.gpu-line, k: Theme.gpu }]: Path {
+        x: 30px;
+        width: root.width - 30px;
+        height: root.height;
+        viewbox-width: 960;
+        viewbox-height: 150;
+        fit: fill;
+        commands: p.c;
+        stroke: p.k;
+        stroke-width: 2px;
+    }
+}
+
 component CurveChart inherits Rectangle {
     // Fan boost (0–100 %) over temperature (30–100 °C). Paths in pixel
     // coordinates of the plot, built by the app from plot-width/plot-height.
@@ -645,6 +681,16 @@ export component AppWindow inherits Window {
     in-out property <bool> rule-error;
     in property <bool> rule-valid;
     callback validate-rule(string);
+    in-out property <int> history-range;
+    callback history-range-changed(int);
+    in property <int> history-status;
+    in property <string> history-cpu-band;
+    in property <string> history-gpu-band;
+    in property <string> history-cpu-line;
+    in property <string> history-gpu-line;
+    in property <string> history-power: "–";
+    in property <string> history-rpm: "–";
+    in property <int> history-cooling: -1;
     in property <bool> cap-health;
     in property <bool> cap-charge;
     in property <bool> bios-password-set;
@@ -1353,6 +1399,48 @@ export component AppWindow inherits Window {
                 page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 14px;
                 Text { text: @tr("Health"); font-size: 22px; font-weight: 700; color: Theme.text; }
                 if !root.service-ok: Text { text: root.service-note; color: #d9822b; wrap: word-wrap; }
+                if root.service-ok: Card {
+                    vertical-stretch: 0;
+                    title: @tr("History");
+                    note: @tr("Recorded every minute");
+                    Choices {
+                        labels: [@tr("24 h"), @tr("7 d"), @tr("30 d")];
+                        selected: root.history-range;
+                        changed(i) => { root.history-range-changed(i); }
+                    }
+                    if root.history-status == 0: Text { text: @tr("History unavailable"); color: Theme.muted; }
+                    if root.history-status == 1: Text { text: @tr("No history in this range"); color: Theme.muted; }
+                    if root.history-status == 2: VerticalLayout {
+                        spacing: 8px;
+                        HistoryChart {
+                            height: 150px;
+                            cpu-band: root.history-cpu-band;
+                            gpu-band: root.history-gpu-band;
+                            cpu-line: root.history-cpu-line;
+                            gpu-line: root.history-gpu-line;
+                        }
+                        HorizontalLayout {
+                            Text { text: root.history-range == 0 ? @tr("24 h ago") : root.history-range == 1 ? @tr("7 d ago") : @tr("30 d ago"); color: Theme.muted; font-size: 12px; }
+                            Text { text: @tr("Now"); color: Theme.muted; font-size: 12px; horizontal-alignment: right; }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 14px;
+                            Text { text: @tr("● CPU"); color: Theme.accent; font-weight: 600; }
+                            Text { text: @tr("● GPU"); color: Theme.gpu; font-weight: 600; }
+                            Text { text: @tr("Average and min–max"); color: Theme.muted; }
+                        }
+                        Text { text: @tr("Range average · CPU {0} W · Fan {1} rpm", root.history-power, root.history-rpm); color: Theme.muted; wrap: word-wrap; }
+                    }
+                    if root.history-status != 0: Text {
+                        text: root.history-cooling < 0 ? @tr("Not enough data yet (needs about an hour of heavy use)") :
+                            root.history-cooling == 0 ? @tr("Cooling: normal") :
+                            @tr("Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste", root.history-cooling);
+                        color: root.history-cooling > 0 ? #d9822b : Theme.text;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+                }
                 if root.service-ok && root.gpu-details-state != 0: Card {
                     vertical-stretch: 0;
                     title: @tr("GPU readings");

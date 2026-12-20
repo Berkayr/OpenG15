@@ -28,5 +28,6 @@ rm -f /usr/local/bin/openg15d /usr/local/bin/openg15 \
 systemctl daemon-reload
 if [ "$purge" = true ]; then
     rm -f /etc/openg15/rules
+    # Includes the local history ring, settings and custom modes.
     rm -rf /var/lib/openg15
 fi

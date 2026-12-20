@@ -15,6 +15,16 @@ pub use platform::serve_one;
 
 pub(super) fn serve(line: &str, shared: &Mutex<Shared>) -> String {
     serve_request(line, |req| {
+        if let Request::History(range) = req {
+            let path = shared
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .state
+                .with_file_name("history");
+            return crate::history::reply(&path, range)
+                .map(|reply| reply.reply())
+                .map_err(|e| format!("history unavailable: {e}"));
+        }
         if req == Request::Gpu {
             return Ok(crate::gpu::read().reply());
         }
@@ -73,6 +83,7 @@ fn serve_request(line: &str, handle: impl FnOnce(Request) -> Result<String, Stri
     let limit = if answer.starts_with("ok modes ")
         || answer.starts_with("ok rules ")
         || answer.starts_with("ok gpu ")
+        || answer.starts_with("ok history ")
     {
         ipc::MAX_REPLY_BYTES
     } else {
@@ -103,6 +114,34 @@ mod tests {
         assert!(
             serve_request("gpu x\n", |_| panic!("invalid request dispatched")).starts_with("err")
         );
+    }
+
+    #[test]
+    fn history_uses_the_bounded_list_reply_limit() {
+        use ipc::{HistoryPoint, HistoryRange, HistoryReply};
+        let full = HistoryReply {
+            range: HistoryRange::Month,
+            end: 2_000_000_000,
+            cooling: Some(5),
+            watts10: Some(10000),
+            rpm: Some(65534),
+            points: (0..ipc::history::BUCKETS as u16)
+                .map(|index| HistoryPoint {
+                    index,
+                    cpu: Some([125; 3]),
+                    gpu: Some([125; 3]),
+                    asleep_percent: 100,
+                    watts10: Some(10000),
+                    rpm: Some(65534),
+                })
+                .collect(),
+        };
+        let line = serve_request("history range=30d\n", |req| {
+            assert_eq!(req, Request::History(HistoryRange::Month));
+            Ok(full.reply())
+        });
+        assert!(line.len() > ipc::MAX_LINE_BYTES && line.len() <= ipc::MAX_REPLY_BYTES);
+        assert_eq!(HistoryReply::parse(&line).unwrap(), full);
     }
 
     #[test]

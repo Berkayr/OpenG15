@@ -699,3 +699,54 @@ msgstr "Bez omezení"
 
 msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
 msgstr "Tichý omezí CPU na 3000 MHz. Vyvážený obnoví původní limity. Maximum limity odstraní."
+
+msgid "History"
+msgstr "Historie"
+
+msgid "Recorded every minute"
+msgstr "Záznam každou minutu"
+
+msgid "24 h"
+msgstr "24 h"
+
+msgid "7 d"
+msgstr "7 dní"
+
+msgid "30 d"
+msgstr "30 dní"
+
+msgid "History unavailable"
+msgstr "Historie není dostupná"
+
+msgid "No history in this range"
+msgstr "V tomto období nejsou data"
+
+msgid "24 h ago"
+msgstr "Před 24 h"
+
+msgid "7 d ago"
+msgstr "Před 7 dny"
+
+msgid "30 d ago"
+msgstr "Před 30 dny"
+
+msgid "● CPU"
+msgstr "● CPU"
+
+msgid "● GPU"
+msgstr "● GPU"
+
+msgid "Average and min–max"
+msgstr "Průměr a min–max"
+
+msgid "Range average · CPU {0} W · Fan {1} rpm"
+msgstr "Průměr za období · CPU {0} W · Ventilátor {1} ot./min"
+
+msgid "Not enough data yet (needs about an hour of heavy use)"
+msgstr "Zatím není dost dat (je třeba asi hodina intenzivního používání)"
+
+msgid "Cooling: normal"
+msgstr "Chlazení: normální"
+
+msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
+msgstr "Chlazení se zhoršuje: +{0} °C při stejném výkonu oproti prvním dvěma týdnům — vyčistěte ventilátory nebo vyměňte teplovodivou pastu"

@@ -699,3 +699,54 @@ msgstr "無制限"
 
 msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
 msgstr "静音は CPU を 3000 MHz に制限します。バランスは元の上限に戻します。最大は上限を解除します。"
+
+msgid "History"
+msgstr "履歴"
+
+msgid "Recorded every minute"
+msgstr "1分ごとに記録"
+
+msgid "24 h"
+msgstr "24時間"
+
+msgid "7 d"
+msgstr "7日"
+
+msgid "30 d"
+msgstr "30日"
+
+msgid "History unavailable"
+msgstr "履歴を取得できません"
+
+msgid "No history in this range"
+msgstr "この期間のデータはありません"
+
+msgid "24 h ago"
+msgstr "24時間前"
+
+msgid "7 d ago"
+msgstr "7日前"
+
+msgid "30 d ago"
+msgstr "30日前"
+
+msgid "● CPU"
+msgstr "● CPU"
+
+msgid "● GPU"
+msgstr "● GPU"
+
+msgid "Average and min–max"
+msgstr "平均と最小～最大"
+
+msgid "Range average · CPU {0} W · Fan {1} rpm"
+msgstr "期間平均 · CPU {0} W · ファン {1} rpm"
+
+msgid "Not enough data yet (needs about an hour of heavy use)"
+msgstr "まだデータが不足しています（約1時間の高負荷使用が必要）"
+
+msgid "Cooling: normal"
+msgstr "冷却：正常"
+
+msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
+msgstr "冷却性能が低下しています：最初の2週間と比べ同じ電力で +{0} °C — ファンを清掃するか、サーマルペーストを塗り直してください"

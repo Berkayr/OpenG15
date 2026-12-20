@@ -36,7 +36,7 @@ sudo ./install.sh
 The installer stops if another tool already controls the thermal profile (`power-profiles-daemon`,
 `tuned`) and lists it. Other active units with "fan" in their name are reported too; stop them, or
 run `sudo ./install.sh --force` if you know they do not touch the fans. `sudo ./uninstall.sh`
-removes everything again (`--purge` also removes saved settings and custom rules).
+removes everything again (`--purge` also removes saved settings, history and custom rules).
 
 From source (Rust 1.95 or newer, plus the fontconfig, xkbcommon, xcb and wayland development
 packages):
@@ -58,7 +58,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 This installs the `OpenG15` service and a Start Menu shortcut. The installer stops if Alienware
 Command Center or tcc-g15 is running; close or uninstall them first. `.\uninstall.ps1` removes
-everything again (`-Purge` also removes saved settings and rules from `C:\ProgramData\OpenG15`).
+everything again (`-Purge` also removes saved settings, history and rules from `C:\ProgramData\OpenG15`).
 On Windows, OpenG15 talks to the same Dell firmware interface (AWCC WMI) that Alienware Command
 Center uses; no driver is installed. The service also uses Dell's native agentless BIOS WMI interface for charge limits,
 keyboard brightness, backlight timeouts and Fn Lock. These controls require the corresponding firmware
@@ -91,6 +91,19 @@ plan's maximum processor frequency settings for AC and battery. Uninstall restor
 - **G-Mode.** One click (or the tray) for full fan speed; turn it off to return to your mode.
 - **Honest readings.** A sleeping NVIDIA GPU is shown as *asleep*, not as the 30 °C placeholder the
   firmware reports, and OpenG15 never wakes it just to read a number.
+- **Health history and cooling trend.** View the last 24 hours, 7 days or 30 days of CPU/GPU
+  temperatures, CPU package power (where available) and fan speed. The service records one sample
+  per minute in a local binary ring of up to 1,036,800 bytes (about 1 MB), with gaps for missing
+  readings and sleeping GPUs. Use `openg15d history 24h` for the text view. Data stays on this
+  computer, survives restarts and is removed by uninstall with purge. The passive cooling trend
+  compares the first 14 days of retained history with up to the latest 14 non-overlapping days,
+  using the same active fan mode (G-Mode is its own class). Each window needs at least 60 loaded
+  minutes (AC, CPU package ≥35 W for at least three consecutive minute samples) and 15 idle
+  minutes (AC, CPU package ≤15 W). The comparison estimates the temperature above each window's
+  idle baseline per additional watt above idle power and reports a warning for a rise of at least
+  5 °C at 35 W. The trend
+  is an estimate affected by airflow, ambient conditions and workload. It requires CPU power
+  readings, currently available on Linux. No benchmark or extra GPU query is run.
 - **GPU activity (Linux).** Health shows NVIDIA power, core clock, VRAM, utilisation and the names of
   apps with compute or graphics contexts while the GPU is awake. Sleeping GPUs show *asleep*.
   Readings use the installed NVIDIA driver’s NVML library and are requested only while viewing Health.
@@ -150,6 +163,7 @@ extension supporting StatusNotifierItem. The background hardware service runs in
 ```sh
 openg15d status                        # sensors, fans, profile (read-only)
 openg15d get                           # status from the running service (no root)
+openg15d history 24h                   # CPU/GPU, power and fan history (24h, 7d, 30d)
 sudo openg15d keys --seconds 20       # Linux: Dell/Alienware hotkey events only
 openg15d run --dry-run --seconds 60    # decide but do not write to the hardware
 openg15 --demo                         # UI with made-up readings

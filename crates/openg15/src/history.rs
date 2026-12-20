@@ -1,0 +1,216 @@
+use crate::{AppWindow, State, ask_line};
+use openg15_core::ipc::{HistoryPoint, HistoryRange, HistoryReply, Request, history::BUCKETS};
+use slint::ComponentHandle;
+use std::fmt::Write;
+use std::time::{Duration, Instant};
+
+const REFRESH: Duration = Duration::from_secs(60);
+const WIDTH: f32 = 960.0;
+const HEIGHT: f32 = 150.0;
+
+#[derive(Default)]
+pub struct Poll {
+    last: Option<(HistoryRange, Instant)>,
+}
+
+impl State {
+    pub fn refresh_history(&mut self, ui: &AppWindow) {
+        if ui.get_page() != 4 || !ui.window().is_visible() || !ui.get_service_ok() {
+            self.history.last = None;
+            return;
+        }
+        let range = HistoryRange::ALL[ui.get_history_range().clamp(0, 2) as usize];
+        let now = Instant::now();
+        if self
+            .history
+            .last
+            .is_some_and(|(previous, time)| previous == range && now.duration_since(time) < REFRESH)
+        {
+            return;
+        }
+        self.history.last = Some((range, now));
+        let reply = if self.demo {
+            Ok(demo(range))
+        } else {
+            ask_line(&self.socket, Request::History(range))
+                .and_then(|line| HistoryReply::parse(&line))
+        };
+        match reply {
+            Ok(reply) if reply.range == range => show(ui, &reply),
+            _ => {
+                show(
+                    ui,
+                    &HistoryReply {
+                        range,
+                        ..Default::default()
+                    },
+                );
+                ui.set_history_status(0);
+            }
+        }
+    }
+}
+
+fn paths(
+    points: &[HistoryPoint],
+    temperature: impl Fn(&HistoryPoint) -> Option<[u16; 3]>,
+) -> (String, String) {
+    let (mut band, mut line) = (String::new(), String::new());
+    let step = WIDTH / BUCKETS as f32;
+    let y = |t: u16| HEIGHT * (1.0 - f32::from(t) / 125.0);
+    let mut previous = None;
+    for p in points {
+        let Some([min, avg, max]) = temperature(p) else {
+            previous = None;
+            continue;
+        };
+        let left = f32::from(p.index) * step;
+        let right = left + step;
+        let (top, bottom, middle) = (y(max), y(min), y(avg));
+        write!(band, "M {left} {top} H {right} V {bottom} H {left} Z ").unwrap();
+        let center = left + step / 2.0;
+        if !previous.is_some_and(|i| i + 1 == p.index) {
+            write!(line, "M {left} {middle} ").unwrap();
+        }
+        write!(line, "L {center} {middle} ").unwrap();
+        previous = Some(p.index);
+    }
+    (band, line)
+}
+
+fn show(ui: &AppWindow, reply: &HistoryReply) {
+    let (cpu_band, cpu_line) = paths(&reply.points, |p| p.cpu);
+    let (gpu_band, gpu_line) = paths(&reply.points, |p| p.gpu);
+    ui.set_history_cpu_band(cpu_band.into());
+    ui.set_history_cpu_line(cpu_line.into());
+    ui.set_history_gpu_band(gpu_band.into());
+    ui.set_history_gpu_line(gpu_line.into());
+    ui.set_history_status(if reply.points.is_empty() { 1 } else { 2 });
+    ui.set_history_power(reply.watts10.map_or("–".into(), |w| {
+        format!("{:.1}", f32::from(w) / 10.0).into()
+    }));
+    ui.set_history_rpm(reply.rpm.map_or("–".into(), |rpm| rpm.to_string().into()));
+    ui.set_history_cooling(reply.cooling.map_or(-1, i32::from));
+}
+
+pub fn demo(range: HistoryRange) -> HistoryReply {
+    let points = (0..BUCKETS as u16)
+        .filter(|i| !matches!(i, 35..=49 | 115..=139 | 190..=204))
+        .map(|index| {
+            let frequency = match range {
+                HistoryRange::Day => 0.19,
+                HistoryRange::Week => 0.12,
+                HistoryRange::Month => 0.08,
+            };
+            let spread = if range == HistoryRange::Day { 5 } else { 10 };
+            let variation = ((f32::from(index) * frequency).sin() * 12.0
+                + (f32::from(index) * 0.7).sin() * 5.0) as i32;
+            let cpu = (62 + variation) as u16;
+            let gpu = (53 + variation / 2) as u16;
+            let asleep = index % 70 < 24;
+            HistoryPoint {
+                index,
+                cpu: Some([cpu - spread, cpu, cpu + spread + 3]),
+                gpu: (!asleep).then_some([gpu - spread / 2, gpu, gpu + spread / 2 + 2]),
+                asleep_percent: if asleep { 100 } else { 0 },
+                watts10: Some(380 + index % 40),
+                rpm: Some(2900 + index % 100),
+            }
+        })
+        .collect();
+    HistoryReply {
+        range,
+        end: 2_000_000_000,
+        cooling: Some(7),
+        watts10: Some(400),
+        rpm: Some(2950),
+        points,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[cfg(not(windows))]
+    #[test]
+    fn polls_only_visible_health_and_refreshes_on_range_or_minute() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::os::unix::net::UnixListener;
+        let (ui, state, _) = crate::tests::demo_window();
+        let dir = std::env::temp_dir().join(format!("openg15-history-ui-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let socket = dir.join("history.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let server = std::thread::spawn(move || {
+            for range in [
+                HistoryRange::Day,
+                HistoryRange::Month,
+                HistoryRange::Month,
+                HistoryRange::Month,
+            ] {
+                let (mut client, _) = listener.accept().unwrap();
+                let mut req = String::new();
+                BufReader::new(&client).read_line(&mut req).unwrap();
+                assert_eq!(req, format!("history range={range}\n"));
+                writeln!(client, "{}", demo(range).reply()).unwrap();
+            }
+        });
+        {
+            let mut st = state.borrow_mut();
+            st.demo = false;
+            st.socket = socket;
+            ui.set_page(0);
+            st.refresh_history(&ui);
+            assert!(st.history.last.is_none());
+            ui.set_page(4);
+            st.refresh_history(&ui);
+            assert_eq!(ui.get_history_cooling(), 7);
+            st.refresh_history(&ui);
+            assert_eq!(st.history.last.unwrap().0, HistoryRange::Day);
+        }
+        // The selector triggers the IPC request immediately.
+        ui.invoke_history_range_changed(2);
+        {
+            let mut st = state.borrow_mut();
+            st.refresh_history(&ui);
+            st.history.last = Some((HistoryRange::Month, Instant::now() - REFRESH));
+            st.refresh_history(&ui);
+            ui.hide().unwrap();
+            st.refresh_history(&ui);
+            assert!(st.history.last.is_none());
+            ui.show().unwrap();
+            st.refresh_history(&ui);
+        }
+        server.join().unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn paths_break_at_missing_buckets_and_sleep() {
+        let points = [
+            HistoryPoint {
+                index: 0,
+                cpu: Some([20, 30, 40]),
+                ..Default::default()
+            },
+            HistoryPoint {
+                index: 1,
+                ..Default::default()
+            },
+            HistoryPoint {
+                index: 2,
+                cpu: Some([20, 30, 40]),
+                ..Default::default()
+            },
+            HistoryPoint {
+                index: 4,
+                cpu: Some([20, 30, 40]),
+                ..Default::default()
+            },
+        ];
+        let (band, line) = paths(&points, |p| p.cpu);
+        assert_eq!(line.matches('M').count(), 3);
+        assert_eq!(band.matches('Z').count(), 3);
+        assert_eq!(paths(&points, |p| p.gpu), (String::new(), String::new()));
+    }
+}

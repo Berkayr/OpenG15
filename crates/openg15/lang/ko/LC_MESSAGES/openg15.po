@@ -699,3 +699,54 @@ msgstr "제한 없음"
 
 msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
 msgstr "저소음은 CPU를 3000 MHz로 제한합니다. 균형은 원래 제한을 복원합니다. 최대는 제한을 해제합니다."
+
+msgid "History"
+msgstr "기록"
+
+msgid "Recorded every minute"
+msgstr "매분 기록"
+
+msgid "24 h"
+msgstr "24시간"
+
+msgid "7 d"
+msgstr "7일"
+
+msgid "30 d"
+msgstr "30일"
+
+msgid "History unavailable"
+msgstr "기록을 사용할 수 없음"
+
+msgid "No history in this range"
+msgstr "이 기간에 기록 없음"
+
+msgid "24 h ago"
+msgstr "24시간 전"
+
+msgid "7 d ago"
+msgstr "7일 전"
+
+msgid "30 d ago"
+msgstr "30일 전"
+
+msgid "● CPU"
+msgstr "● CPU"
+
+msgid "● GPU"
+msgstr "● GPU"
+
+msgid "Average and min–max"
+msgstr "평균 및 최솟값–최댓값"
+
+msgid "Range average · CPU {0} W · Fan {1} rpm"
+msgstr "기간 평균 · CPU {0} W · 팬 {1} rpm"
+
+msgid "Not enough data yet (needs about an hour of heavy use)"
+msgstr "아직 데이터가 부족합니다(약 한 시간의 고부하 사용 필요)"
+
+msgid "Cooling: normal"
+msgstr "냉각: 정상"
+
+msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
+msgstr "냉각 성능이 저하되고 있습니다. 처음 2주보다 동일한 전력에서 +{0} °C — 팬을 청소하거나 서멀 페이스트를 교체하세요"

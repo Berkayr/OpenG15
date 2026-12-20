@@ -88,6 +88,7 @@ impl Fixture {
             backend: None,
             #[cfg(not(windows))]
             rapl: None,
+            history: Default::default(),
             cpu: VecDeque::new(),
             gpu: VecDeque::new(),
             t0: Instant::now(),
@@ -383,6 +384,9 @@ fn expected(
         }
         "Keep steady" => set(mode, !u.get_steady(), u.get_predictive(), u.get_smart()),
         "Predictive" => set(mode, u.get_steady(), !u.get_predictive(), u.get_smart()),
+        "24 h" => "history range=24h".into(),
+        "7 d" => "history range=7d".into(),
+        "30 d" => "history range=30d".into(),
         "Plugged in (50–60%)" => "charge start=50 stop=60".into(),
         "Balanced (75–80%)" => "charge start=75 stop=80".into(),
         "Full charge (100%)" => "charge mode=standard".into(),
@@ -642,6 +646,9 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
         View::WindowsPerformance => &["Silent", "Balanced", "Max", "Turn on G-Mode"],
         View::WindowsGMode => &["Silent", "Balanced", "Max", "Turn off G-Mode"],
         View::Health | View::WindowsHealth => &[
+            "24 h",
+            "7 d",
+            "30 d",
             "Plugged in (50–60%)",
             "Balanced (75–80%)",
             "Full charge (100%)",

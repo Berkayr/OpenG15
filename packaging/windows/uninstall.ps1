@@ -28,6 +28,7 @@ $shortcut = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'OpenG15.
 if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force }
 if (Test-Path -LiteralPath $install) { Remove-Item -LiteralPath $install -Recurse -Force }
 if ($Purge -and (Test-Path -LiteralPath 'C:\ProgramData\OpenG15')) {
+    # Includes the local history ring, settings and custom modes.
     Remove-Item -LiteralPath 'C:\ProgramData\OpenG15' -Recurse -Force
 }
 Write-Host 'OpenG15 uninstalled.'

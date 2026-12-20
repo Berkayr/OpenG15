@@ -133,6 +133,43 @@ pub fn get(socket: &Path) -> io::Result<()> {
     Ok(())
 }
 
+pub fn history(socket: &Path, range: ipc::HistoryRange) -> io::Result<()> {
+    let line = ipc::request_line(socket, Request::History(range))?;
+    let reply = ipc::HistoryReply::parse(&line).map_err(io::Error::other)?;
+    println!(
+        "History {} (bucket start, Unix seconds; {} min per bucket)",
+        range,
+        range.bucket_seconds() / 60
+    );
+    println!("Time         CPU min/avg/max °C  GPU avg °C  GPU asleep  CPU W    Fan rpm");
+    let display = |v: Option<u16>| v.map_or("-".into(), |v| v.to_string());
+    let start = reply.end.saturating_sub(range.seconds());
+    for p in reply.points {
+        let cpu = p.cpu.map_or("-".into(), |[a, b, c]| format!("{a}/{b}/{c}"));
+        let watts = p
+            .watts10
+            .map_or("-".into(), |w| format!("{:.1}", f32::from(w) / 10.0));
+        println!(
+            "{:<12} {:<19} {:<11} {:>3}%        {:<8} {}",
+            start + u64::from(p.index) * range.bucket_seconds(),
+            cpu,
+            display(p.gpu.map(|t| t[1])),
+            p.asleep_percent,
+            watts,
+            display(p.rpm)
+        );
+    }
+    println!(
+        "Cooling: {}",
+        match reply.cooling {
+            None => "not enough data".into(),
+            Some(0) => "normal".into(),
+            Some(rise) => format!("getting worse (+{rise} °C at equal power)"),
+        }
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

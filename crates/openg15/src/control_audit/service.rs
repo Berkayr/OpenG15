@@ -77,6 +77,9 @@ impl FakeService {
                 _ => "err hardware unsupported\n".into(),
             };
         }
+        if let Request::History(range) = req {
+            return format!("{}\n", super::super::history::demo(range).reply());
+        }
         if req == Request::Gpu {
             let gpu = if self.windows {
                 ipc::GpuReadings::default()

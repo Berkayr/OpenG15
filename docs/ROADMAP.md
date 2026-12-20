@@ -12,6 +12,8 @@ Nothing here is promised; order may change.
 - Automatic switching by running app (Blender, DaVinci Resolve, Steam games, …) and by power source;
   app rules editable in the app.
 - Live sensors and a 10-minute history (a sleeping NVIDIA GPU is shown as asleep, never woken); G-Mode.
+- Local 30-day temperature, power and fan history with 24-hour, 7-day and 30-day views; passive
+  cooling-health trend from comparable sustained AC loads where CPU package power is available.
 - Warning when another fan controller (AWCC, tcc-g15, NBFC, …) is running; settings the firmware resets
   (sleep, display off) are re-applied.
 - Linux: NVIDIA GPU power, core clock, VRAM, utilisation and compute/graphics process names in Health,
@@ -44,10 +46,8 @@ Nothing here is promised; order may change.
 | CPU long-term power limit (PL1, RAPL) | PL1 85 W: same work, less heat (5.61 → 5.99 GFLOPS/W); 55 W quiet preset |
 
 ## Later: care and health
-- Thermal paste health check: same load once a month, °C per W trend, "time to clean / repaste".
 - Idle fan on/off fix: steady low speed instead of the fan starting and stopping every few minutes.
 - Windows GPU readings and GPU sleep checker, once a reliable non-waking power-state check is verified.
-- Local temperature and power history.
 - Keyboard light colours and per-app colours.
 
 ## Principles

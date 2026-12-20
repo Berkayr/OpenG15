@@ -699,3 +699,54 @@ msgstr "Sem limite"
 
 msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
 msgstr "Silencioso limita a CPU a 3000 MHz. Equilibrado restaura os limites originais. Máximo remove os limites."
+
+msgid "History"
+msgstr "Histórico"
+
+msgid "Recorded every minute"
+msgstr "Registro a cada minuto"
+
+msgid "24 h"
+msgstr "24 h"
+
+msgid "7 d"
+msgstr "7 d"
+
+msgid "30 d"
+msgstr "30 d"
+
+msgid "History unavailable"
+msgstr "Histórico indisponível"
+
+msgid "No history in this range"
+msgstr "Nenhum dado neste período"
+
+msgid "24 h ago"
+msgstr "Há 24 h"
+
+msgid "7 d ago"
+msgstr "Há 7 d"
+
+msgid "30 d ago"
+msgstr "Há 30 d"
+
+msgid "● CPU"
+msgstr "● CPU"
+
+msgid "● GPU"
+msgstr "● GPU"
+
+msgid "Average and min–max"
+msgstr "Média e mín–máx"
+
+msgid "Range average · CPU {0} W · Fan {1} rpm"
+msgstr "Média do período · CPU {0} W · Ventoinha {1} rpm"
+
+msgid "Not enough data yet (needs about an hour of heavy use)"
+msgstr "Ainda não há dados suficientes (é necessária cerca de uma hora de uso intenso)"
+
+msgid "Cooling: normal"
+msgstr "Refrigeração: normal"
+
+msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
+msgstr "A refrigeração está piorando: +{0} °C na mesma potência em relação às duas primeiras semanas — limpe as ventoinhas ou renove a pasta térmica"

@@ -1,10 +1,12 @@
 //! OpenG15 service.
 //!
 //! - `openg15d status`: one read-only snapshot.
+//! - `openg15d history 24h|7d|30d`: read-only local history table.
 //! - `openg15d run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict]
 //!   [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]`: the fan controller loop. With `--dry-run`
-//!   nothing is written; decisions are only logged, so it can run next to
-//!   another fan tool for comparison. `--mode` picks a mode curve (0 Silent,
+//!   no hardware commands are sent, so it can run next to another fan tool
+//!   for comparison. An alternate state path also enables minute history in
+//!   its directory for dry-run testing. `--mode` picks a mode curve (0 Silent,
 //!   1 Balanced, 2 Gaming, 3 Render, 4 Battery, 5–12 custom slots). `--steady` and `--predict` turn on the
 //!   optional hold behaviours (see `controller.rs`). Without these flags the
 //!   choice saved in the state file is used.
@@ -21,6 +23,7 @@ mod dboost;
 mod features_windows;
 mod firmware;
 mod gpu;
+mod history;
 #[cfg(target_os = "linux")]
 mod keys;
 #[cfg(any(windows, test))]
@@ -443,6 +446,19 @@ fn run(
     let mut next_scan = SCAN_INTERVAL;
     let mut conflict = conflict::scan(root, &procs);
     let mut selection = automatic::Selection::new(data.decide(&procs, automatic::on_ac(root)));
+    let history_path = state.with_file_name("history");
+    let mut history = if !dry || history_path != Path::new(STATE).with_file_name("history") {
+        match history::Ring::open(&history_path) {
+            Ok(ring) => Some(ring),
+            Err(e) => {
+                eprintln!("openg15d: history: {e}");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let mut next_history = Duration::from_secs(60);
     let settings = data.settings;
     let cfg = config(&data, selection.active);
     let feature_choices = saved_features(&state);
@@ -624,6 +640,32 @@ fn run(
             }
             sh.live.conflict.clone_from(&conflict);
             sh.live.update_readings(&s);
+            if elapsed >= next_history {
+                next_history += Duration::from_secs(60);
+                if next_history <= elapsed {
+                    next_history = elapsed + Duration::from_secs(60);
+                }
+                if let Some(ring) = &mut history {
+                    #[cfg(target_os = "linux")]
+                    let cpu_start = dry.then(history::thread_cpu_ns);
+                    let mode = if gmode {
+                        ipc::MAX_MODES
+                    } else {
+                        selection.active
+                    };
+                    let result = ring.sample(&sh.live, cpu_w, mode, automatic::on_ac(root));
+                    #[cfg(target_os = "linux")]
+                    if let Some(start) = cpu_start {
+                        println!(
+                            "history: sample CPU {} ns",
+                            history::thread_cpu_ns().saturating_sub(start)
+                        );
+                    }
+                    if let Err(e) = result {
+                        eprintln!("openg15d: history sample: {e}");
+                    }
+                }
+            }
         }
         if (cfg!(windows) && dry)
             || a.event.is_some()
@@ -709,6 +751,14 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
             &value("--socket").unwrap_or_else(|| ipc::SOCKET.into()),
         ));
     }
+    if args.first().is_some_and(|arg| arg == "history") {
+        let range = ipc::HistoryRange::parse(args.get(1).map_or("", String::as_str))
+            .map_err(io::Error::other)?;
+        return cli::history(
+            Path::new(&value("--socket").unwrap_or_else(|| ipc::SOCKET.into())),
+            range,
+        );
+    }
     #[cfg(windows)]
     if args.first().is_some_and(|arg| arg == "restore-power") {
         return power_windows::restore_originals(Path::new(STATE));
@@ -779,7 +829,7 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
         }
         _ => {
             eprintln!(
-                "usage: openg15d status | get [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
+                "usage: openg15d status | get [--socket PATH] | history 24h|7d|30d [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
             );
             std::process::exit(2);
         }

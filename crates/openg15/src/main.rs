@@ -24,6 +24,7 @@ mod autostart;
 #[cfg(any(windows, test))]
 mod display;
 mod first_run;
+mod history;
 mod preferences;
 use preferences::{LANGUAGES, Preferences, THEMES, format_rpm};
 
@@ -329,6 +330,7 @@ struct State {
     backend: Option<LinuxBackend>,
     #[cfg(not(windows))]
     rapl: Option<Rapl>,
+    history: history::Poll,
     cpu: VecDeque<Option<f32>>,
     gpu: VecDeque<Option<f32>>,
     t0: Instant,
@@ -485,6 +487,7 @@ impl State {
         };
         self.update_readings(ui, &s);
         self.refresh_gpu(ui);
+        self.refresh_history(ui);
         if ui.get_service_ok() {
             self.refresh_features(ui);
         }
@@ -1239,6 +1242,7 @@ fn main() -> Result<(), slint::PlatformError> {
             .flatten(),
         #[cfg(not(windows))]
         rapl: (!demo).then(|| Rapl::detect(Path::new("/")).ok()).flatten(),
+        history: Default::default(),
         cpu: VecDeque::with_capacity(HISTORY),
         gpu: VecDeque::with_capacity(HISTORY),
         t0: Instant::now(),
@@ -1456,6 +1460,13 @@ fn connect_callbacks(
             .iter()
             .position(|entry| entry == value)
             .map_or(-1, |index| index as i32)
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_history_range_changed(move |range| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_history_range(range);
+            st.borrow_mut().refresh_history(&ui);
+        }
     });
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_feature_command(move |line| {
@@ -1922,6 +1933,7 @@ mod tests {
             socket,
             backend: None,
             rapl: None,
+            history: Default::default(),
             cpu: VecDeque::new(),
             gpu: VecDeque::new(),
             t0: Instant::now(),
@@ -2322,7 +2334,7 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    fn demo_window() -> (
+    pub(super) fn demo_window() -> (
         AppWindow,
         Rc<RefCell<State>>,
         Rc<slint::platform::software_renderer::MinimalSoftwareWindow>,
@@ -2350,6 +2362,7 @@ mod tests {
             backend: None,
             #[cfg(not(windows))]
             rapl: None,
+            history: Default::default(),
             cpu: VecDeque::new(),
             gpu: VecDeque::new(),
             t0: Instant::now(),
@@ -2550,6 +2563,15 @@ mod tests {
                     _ => {}
                 }
             }
+        }
+        for (theme, index) in [("dark", 2), ("light", 1)] {
+            ui.invoke_theme_changed(index);
+            ui.set_page(4);
+            for (range, name) in [(0, "history-24h"), (2, "history-30d")] {
+                ui.invoke_history_range_changed(range);
+                save("health", name, theme);
+            }
+            ui.invoke_history_range_changed(0);
         }
         // GPU telemetry uses the same presentation as real service replies.
         for (theme, index) in [("dark", 2), ("light", 1)] {

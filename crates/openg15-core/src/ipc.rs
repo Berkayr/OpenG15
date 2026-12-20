@@ -25,6 +25,15 @@
 //!   `apps` (comma-separated escaped process names; empty = no apps, `-` = unavailable),
 //!   and `partial=0|1` (some apps omitted). Values `-` mean unavailable.
 //!   Commas in names are %2C, a literal `-` is %2D. Reply including LF ≤ MAX_REPLY_BYTES.
+//! - `history range=24h|7d|30d` → `ok history range=24h end=UNIX cooling=- power=- rpm=- points=...`.
+//!   The range ends at the Unix second `end`; 240 equal-width buckets, numbered 0–239.
+//!   Nonempty buckets are separated by |, with comma-separated fields: index,
+//!   CPU min/avg/max °C, GPU min/avg/max °C, GPU asleep percentage of samples,
+//!   average CPU package power (0.1 W), average maximum fan rpm. Missing values
+//!   use "-", absent buckets are gaps. Cooling is "-" (insufficient data), 0
+//!   (normal), or the estimated temperature rise in °C at equal power.
+//!   Header power (0.1 W) and rpm are averages over all available samples in the range.
+//!   Reply including LF ≤ MAX_REPLY_BYTES. This request is read-only.
 //! - `info` → `ok info` with battery, power and keyboard readings; "-" means unknown.
 //! - `charge start=N stop=N` or `charge mode=standard`; `power preset=silent|balanced|max`.
 //! - `kbd level=0|1|2`; `kbd-timeout ac=V batt=V`; `fnlock on|off`; `gmode on|off`.
@@ -48,7 +57,9 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 pub mod gpu;
+pub mod history;
 pub use gpu::{GpuReadings, GpuState};
+pub use history::{HistoryPoint, HistoryRange, HistoryReply};
 
 /// Default socket path. The service creates it; anyone on the machine may
 /// change the fan mode, like `power-profiles-daemon` allows.
@@ -125,6 +136,7 @@ impl Live {
 pub enum Request {
     Get,
     Gpu,
+    History(HistoryRange),
     Feature(crate::features::Command),
     Modes,
     ModeSave {
@@ -160,6 +172,14 @@ impl Request {
         match words.next() {
             Some("get") if words.next().is_none() => Ok(Self::Get),
             Some("gpu") if words.next().is_none() => Ok(Self::Gpu),
+            Some("history") => match (words.next(), words.next()) {
+                (Some(range), None) => Ok(Self::History(HistoryRange::parse(
+                    range
+                        .strip_prefix("range=")
+                        .ok_or("missing history range")?,
+                )?)),
+                _ => Err("invalid history request".into()),
+            },
             Some("set") => {
                 let (mut mode, mut steady, mut predictive, mut auto) = (None, None, None, None);
                 for w in words {
@@ -272,6 +292,7 @@ impl fmt::Display for Request {
         match self {
             Self::Get => write!(f, "get"),
             Self::Gpu => write!(f, "gpu"),
+            Self::History(range) => write!(f, "history range={range}"),
             Self::Feature(command) => command.fmt(f),
             Self::Modes => write!(f, "modes"),
             Self::Rules => write!(f, "rules"),

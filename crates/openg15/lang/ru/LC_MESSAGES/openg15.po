@@ -699,3 +699,54 @@ msgstr "Без ограничения"
 
 msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
 msgstr "Тихий ограничивает частоту ЦП до 3000 МГц. Баланс восстанавливает исходные ограничения. Максимум снимает ограничения."
+
+msgid "History"
+msgstr "История"
+
+msgid "Recorded every minute"
+msgstr "Запись каждую минуту"
+
+msgid "24 h"
+msgstr "24 ч"
+
+msgid "7 d"
+msgstr "7 дн."
+
+msgid "30 d"
+msgstr "30 дн."
+
+msgid "History unavailable"
+msgstr "История недоступна"
+
+msgid "No history in this range"
+msgstr "Нет данных за этот период"
+
+msgid "24 h ago"
+msgstr "24 ч назад"
+
+msgid "7 d ago"
+msgstr "7 дн. назад"
+
+msgid "30 d ago"
+msgstr "30 дн. назад"
+
+msgid "● CPU"
+msgstr "● ЦП"
+
+msgid "● GPU"
+msgstr "● ГП"
+
+msgid "Average and min–max"
+msgstr "Среднее и мин–макс"
+
+msgid "Range average · CPU {0} W · Fan {1} rpm"
+msgstr "Среднее за период · ЦП {0} Вт · Вентилятор {1} об/мин"
+
+msgid "Not enough data yet (needs about an hour of heavy use)"
+msgstr "Пока недостаточно данных (нужен примерно час высокой нагрузки)"
+
+msgid "Cooling: normal"
+msgstr "Охлаждение: нормальное"
+
+msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
+msgstr "Охлаждение ухудшается: +{0} °C при той же мощности по сравнению с первыми двумя неделями — очистите вентиляторы или замените термопасту"

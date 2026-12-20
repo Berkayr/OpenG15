@@ -699,3 +699,54 @@ msgstr "Onbeperkt"
 
 msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
 msgstr "Stil begrenst de CPU tot 3000 MHz. Gebalanceerd herstelt de oorspronkelijke limieten. Maximaal heft de limieten op."
+
+msgid "History"
+msgstr "Geschiedenis"
+
+msgid "Recorded every minute"
+msgstr "Elke minuut vastgelegd"
+
+msgid "24 h"
+msgstr "24 u"
+
+msgid "7 d"
+msgstr "7 d"
+
+msgid "30 d"
+msgstr "30 d"
+
+msgid "History unavailable"
+msgstr "Geschiedenis niet beschikbaar"
+
+msgid "No history in this range"
+msgstr "Geen gegevens in deze periode"
+
+msgid "24 h ago"
+msgstr "24 u geleden"
+
+msgid "7 d ago"
+msgstr "7 d geleden"
+
+msgid "30 d ago"
+msgstr "30 d geleden"
+
+msgid "● CPU"
+msgstr "● CPU"
+
+msgid "● GPU"
+msgstr "● GPU"
+
+msgid "Average and min–max"
+msgstr "Gemiddelde en min–max"
+
+msgid "Range average · CPU {0} W · Fan {1} rpm"
+msgstr "Gemiddelde over periode · CPU {0} W · Ventilator {1} rpm"
+
+msgid "Not enough data yet (needs about an hour of heavy use)"
+msgstr "Nog onvoldoende gegevens (ongeveer een uur intensief gebruik nodig)"
+
+msgid "Cooling: normal"
+msgstr "Koeling: normaal"
+
+msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
+msgstr "De koeling verslechtert: +{0} °C bij hetzelfde vermogen vergeleken met de eerste twee weken — maak de ventilatoren schoon of vervang de koelpasta"

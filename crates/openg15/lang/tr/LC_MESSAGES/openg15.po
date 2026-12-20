@@ -702,3 +702,54 @@ msgstr "Sınırsız"
 
 msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
 msgstr "Sessiz, CPU’yu 3000 MHz ile sınırlar. Dengeli, özgün sınırları geri yükler. Maksimum, sınırları kaldırır."
+
+msgid "History"
+msgstr "Geçmiş"
+
+msgid "Recorded every minute"
+msgstr "Her dakika kaydedilir"
+
+msgid "24 h"
+msgstr "24 sa"
+
+msgid "7 d"
+msgstr "7 gün"
+
+msgid "30 d"
+msgstr "30 gün"
+
+msgid "History unavailable"
+msgstr "Geçmiş kullanılamıyor"
+
+msgid "No history in this range"
+msgstr "Bu aralıkta geçmiş yok"
+
+msgid "24 h ago"
+msgstr "24 sa önce"
+
+msgid "7 d ago"
+msgstr "7 gün önce"
+
+msgid "30 d ago"
+msgstr "30 gün önce"
+
+msgid "● CPU"
+msgstr "● CPU"
+
+msgid "● GPU"
+msgstr "● GPU"
+
+msgid "Average and min–max"
+msgstr "Ortalama ve min–maks"
+
+msgid "Range average · CPU {0} W · Fan {1} rpm"
+msgstr "Aralık ortalaması · CPU {0} W · Fan {1} dev/dk"
+
+msgid "Not enough data yet (needs about an hour of heavy use)"
+msgstr "Henüz yeterli veri yok (yaklaşık bir saat yoğun kullanım gerekli)"
+
+msgid "Cooling: normal"
+msgstr "Soğutma normal"
+
+msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
+msgstr "Soğutma kötüleşiyor: ilk iki haftaya göre aynı güçte +{0} °C — fanları temizleyin veya termal macunu yenileyin"

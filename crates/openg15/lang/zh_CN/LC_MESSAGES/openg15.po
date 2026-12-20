@@ -699,3 +699,54 @@ msgstr "无限制"
 
 msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
 msgstr "静音模式将 CPU 限制在 3000 MHz。平衡模式恢复原有上限。最大模式取消上限。"
+
+msgid "History"
+msgstr "历史记录"
+
+msgid "Recorded every minute"
+msgstr "每分钟记录一次"
+
+msgid "24 h"
+msgstr "24 小时"
+
+msgid "7 d"
+msgstr "7 天"
+
+msgid "30 d"
+msgstr "30 天"
+
+msgid "History unavailable"
+msgstr "历史记录不可用"
+
+msgid "No history in this range"
+msgstr "此时段没有数据"
+
+msgid "24 h ago"
+msgstr "24 小时前"
+
+msgid "7 d ago"
+msgstr "7 天前"
+
+msgid "30 d ago"
+msgstr "30 天前"
+
+msgid "● CPU"
+msgstr "● CPU"
+
+msgid "● GPU"
+msgstr "● GPU"
+
+msgid "Average and min–max"
+msgstr "平均值与最小–最大值"
+
+msgid "Range average · CPU {0} W · Fan {1} rpm"
+msgstr "时段平均值 · CPU {0} W · 风扇 {1} rpm"
+
+msgid "Not enough data yet (needs about an hour of heavy use)"
+msgstr "数据尚不足（需要约一小时的高负载使用）"
+
+msgid "Cooling: normal"
+msgstr "散热：正常"
+
+msgid "Cooling is getting worse: +{0} °C at the same power compared with the first two weeks — clean the fans or renew the thermal paste"
+msgstr "散热性能正在下降：与最初两周相比，相同功率下温度升高 {0} °C — 请清洁风扇或更换导热硅脂"
