@@ -1,27 +1,17 @@
+#[cfg(not(windows))]
 use std::fs;
-use std::io::ErrorKind;
+#[cfg(not(windows))]
 use std::path::Path;
 use std::time::Duration;
 
-use openg15_core::rules::{self, ProcInfo, Rule};
+#[cfg(windows)]
+pub use openg15_core::processes_windows::{on_ac, scan_processes};
+#[cfg(all(test, not(windows)))]
+use openg15_core::rules;
+#[cfg(not(windows))]
+use openg15_core::rules::ProcInfo;
 
-pub fn load_rules(path: &Path) -> Vec<Rule> {
-    match fs::read_to_string(path) {
-        Ok(text) => {
-            let (rules, errors) = rules::parse_rules(&text);
-            for error in errors {
-                eprintln!("openg15d: {}: {error}", path.display());
-            }
-            rules
-        }
-        Err(e) if e.kind() == ErrorKind::NotFound => rules::default_rules(),
-        Err(e) => {
-            eprintln!("openg15d: {}: {e}", path.display());
-            Vec::new()
-        }
-    }
-}
-
+#[cfg(not(windows))]
 pub fn scan_processes(root: &Path) -> Vec<ProcInfo> {
     let mut procs = Vec::new();
     let Ok(entries) = fs::read_dir(root.join("proc")) else {
@@ -55,6 +45,7 @@ pub fn scan_processes(root: &Path) -> Vec<ProcInfo> {
     procs
 }
 
+#[cfg(not(windows))]
 pub fn on_ac(root: &Path) -> Option<bool> {
     let entries = fs::read_dir(root.join("sys/class/power_supply")).ok()?;
     let mut offline = false;
@@ -106,11 +97,15 @@ impl Selection {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(windows))]
     use std::path::PathBuf;
+    #[cfg(not(windows))]
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    #[cfg(not(windows))]
     struct FakeRoot(PathBuf);
 
+    #[cfg(not(windows))]
     impl FakeRoot {
         fn new() -> Self {
             let n = SystemTime::now()
@@ -130,12 +125,14 @@ mod tests {
         }
     }
 
+    #[cfg(not(windows))]
     impl Drop for FakeRoot {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn fake_proc_and_power_decide_active_and_why() {
         let root = FakeRoot::new();
@@ -166,17 +163,6 @@ mod tests {
         assert_eq!(on_ac(&root.0), None);
         fs::remove_dir_all(root.0.join("sys/class/power_supply/AC2")).unwrap();
         assert_eq!(on_ac(&root.0), None);
-    }
-
-    #[test]
-    fn custom_rules_replace_defaults_even_if_empty() {
-        let root = FakeRoot::new();
-        let path = root.0.join("rules");
-        assert_eq!(load_rules(&path), rules::default_rules());
-        root.write("rules", "bad\neditor = quiet\n");
-        assert_eq!(load_rules(&path), rules::parse_rules("editor = quiet").0);
-        root.write("rules", "# empty\n");
-        assert!(load_rules(&path).is_empty());
     }
 
     #[test]

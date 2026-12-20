@@ -19,7 +19,7 @@ pub struct ProcInfo {
 }
 
 pub fn default_rules() -> Vec<Rule> {
-    let mut rules = ["blender", "freecad", "resolve", "kdenlive", "obs"]
+    let mut rules = ["blender", "freecad", "resolve", "kdenlive", "obs", "obs64"]
         .into_iter()
         .map(|name| Rule {
             kind: RuleKind::Process(name.into()),
@@ -39,42 +39,108 @@ pub fn default_rules() -> Vec<Rule> {
     rules
 }
 
-pub fn parse_rules(text: &str) -> (Vec<Rule>, Vec<String>) {
-    let mut rules = Vec::new();
-    let mut errors = Vec::new();
-    for (index, line) in text.lines().enumerate() {
-        let line = line.split('#').next().unwrap_or_default().trim();
-        if line.is_empty() {
-            continue;
-        }
-        match parse_rule(line) {
-            Ok(rule) => rules.push(rule),
-            Err(error) => errors.push(format!("line {}: {error}", index + 1)),
-        }
-    }
-    (rules, errors)
+pub const BUILTIN_NAMES: [&str; 5] = ["quiet", "balanced", "gaming", "render", "battery"];
+
+pub fn builtin_id(name: &str) -> Option<u8> {
+    BUILTIN_NAMES
+        .iter()
+        .position(|&n| n == name)
+        .map(|i| i as u8)
 }
 
-fn parse_rule(line: &str) -> Result<Rule, String> {
-    let (name, mode) = line.split_once('=').ok_or("missing '='")?;
-    let name = name.trim();
-    if name.is_empty() {
-        return Err("empty process name".into());
+pub fn validate_app(name: &str) -> Result<(), String> {
+    if name.is_empty()
+        || name.len() > 32
+        || !name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"._+-".contains(&c))
+    {
+        return Err("invalid process name".into());
     }
-    let mode = match mode.trim() {
-        "quiet" => 0,
-        "balanced" => 1,
-        "gaming" => 2,
-        "render" => 3,
-        "battery" => 4,
-        word => return Err(format!("unknown mode {word:?}")),
-    };
-    let kind = if name.eq_ignore_ascii_case("steam-game") {
+    Ok(())
+}
+
+pub fn app_kind(name: &str) -> RuleKind {
+    if name.eq_ignore_ascii_case("steam-game") {
         RuleKind::SteamGame
     } else {
         RuleKind::Process(name.into())
-    };
-    Ok(Rule { kind, mode })
+    }
+}
+
+impl Rule {
+    pub fn app(&self) -> &str {
+        match &self.kind {
+            RuleKind::Process(name) => name,
+            RuleKind::SteamGame => "steam-game",
+        }
+    }
+}
+
+pub fn parse_rules(text: &str) -> (Vec<Rule>, Vec<String>) {
+    let (rules, _, errors) = parse_file(text, &Default::default());
+    (rules, errors)
+}
+
+pub fn parse_file(text: &str, modes: &crate::ipc::CustomModes) -> (Vec<Rule>, bool, Vec<String>) {
+    let mut rules = Vec::new();
+    let mut errors = Vec::new();
+    let mut battery = true;
+    for (index, line) in text.lines().enumerate() {
+        let line = line.split('#').next().unwrap_or_default().trim_ascii();
+        if line.is_empty() {
+            continue;
+        }
+        let result = (|| {
+            let (app, mode) = line.split_once('=').ok_or("missing '='")?;
+            let (app, mode) = (app.trim(), mode.trim_ascii());
+            if app == "@battery" {
+                battery = match mode {
+                    "on" => true,
+                    "off" => false,
+                    _ => return Err("invalid battery flag".into()),
+                };
+                return Ok(());
+            }
+            validate_app(app)?;
+            let id = builtin_id(mode)
+                .or_else(|| {
+                    let name = crate::ipc::decode(mode.strip_prefix("custom:")?).ok()?;
+                    modes
+                        .iter()
+                        .find(|(_, m)| m.name == name)
+                        .map(|(&id, _)| id)
+                })
+                .ok_or_else(|| format!("unknown mode {mode:?}"))?;
+            if rules.len() >= 64 {
+                return Err("rule limit reached".into());
+            }
+            rules.push(Rule {
+                kind: app_kind(app),
+                mode: id,
+            });
+            Ok::<_, String>(())
+        })();
+        if let Err(error) = result {
+            errors.push(format!("line {}: {error}", index + 1));
+        }
+    }
+    (rules, battery, errors)
+}
+
+pub fn save_file(rules: &[Rule], battery: bool, modes: &crate::ipc::CustomModes) -> String {
+    let mut text = format!("@battery = {}\n", if battery { "on" } else { "off" });
+    for rule in rules {
+        let mode = if let Some(name) = BUILTIN_NAMES.get(rule.mode as usize) {
+            name.to_string()
+        } else if let Some(mode) = modes.get(&rule.mode) {
+            format!("custom:{}", crate::ipc::encode(&mode.name))
+        } else {
+            continue;
+        };
+        text.push_str(&format!("{} = {mode}\n", rule.app()));
+    }
+    text
 }
 
 pub fn decide(
@@ -91,7 +157,10 @@ pub fn decide(
         match &rule.kind {
             RuleKind::Process(name) => {
                 // Linux comm is limited to 15 characters for ordinary process names.
+                #[cfg(not(windows))]
                 let truncated: String = name.chars().take(15).collect();
+                #[cfg(windows)]
+                let truncated = name.clone();
                 if procs.iter().any(|p| {
                     p.comm.eq_ignore_ascii_case(name) || p.comm.eq_ignore_ascii_case(&truncated)
                 }) {
@@ -122,10 +191,20 @@ mod tests {
     }
 
     #[test]
+    fn process_name_character_and_length_limits() {
+        for name in ["steam-game", "A1._+-", &"a".repeat(32)] {
+            assert!(validate_app(name).is_ok());
+        }
+        for name in ["", "../etc", "with space", "é", "a\\b", &"a".repeat(33)] {
+            assert!(validate_app(name).is_err());
+        }
+    }
+
+    #[test]
     fn defaults_match_each_application() {
         let rules = default_rules();
-        assert_eq!(rules.len(), 7);
-        for name in ["blender", "freecad", "resolve", "kdenlive", "obs"] {
+        assert_eq!(rules.len(), 8);
+        for name in ["blender", "freecad", "resolve", "kdenlive", "obs", "obs64"] {
             assert_eq!(
                 decide(1, true, &rules, &[process(name)], Some(true)),
                 (3, format!("app:{name}"))
@@ -140,7 +219,11 @@ mod tests {
     #[test]
     fn process_matches_case_and_truncation() {
         let (rules, _) = parse_rules("LongProcessName123 = render");
-        for name in ["longprocessname", "LONGPROCESSNAME123"] {
+        #[cfg(not(windows))]
+        let names = ["longprocessname", "LONGPROCESSNAME123"];
+        #[cfg(windows)]
+        let names = ["LONGPROCESSNAME123"];
+        for name in names {
             assert_eq!(
                 decide(1, true, &rules, &[process(name)], None),
                 (3, "app:LongProcessName123".into())

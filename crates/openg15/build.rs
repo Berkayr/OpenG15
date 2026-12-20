@@ -1,4 +1,8 @@
+#[path = "../windows-icon.rs"]
+mod windows_icon;
+
 fn main() {
+    windows_icon::compile();
     slint_build::compile_with_config(
         "ui/app.slint",
         slint_build::CompilerConfiguration::new()

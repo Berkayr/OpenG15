@@ -276,3 +276,291 @@ msgstr "● İşlemci {0}"
 
 msgid "● GPU {0}"
 msgstr "● Ekran kartı {0}"
+
+msgid "Add app"
+msgstr "Uygulama ekle"
+
+msgid "Add point"
+msgstr "Nokta ekle"
+
+msgid "App rules"
+msgstr "Uygulama kuralları"
+
+msgid "Automatic switching is off. Turn on Smart to use these rules."
+msgstr "Otomatik geçiş kapalı. Bu kuralları kullanmak için Akıllı modu aç."
+
+msgid "Cancel"
+msgstr "İptal"
+
+msgid "Choose a running app"
+msgstr "Çalışan bir uygulama seç"
+
+msgid "Could not change rule. Check the process name and service."
+msgstr "Kural değiştirilemedi. İşlem adını ve hizmeti kontrol et."
+
+msgid "Could not save mode. Check the name, curve and service."
+msgstr "Mod kaydedilemedi. Adı, eğriyi ve hizmeti kontrol et."
+
+msgid "Delete"
+msgstr "Sil"
+
+msgid "Drag the points to change temperature and fan power."
+msgstr "Sıcaklığı ve fan gücünü değiştirmek için noktaları sürükle."
+
+msgid "Duplicate"
+msgstr "Çoğalt"
+
+msgid "Edit"
+msgstr "Düzenle"
+
+msgid "Edit fan mode"
+msgstr "Fan modunu düzenle"
+
+msgid "Full speed at 95 °C for safety"
+msgstr "Güvenlik için 95 °C'de tam hız"
+
+msgid "Icon"
+msgstr "Simge"
+
+msgid "Manual: stays on {0}"
+msgstr "Manuel: {0} modunda kalır"
+
+msgid "Mode name"
+msgstr "Mod adı"
+
+msgid "Name (1–24 characters)"
+msgstr "Ad (1–24 karakter)"
+
+msgid "New mode"
+msgstr "Yeni mod"
+
+msgid "None"
+msgstr "Yok"
+
+msgid "Process name"
+msgstr "İşlem adı"
+
+msgid "Remove point"
+msgstr "Noktayı kaldır"
+
+msgid "Save"
+msgstr "Kaydet"
+
+msgid "Smart: switches modes for your apps and on battery"
+msgstr "Akıllı: uygulamalara ve pil kullanımına göre mod değiştirir"
+
+msgid "Switch to Battery when unplugged"
+msgstr "Fiş çekildiğinde Pil moduna geç"
+
+msgid "Turn on Smart"
+msgstr "Akıllı modu aç"
+
+msgid "AC connected"
+msgstr "Adaptör bağlı"
+
+msgid "Allows up to 115 W sustained CPU power, within firmware limits."
+msgstr "Ürün yazılımı sınırları içinde 115 W'a kadar sürekli CPU gücü sağlar."
+
+msgid "Apply charge limit"
+msgstr "Şarj sınırını uygula"
+
+msgid "Backlight timeout"
+msgstr "Aydınlatma zaman aşımı"
+
+msgid "Balanced (75–80%)"
+msgstr "Dengeli (%75–80)"
+
+msgid "Battery capacity has declined"
+msgstr "Pil kapasitesi azaldı"
+
+msgid "Battery health"
+msgstr "Pil sağlığı"
+
+msgid "Battery health is good"
+msgstr "Pil sağlığı iyi"
+
+msgid "Battery health is unavailable"
+msgstr "Pil sağlığı bilgisi yok"
+
+msgid "Battery information is unavailable on this machine."
+msgstr "Bu cihazda pil bilgisi mevcut değil."
+
+msgid "Brightness"
+msgstr "Parlaklık"
+
+msgid "CPU power controls are unavailable on this machine."
+msgstr "Bu cihazda CPU güç denetimleri mevcut değil."
+
+msgid "Charge"
+msgstr "Şarj"
+
+msgid "Charge cycles"
+msgstr "Şarj döngüleri"
+
+msgid "Charge limit"
+msgstr "Şarj sınırı"
+
+msgid "Charging"
+msgstr "Şarj oluyor"
+
+msgid "Could not change hardware settings."
+msgstr "Donanım ayarları değiştirilemedi."
+
+msgid "Custom charge limit"
+msgstr "Özel şarj sınırı"
+
+msgid "Discharging"
+msgstr "Pil kullanılıyor"
+
+msgid "Fn Lock"
+msgstr "Fn kilidi"
+
+msgid "Full"
+msgstr "Dolu"
+
+msgid "Full charge (100%)"
+msgstr "Tam şarj (%100)"
+
+msgid "Full charge enabled"
+msgstr "Tam şarj etkin"
+
+msgid "Function keys"
+msgstr "İşlev tuşları"
+
+msgid "G-Mode"
+msgstr "G-Modu"
+
+msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
+msgstr "Fanlar %100 hızda çalışırken Oyun modu. Önceki moda dönmek için kapat."
+
+msgid "Health"
+msgstr "Sağlık"
+
+msgid "High"
+msgstr "Yüksek"
+
+msgid "Keyboard controls are unavailable on this machine."
+msgstr "Bu cihazda klavye denetimleri mevcut değil."
+
+msgid "Keyboard lights"
+msgstr "Klavye aydınlatması"
+
+msgid "Limits sustained CPU power to 55 W for quieter operation."
+msgstr "Daha sessiz çalışma için sürekli CPU gücünü 55 W ile sınırlar."
+
+msgid "Live temperatures and fans"
+msgstr "Anlık sıcaklıklar ve fanlar"
+
+msgid "Low"
+msgstr "Düşük"
+
+msgid "Max"
+msgstr "Maksimum"
+
+msgid "Not charging"
+msgstr "Şarj olmuyor"
+
+msgid "Off"
+msgstr "Kapalı"
+
+msgid "On AC power"
+msgstr "Adaptörle çalışırken"
+
+msgid "PL1"
+msgstr "PL1"
+
+msgid "PL2"
+msgstr "PL2"
+
+msgid "Package power"
+msgstr "İşlemci paket gücü"
+
+msgid "Performance"
+msgstr "Performans"
+
+msgid "Plugged in most of the time (50–60%)"
+msgstr "Çoğunlukla prize bağlı (%50–60)"
+
+msgid "Restart required to apply firmware settings."
+msgstr "Ürün yazılımı ayarlarını uygulamak için yeniden başlat."
+
+msgid "Start at {0}%"
+msgstr "%{0} seviyesinde başlat"
+
+msgid "Stop at {0}%"
+msgstr "%{0} seviyesinde durdur"
+
+msgid "Switch the function keys between F1–F12 and media controls."
+msgstr "İşlev tuşlarını F1–F12 ve medya denetimleri arasında değiştirir."
+
+msgid "This model has a single white lighting zone."
+msgstr "Bu modelde tek bir beyaz aydınlatma bölgesi bulunur."
+
+msgid "Turn off G-Mode"
+msgstr "G-Modunu kapat"
+
+msgid "Turn on G-Mode"
+msgstr "G-Modunu aç"
+
+msgid "Unknown"
+msgstr "Bilinmiyor"
+
+msgid "Uses the firmware's original sustained CPU power limit."
+msgstr "Ürün yazılımının özgün sürekli CPU güç sınırını kullanır."
+
+msgid "Plugged in (50–60%)"
+msgstr "Prize takılı (50–60%)"
+
+msgid "Keep running in the tray"
+msgstr "Sistem tepsisinde çalışmaya devam et"
+
+msgid "Start with the system"
+msgstr "Sistemle birlikte başlat"
+
+msgid "Could not change startup settings."
+msgstr "Başlangıç ayarları değiştirilemedi."
+
+msgid "OpenG15 · {0} · CPU {1} °C"
+msgstr "OpenG15 · {0} · CPU {1} °C"
+
+msgid "Open OpenG15"
+msgstr "OpenG15’i aç"
+
+msgid "Quit"
+msgstr "Çık"
+
+msgid "Français"
+msgstr "Français"
+
+msgid "Italiano"
+msgstr "Italiano"
+
+msgid "Português (Brasil)"
+msgstr "Português (Brasil)"
+
+msgid "Русский"
+msgstr "Русский"
+
+msgid "Українська"
+msgstr "Українська"
+
+msgid "日本語"
+msgstr "日本語"
+
+msgid "简体中文"
+msgstr "简体中文"
+
+msgid "한국어"
+msgstr "한국어"
+
+msgid "Nederlands"
+msgstr "Nederlands"
+
+msgid "Čeština"
+msgstr "Čeština"
+
+msgid "CPU power is managed by thermald on this system."
+msgstr "Bu sistemde CPU gücü thermald tarafından yönetiliyor."
+
+msgid "CPU power is managed by the laptop firmware on this system."
+msgstr "Bu sistemde CPU gücü dizüstü bilgisayarın donanım yazılımı tarafından yönetiliyor."

@@ -1,12 +1,26 @@
 use std::path::{Path, PathBuf};
 
-pub const LANGUAGES: [&str; 6] = ["auto", "en", "tr", "de", "es", "pl"];
+pub const LANGUAGES: [&str; 16] = [
+    "auto", "en", "tr", "de", "es", "pl", "fr", "it", "pt_BR", "ru", "uk", "ja", "zh_CN", "ko",
+    "nl", "cs",
+];
 pub const THEMES: [&str; 3] = ["system", "light", "dark"];
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Preferences {
     pub language: usize,
     pub theme: usize,
+    pub keep_in_tray: bool,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            language: 0,
+            theme: 0,
+            keep_in_tray: true,
+        }
+    }
 }
 
 impl Preferences {
@@ -17,6 +31,7 @@ impl Preferences {
                 match key.trim() {
                     "lang" => prefs.language = index(&LANGUAGES, value.trim()).unwrap_or(0),
                     "theme" => prefs.theme = index(&THEMES, value.trim()).unwrap_or(0),
+                    "tray" => prefs.keep_in_tray = value.trim() != "false",
                     _ => {}
                 }
             }
@@ -36,8 +51,8 @@ impl Preferences {
         std::fs::write(
             &tmp,
             format!(
-                "lang={}\ntheme={}\n",
-                LANGUAGES[self.language], THEMES[self.theme]
+                "lang={}\ntheme={}\ntray={}\n",
+                LANGUAGES[self.language], THEMES[self.theme], self.keep_in_tray
             ),
         )?;
         std::fs::rename(tmp, path)
@@ -47,6 +62,11 @@ impl Preferences {
         if self.language == 0 {
             let env = ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]
                 .map(|name| std::env::var(name).unwrap_or_default());
+            #[cfg(windows)]
+            let env = {
+                let [language, all, messages, lang] = env;
+                [language, all, messages, lang, windows_locale()]
+            };
             detect_language(env.iter().map(String::as_str))
         } else {
             LANGUAGES[self.language]
@@ -58,6 +78,7 @@ pub fn index(values: &[&str], value: &str) -> Option<usize> {
     values.iter().position(|v| *v == value)
 }
 
+#[cfg(not(windows))]
 pub fn config_path() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME")
         .filter(|p| !p.is_empty())
@@ -65,6 +86,26 @@ pub fn config_path() -> Option<PathBuf> {
         .filter(|p| p.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))
         .map(|p| p.join("openg15/ui.conf"))
+}
+
+#[cfg(windows)]
+pub fn config_path() -> Option<PathBuf> {
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .map(|p| p.join("OpenG15/ui.conf"))
+}
+
+#[cfg(windows)]
+fn windows_locale() -> String {
+    use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+    let mut name = [0u16; 85]; // LOCALE_NAME_MAX_LENGTH
+    // SAFETY: name is a writable UTF-16 buffer of the supplied length.
+    let len = unsafe { GetUserDefaultLocaleName(name.as_mut_ptr(), name.len() as i32) };
+    if len > 0 {
+        String::from_utf16_lossy(&name[..len as usize - 1])
+    } else {
+        String::new()
+    }
 }
 
 fn detect_language<'a>(values: impl IntoIterator<Item = &'a str>) -> &'static str {
@@ -75,6 +116,12 @@ fn detect_language<'a>(values: impl IntoIterator<Item = &'a str>) -> &'static st
                 .split(['_', '-', '.', '@'])
                 .next()
                 .unwrap_or("");
+            if base.eq_ignore_ascii_case("pt") {
+                return "pt_BR";
+            }
+            if base.eq_ignore_ascii_case("zh") {
+                return "zh_CN";
+            }
             if let Some(code) = LANGUAGES[1..]
                 .iter()
                 .find(|code| base.eq_ignore_ascii_case(code))
@@ -88,10 +135,10 @@ fn detect_language<'a>(values: impl IntoIterator<Item = &'a str>) -> &'static st
 
 pub fn format_rpm(rpm: i32, lang: &str) -> String {
     let digits = rpm.max(0).to_string();
-    // Polish groups digits with a (non-breaking) space, the others used here with a dot.
     let separator = match lang {
-        "en" => ',',
-        "pl" => '\u{a0}',
+        "en" | "ja" | "zh_CN" | "ko" => ',',
+        "pl" | "ru" | "uk" | "cs" => '\u{a0}',
+        "fr" => '\u{202f}',
         _ => '.',
     };
     let mut result = String::new();
@@ -110,12 +157,29 @@ mod tests {
 
     #[test]
     fn locale_order_and_fallback() {
-        assert_eq!(detect_language(["fr:tr_TR.UTF-8:de", "pl"]), "tr");
-        assert_eq!(detect_language(["fr", "de-DE", "es"]), "de");
+        assert_eq!(detect_language(["xx:tr_TR.UTF-8:de", "pl"]), "tr");
+        assert_eq!(detect_language(["xx", "de-DE", "es"]), "de");
         assert_eq!(detect_language(["", "C", "es_ES@euro", "pl"]), "es");
         assert_eq!(detect_language(["", "", "", "pl_PL.UTF-8"]), "pl");
-        assert_eq!(detect_language(["C.UTF-8", "fr"]), "en");
+        assert_eq!(detect_language(["C.UTF-8", "xx"]), "en");
         assert_eq!(detect_language(["EN_US"]), "en");
+        for (locale, expected) in [
+            ("fr_FR", "fr"),
+            ("it-IT", "it"),
+            ("pt-BR", "pt_BR"),
+            ("pt_BR.UTF-8", "pt_BR"),
+            ("ru_RU", "ru"),
+            ("uk_UA", "uk"),
+            ("ja_JP", "ja"),
+            ("zh_CN", "zh_CN"),
+            ("zh-CN", "zh_CN"),
+            ("zh_Hans", "zh_CN"),
+            ("ko_KR", "ko"),
+            ("nl_NL", "nl"),
+            ("cs_CZ", "cs"),
+        ] {
+            assert_eq!(detect_language([locale]), expected);
+        }
     }
 
     #[test]
@@ -123,12 +187,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("openg15-config-test-{}", std::process::id()));
         let path = dir.join("ui.conf");
         assert_eq!(Preferences::load(&path), Preferences::default());
-        let prefs = Preferences::parse("junk\nlang=tr\ntheme=dark\nunknown=x\n");
+        let prefs = Preferences::parse("junk\nlang=tr\ntheme=dark\ntray=false\nunknown=x\n");
         assert_eq!(
             prefs,
             Preferences {
                 language: 2,
-                theme: 2
+                theme: 2,
+                keep_in_tray: false,
             }
         );
         prefs.save(&path).unwrap();
@@ -148,6 +213,9 @@ mod tests {
             assert_eq!(format_rpm(2140, lang), "2.140");
         }
         assert_eq!(format_rpm(2140, "pl"), "2\u{a0}140");
+        assert_eq!(format_rpm(2140, "ru"), "2\u{a0}140");
+        assert_eq!(format_rpm(2140, "fr"), "2\u{202f}140");
+        assert_eq!(format_rpm(2140, "ja"), "2,140");
         assert_eq!(format_rpm(0, "en"), "0");
         assert_eq!(format_rpm(999, "en"), "999");
     }

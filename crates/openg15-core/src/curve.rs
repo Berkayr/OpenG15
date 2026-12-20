@@ -224,3 +224,97 @@ mod tests {
         );
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CustomMode {
+    pub name: String,
+    pub icon: String,
+    pub points: Vec<(u8, u8)>,
+}
+
+impl CustomMode {
+    pub fn validate(&self) -> Result<(), String> {
+        if !(1..=24).contains(&self.name.chars().count())
+            || self
+                .name
+                .chars()
+                .any(|c| c.is_control() || matches!(c, '=' | '\u{2028}' | '\u{2029}'))
+        {
+            return Err("invalid mode name".into());
+        }
+        if !self.icon.is_empty() && !valid_emoji(&self.icon) {
+            return Err("invalid mode icon".into());
+        }
+        if !(2..=8).contains(&self.points.len())
+            || self
+                .points
+                .iter()
+                .any(|&(t, b)| !(30..=100).contains(&t) || b > 100)
+            || self
+                .points
+                .windows(2)
+                .any(|p| p[0].0 >= p[1].0 || p[0].1 > p[1].1)
+        {
+            return Err("invalid curve points".into());
+        }
+        Ok(())
+    }
+
+    pub fn curve(&self) -> Result<FanCurve, String> {
+        self.validate()?;
+        FanCurve::new(
+            &self
+                .points
+                .iter()
+                .map(|&(t, b)| (f32::from(t), b))
+                .collect::<Vec<_>>(),
+        )
+        .map_err(|e| format!("{e:?}"))
+    }
+
+    pub fn config(&self) -> Result<crate::ControllerConfig, String> {
+        let curve = self.curve()?;
+        let enter = f32::from(self.points[0].0);
+        Ok(crate::ControllerConfig {
+            curve,
+            enter_c: enter,
+            exit_c: (enter - 10.0).max(0.0),
+            ..Default::default()
+        })
+    }
+}
+
+fn valid_emoji(icon: &str) -> bool {
+    use icu_properties::{
+        CodePointSetData, EmojiSetData,
+        props::{BasicEmoji, Emoji, EmojiModifier, EmojiModifierBase, RegionalIndicator},
+    };
+    use unicode_segmentation::UnicodeSegmentation;
+    if icon.len() > 16 || icon.graphemes(true).count() != 1 {
+        return false;
+    }
+    let basic = EmojiSetData::new::<BasicEmoji>();
+    let emoji = CodePointSetData::new::<Emoji>();
+    let modifier = CodePointSetData::new::<EmojiModifier>();
+    let base = CodePointSetData::new::<EmojiModifierBase>();
+    let regional = CodePointSetData::new::<RegionalIndicator>();
+    icon.split('\u{200d}').all(|part| {
+        if basic.contains_str(part) {
+            return true;
+        }
+        let chars = part.chars().collect::<Vec<_>>();
+        let key = |c: char| c.is_ascii_digit() || matches!(c, '#' | '*');
+        match chars.as_slice() {
+            [c] => emoji.contains(*c) && !key(*c) && !regional.contains(*c),
+            [a, b] => {
+                (base.contains(*a) && modifier.contains(*b))
+                    || (regional.contains(*a) && regional.contains(*b))
+                    || (key(*a) && *b == '\u{20e3}')
+            }
+            [a, '\u{fe0f}', b] => {
+                (base.contains(*a) && modifier.contains(*b)) || (key(*a) && *b == '\u{20e3}')
+            }
+            _ => false,
+        }
+    })
+}

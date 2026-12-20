@@ -8,3 +8,10 @@ rust-version.workspace = true
 
 [dependencies]
 openg15-core = { path = "../openg15-core" }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Ole", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_Threading", "Win32_System_Variant", "Win32_System_Wmi", "Win32_System_IO", "Win32_System_Console"] }
+windows-service = "0.8.1"
+
+[build-dependencies]
+embed-resource = "=3.0.12"

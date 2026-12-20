@@ -55,7 +55,7 @@ sudo sh packaging/linux/install.sh
 - **Safe by design.** Uses only the kernel's `alienware-wmi` interface. If the service stops or
   crashes, the firmware's own balanced profile is restored. 95 °C always means full speed.
 - **Light.** The service uses about 3 MB of RAM; the window opens only when you want it.
-- **Your language.** English, Türkçe, Deutsch, Español, Polski.
+- **Your language.** English, Türkçe, Deutsch, Español, Polski, Français, Italiano, Português (Brasil), Русский, Українська, 日本語, 简体中文, 한국어, Nederlands, Čeština. For Japanese, Chinese and Korean on Linux, install system fonts covering those languages (for example Noto Sans CJK).
 
 ## Rules
 
@@ -82,17 +82,31 @@ fan control files are root-only; it writes only the thermal profile, the fan boo
 settings file. The window runs as you and talks to the service through a local socket. Details in
 [SECURITY.md](SECURITY.md).
 
+## System tray
+
+Use the tray icon to reopen OpenG15, select a fan mode, toggle Smart or G-Mode, or quit.
+Closing the window keeps the UI in the tray by default. Change this in Settings using
+**Keep running in the tray**. **Start with the system** registers a per-user startup entry
+that launches OpenG15 with `--hidden`. On Linux the tray requires a desktop environment or
+extension supporting StatusNotifierItem. The background hardware service runs independently.
+
 ## Command line
 
 ```sh
 openg15d status                        # sensors, fans, profile (read-only)
 openg15d run --dry-run --seconds 60    # decide but do not write to the hardware
 openg15 --demo                         # UI with made-up readings
-openg15 --lang de                      # language for this run (en, tr, de, es, pl)
+openg15 --hidden                       # start in the system tray
+openg15 --lang de                      # language for this run (auto, en, tr, de, es, pl, fr, it, pt_BR, ru, uk, ja, zh_CN, ko, nl, cs)
 ```
 
 Settings file (`/var/lib/openg15/settings`), rules file format and the socket protocol are the
 public interface of 0.x; see [docs/fan-noise.md](docs/fan-noise.md) for how the curves were chosen.
+
+On Linux, CPU power presets are unavailable while thermald manages the limits. If the laptop
+firmware reverts a preset, OpenG15 disables power presets and records the result in
+`/var/lib/openg15/power-managed`. To allow a new probe, stop the OpenG15 service, delete that file,
+and start the service again. G-Mode remains available.
 
 ## FAQ
 

@@ -1,0 +1,563 @@
+msgid ""
+msgstr ""
+"Language: fr\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "AC connected"
+msgstr "Secteur branché"
+
+msgid "About"
+msgstr "À propos"
+
+msgid "Active"
+msgstr "Actif"
+
+msgid "Add app"
+msgstr "Ajouter une app"
+
+msgid "Add point"
+msgstr "Ajouter un point"
+
+msgid "Allows up to 115 W sustained CPU power, within firmware limits."
+msgstr "Autorise jusqu'à 115 W de puissance CPU continue, dans les limites du micrologiciel."
+
+msgid "Almost inaudible fan. Study, films, night."
+msgstr "Ventilateur quasi inaudible. Études, films, nuit."
+
+msgid "App rules"
+msgstr "Règles d'applications"
+
+msgid "Apply charge limit"
+msgstr "Appliquer la limite"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "Auto switch"
+msgstr "Bascule auto"
+
+msgid "Automatic switching is off. Turn on Smart to use these rules."
+msgstr "La bascule automatique est désactivée. Activez Intelligent pour utiliser ces règles."
+
+msgid "Backlight timeout"
+msgstr "Délai d'éclairage"
+
+msgid "Balanced"
+msgstr "Équilibré"
+
+msgid "Balanced (75–80%)"
+msgstr "Équilibré (75–80%)"
+
+msgid "Battery"
+msgstr "Batterie"
+
+msgid "Battery capacity has declined"
+msgstr "La capacité de la batterie a diminué"
+
+msgid "Battery health"
+msgstr "Santé de la batterie"
+
+msgid "Battery health is good"
+msgstr "La batterie est en bon état"
+
+msgid "Battery health is unavailable"
+msgstr "Santé de la batterie indisponible"
+
+msgid "Battery information is unavailable on this machine."
+msgstr "Les informations sur la batterie sont indisponibles sur cet appareil."
+
+msgid "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+msgstr "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+
+msgid "Brightness"
+msgstr "Luminosité"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "CPU and GPU temperatures"
+msgstr "Températures CPU et GPU"
+
+msgid "CPU power"
+msgstr "Puissance CPU"
+
+msgid "CPU power controls are unavailable on this machine."
+msgstr "Le contrôle de puissance CPU est indisponible sur cet appareil."
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Charge"
+msgstr "Charge"
+
+msgid "Charge cycles"
+msgstr "Cycles de charge"
+
+msgid "Charge limit"
+msgstr "Limite de charge"
+
+msgid "Charging"
+msgstr "En charge"
+
+msgid "Choose a running app"
+msgstr "Choisir une application en cours"
+
+msgid "Computer is cool; Dell's own settings control the fan"
+msgstr "Ordinateur frais ; Dell gère le ventilateur"
+
+msgid "Could not change hardware settings."
+msgstr "Impossible de modifier les paramètres matériels."
+
+msgid "Could not change rule. Check the process name and service."
+msgstr "Impossible de modifier la règle. Vérifiez le nom du processus et le service."
+
+msgid "Could not change startup settings."
+msgstr "Impossible de modifier les paramètres de démarrage."
+
+msgid "Could not save mode. Check the name, curve and service."
+msgstr "Impossible d'enregistrer le mode. Vérifiez le nom, la courbe et le service."
+
+msgid "Custom charge limit"
+msgstr "Limite de charge personnalisée"
+
+msgid "Dark"
+msgstr "Sombre"
+
+msgid "Default rules"
+msgstr "Règles par défaut"
+
+msgid "Delete"
+msgstr "Supprimer"
+
+msgid "Dell/Alienware driver not found; readings unavailable"
+msgstr "Pilote Dell/Alienware introuvable ; aucune mesure"
+
+msgid "Deutsch"
+msgstr "Deutsch"
+
+msgid "Discharging"
+msgstr "En décharge"
+
+msgid "Drag the points to change temperature and fan power."
+msgstr "Faites glisser les points pour modifier la température et la puissance du ventilateur."
+
+msgid "Duplicate"
+msgstr "Dupliquer"
+
+msgid "Edit"
+msgstr "Modifier"
+
+msgid "Edit /etc/openg15/rules to change them."
+msgstr "Modifiez /etc/openg15/rules pour les changer."
+
+msgid "Edit fan mode"
+msgstr "Modifier le mode ventilateur"
+
+msgid "English"
+msgstr "English"
+
+msgid "Español"
+msgstr "Español"
+
+msgid "Everyday use. Balanced heat and noise."
+msgstr "Usage quotidien. Équilibre entre chaleur et bruit."
+
+msgid "Fan"
+msgstr "Ventilateur"
+
+msgid "Fan behaviour"
+msgstr "Comportement du ventilateur"
+
+msgid "Fan curve · {0}"
+msgstr "Courbe de ventilation · {0}"
+
+msgid "Fans"
+msgstr "Ventilateurs"
+
+msgid "Fans at full power; check ventilation"
+msgstr "Ventilateurs à fond ; vérifiez l'aération"
+
+msgid "Fn Lock"
+msgstr "Verrouillage Fn"
+
+msgid "Full"
+msgstr "Pleine"
+
+msgid "Full GPU power, fans start early."
+msgstr "Pleine puissance GPU, ventilation précoce."
+
+msgid "Full charge (100%)"
+msgstr "Charge complète (100%)"
+
+msgid "Full charge enabled"
+msgstr "Charge complète activée"
+
+msgid "Full speed at 95 °C for safety"
+msgstr "Pleine vitesse à 95 °C par sécurité"
+
+msgid "Full speed at {0} °C"
+msgstr "Pleine vitesse à {0} °C"
+
+msgid "Function keys"
+msgstr "Touches de fonction"
+
+msgid "G-Mode"
+msgstr "Mode G"
+
+msgid "GPU"
+msgstr "GPU"
+
+msgid "GPU active"
+msgstr "GPU actif"
+
+msgid "GPU asleep when idle (battery friendly)"
+msgstr "GPU en veille au repos (économise la batterie)"
+
+msgid "Gaming"
+msgstr "Jeux"
+
+msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
+msgstr "Mode Jeux avec ventilateurs à 100%. Désactivez-le pour revenir au mode précédent."
+
+msgid "Health"
+msgstr "Santé"
+
+msgid "High"
+msgstr "Élevé"
+
+msgid "Home"
+msgstr "Accueil"
+
+msgid "Icon"
+msgstr "Icône"
+
+msgid "Keep running in the tray"
+msgstr "Rester actif dans la zone de notification"
+
+msgid "Keep steady"
+msgstr "Vitesse stable"
+
+msgid "Keeps fan speed steady when temperature drops a few degrees; no noise fluctuations."
+msgstr "Maintient la vitesse si la température baisse un peu ; évite les variations de bruit."
+
+msgid "Keyboard controls are unavailable on this machine."
+msgstr "Le contrôle du clavier est indisponible sur cet appareil."
+
+msgid "Keyboard lights"
+msgstr "Éclairage clavier"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "Last 10 minutes"
+msgstr "10 dernières minutes"
+
+msgid "Light"
+msgstr "Clair"
+
+msgid "Limits sustained CPU power to 55 W for quieter operation."
+msgstr "Limite la puissance CPU continue à 55 W pour un fonctionnement plus silencieux."
+
+msgid "Live temperatures and fans"
+msgstr "Températures et ventilateurs en direct"
+
+msgid "Longest time away from the socket."
+msgstr "Autonomie maximale loin de la prise."
+
+msgid "Low"
+msgstr "Faible"
+
+msgid "MIT License"
+msgstr "Licence MIT"
+
+msgid "Maintains fan speed while CPU and GPU load continues, slows down very gradually afterwards."
+msgstr "Maintient la vitesse sous charge CPU et GPU, puis ralentit très progressivement."
+
+msgid "Manual"
+msgstr "Manuel"
+
+msgid "Manual: stays on {0}"
+msgstr "Manuel : reste sur {0}"
+
+msgid "Max"
+msgstr "Maximum"
+
+msgid "Mode name"
+msgstr "Nom du mode"
+
+msgid "Name (1–24 characters)"
+msgstr "Nom (1–24 caractères)"
+
+msgid "New mode"
+msgstr "Nouveau mode"
+
+msgid "None"
+msgstr "Aucun"
+
+msgid "Normal heating, fans are on"
+msgstr "Chauffe normale, ventilateurs actifs"
+
+msgid "Not charging"
+msgstr "Ne charge pas"
+
+msgid "Now"
+msgstr "Maintenant"
+
+msgid "Now: {0}"
+msgstr "Maintenant : {0}"
+
+msgid "Off"
+msgstr "Désactivé"
+
+msgid "On AC power"
+msgstr "Sur secteur"
+
+msgid "On battery"
+msgstr "Sur batterie"
+
+msgid "Open OpenG15"
+msgstr "Ouvrir OpenG15"
+
+msgid "OpenG15"
+msgstr "OpenG15"
+
+msgid "OpenG15 controls the fan · fan power {0}%"
+msgstr "OpenG15 gère le ventilateur · puissance {0}%"
+
+msgid "OpenG15 service is not running; choices change on screen only"
+msgstr "Service OpenG15 arrêté ; changements à l'écran uniquement"
+
+msgid "OpenG15 {0}"
+msgstr "OpenG15 {0}"
+
+msgid "OpenG15 · {0} · CPU {1} °C"
+msgstr "OpenG15 · {0} · CPU {1} °C"
+
+msgid "PL1"
+msgstr "PL1"
+
+msgid "PL2"
+msgstr "PL2"
+
+msgid "Package power"
+msgstr "Puissance du package CPU"
+
+msgid "Performance"
+msgstr "Performances"
+
+msgid "Plugged in (50–60%)"
+msgstr "Branché (50–60%)"
+
+msgid "Plugged in most of the time (50–60%)"
+msgstr "Branché la plupart du temps (50–60%)"
+
+msgid "Polski"
+msgstr "Polski"
+
+msgid "Predictive"
+msgstr "Prédictif"
+
+msgid "Process name"
+msgstr "Nom du processus"
+
+msgid "Quit"
+msgstr "Quitter"
+
+msgid "Remove point"
+msgstr "Retirer le point"
+
+msgid "Render / 3D"
+msgstr "Rendu / 3D"
+
+msgid "Restart required to apply firmware settings."
+msgstr "Redémarrage requis pour appliquer les paramètres du micrologiciel."
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Sensor readings unavailable"
+msgstr "Mesures des capteurs indisponibles"
+
+msgid "Settings"
+msgstr "Paramètres"
+
+msgid "Silent"
+msgstr "Silencieux"
+
+msgid "Smart"
+msgstr "Intelligent"
+
+msgid "Smart: switches modes for your apps and on battery"
+msgstr "Intelligent : change de mode selon vos applications et sur batterie"
+
+msgid "Start at {0}%"
+msgstr "Démarrer à {0}%"
+
+msgid "Start with the system"
+msgstr "Démarrer avec le système"
+
+msgid "Steady speed under sustained load; no slowdown as it heats up."
+msgstr "Vitesse stable sous charge prolongée, sans ralentir en chauffant."
+
+msgid "Steam games, gamescope"
+msgstr "Jeux Steam, gamescope"
+
+msgid "Stop at {0}%"
+msgstr "Arrêter à {0}%"
+
+msgid "Switch the function keys between F1–F12 and media controls."
+msgstr "Bascule les touches de fonction entre F1–F12 et les commandes multimédias."
+
+msgid "Switch to Battery when unplugged"
+msgstr "Passer sur Batterie une fois débranché"
+
+msgid "System"
+msgstr "Système"
+
+msgid "Temperatures are normal"
+msgstr "Températures normales"
+
+msgid "Theme"
+msgstr "Thème"
+
+msgid "This model has a single white lighting zone."
+msgstr "Ce modèle dispose d'une seule zone d'éclairage blanc."
+
+msgid "Turn off G-Mode"
+msgstr "Désactiver le mode G"
+
+msgid "Turn on G-Mode"
+msgstr "Activer le mode G"
+
+msgid "Turn on Smart"
+msgstr "Activer Intelligent"
+
+msgid "Türkçe"
+msgstr "Türkçe"
+
+msgid "Unknown"
+msgstr "Inconnu"
+
+msgid "Updates every 2 s"
+msgstr "Actualisé toutes les 2 s"
+
+msgid "Uses the firmware's original sustained CPU power limit."
+msgstr "Utilise la limite de puissance CPU continue d'origine du micrologiciel."
+
+msgid "Using your choice: {0}"
+msgstr "Votre choix : {0}"
+
+msgid "W"
+msgstr "W"
+
+msgid "Your computer is comfortable"
+msgstr "Votre ordinateur est au frais"
+
+msgid "Your computer is very hot"
+msgstr "Votre ordinateur est très chaud"
+
+msgid "Your computer is working"
+msgstr "Votre ordinateur travaille"
+
+msgid "a Steam game is running"
+msgstr "un jeu Steam est en cours"
+
+msgid "automatic switching"
+msgstr "bascule automatique"
+
+msgid "fan quiet"
+msgstr "ventilateur silencieux"
+
+msgid "fan speed by temperature"
+msgstr "vitesse selon la température"
+
+msgid "fans spinning"
+msgstr "ventilateurs en marche"
+
+msgid "fans stopped"
+msgstr "ventilateurs arrêtés"
+
+msgid "good"
+msgstr "bon"
+
+msgid "https://github.com/Berkayr/OpenG15"
+msgstr "https://github.com/Berkayr/OpenG15"
+
+msgid "noise ceiling ≈{0} dB"
+msgstr "plafond sonore ≈{0} dB"
+
+msgid "now {0}° · {1}"
+msgstr "maintenant {0}° · {1}"
+
+msgid "rpm"
+msgstr "rpm"
+
+msgid "running on battery"
+msgstr "fonctionne sur batterie"
+
+msgid "{0} because {1}"
+msgstr "{0}, car {1}"
+
+msgid "{0} is running"
+msgstr "{0} est en cours"
+
+msgid "{0} · {1}"
+msgstr "{0} · {1}"
+
+msgid "{0}%"
+msgstr "{0}%"
+
+msgid "{0}°"
+msgstr "{0}°"
+
+msgid "°C"
+msgstr "°C"
+
+msgid "–"
+msgstr "–"
+
+msgid "≈{0} dB"
+msgstr "≈{0} dB"
+
+msgid "● CPU {0}"
+msgstr "● CPU {0}"
+
+msgid "● GPU {0}"
+msgstr "● GPU {0}"
+
+msgid "Français"
+msgstr "Français"
+
+msgid "Italiano"
+msgstr "Italiano"
+
+msgid "Português (Brasil)"
+msgstr "Português (Brasil)"
+
+msgid "Русский"
+msgstr "Русский"
+
+msgid "Українська"
+msgstr "Українська"
+
+msgid "日本語"
+msgstr "日本語"
+
+msgid "简体中文"
+msgstr "简体中文"
+
+msgid "한국어"
+msgstr "한국어"
+
+msgid "Nederlands"
+msgstr "Nederlands"
+
+msgid "Čeština"
+msgstr "Čeština"
+
+msgid "CPU power is managed by thermald on this system."
+msgstr "La puissance du processeur est gérée par thermald sur ce système."
+
+msgid "CPU power is managed by the laptop firmware on this system."
+msgstr "La puissance du processeur est gérée par le micrologiciel de l’ordinateur portable sur ce système."

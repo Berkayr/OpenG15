@@ -1,4 +1,4 @@
-//! Line protocol between the service (root) and the UI (user) over a Unix socket.
+//! Line protocol between the privileged service and the UI.
 //!
 //! One request line, one reply line:
 //!
@@ -9,18 +9,48 @@
 //! `mode` is the user's choice; `active` is the mode the service runs now. They
 //! differ while automatic switching (`auto=1`) overrides the choice, and `why`
 //! names the reason as one token: `app:<process name>`, `battery`, or `-`.
-//! - anything else → `err <reason>`
+//! - `modes` → `ok modes ` followed by zero or more mode-save records separated by `|`.
+//! - `mode-save [id=N] name=NAME icon=EMOJI points=40:0,60:10` creates (no id)
+//!   or replaces an existing custom mode; `mode-del id=N` removes it.
+//! - `rules` → `ok rules on|off APP:N APP:N ...` (battery flag, then ordered rules).
+//! - `rule-add app=NAME mode=WORD|N` adds or replaces an app rule;
+//!   `rule-del app=NAME` removes it; `battery-rule on|off` sets the battery flag.
+//! - `caps` → `ok caps` with feature flags and supported timeout options.
+//!   `power=0 powerwhy=thermald|firmware` identifies external CPU power management.
+//! - `info` → `ok info` with battery, power and keyboard readings; "-" means unknown.
+//! - `charge start=N stop=N` or `charge mode=standard`; `power preset=silent|balanced|max`.
+//! - `kbd level=0|1|2`; `kbd-timeout ac=V batt=V`; `fnlock on|off`; `gmode on|off`.
+//! - Mutations return the ordinary `ok mode=...` settings reply.
+//! - Invalid commands return `err <reason>`.
+//!
+//! Custom IDs are stable slots 5–12, allocated in ascending free-slot order.
+//! Built-in IDs are 0–4; WORD is quiet, balanced, gaming, render or battery.
+//! Values are UTF-8 with ASCII whitespace, percent and delimiters escaped as %HH
+//! (e.g. `name=Quiet%20work`, `icon=` for none). Requests including LF fit 256 bytes.
+//! The modes file stores one mode-save record per line; the rules file uses
+//! `@battery = on|off` and `app = custom:ENCODED_NAME` for custom modes.
 //!
 //! Plain text keeps the service free of extra dependencies and easy to test
 //! with `socat`.
 
+use crate::curve::CustomMode;
+use crate::rules::{self, Rule};
+use std::collections::BTreeMap;
 use std::fmt;
 
 /// Default socket path. The service creates it; anyone on the machine may
 /// change the fan mode, like `power-profiles-daemon` allows.
+#[cfg(not(windows))]
 pub const SOCKET: &str = "/run/openg15/openg15d.sock";
-/// The mode count matches the five UI mode cards.
+#[cfg(windows)]
+pub const SOCKET: &str = r"\\.\pipe\openg15d";
+pub const MAX_LINE_BYTES: usize = 256;
+// A list can contain 64 32-byte rule names or eight mode records.
+pub const MAX_REPLY_BYTES: usize = 16 * 1024;
+/// Number of built-in modes; custom slots start here.
 pub const MODES: u8 = 5;
+pub const MAX_MODES: u8 = MODES + 8;
+pub type CustomModes = BTreeMap<u8, CustomMode>;
 
 /// What the user chooses; the service keeps it across restarts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,11 +83,43 @@ pub struct Live {
     pub active: u8,
     /// Why `active` differs from the choice; empty when it does not.
     pub why: String,
+    pub cpu: Option<u32>,
+    pub gpu: Option<u32>,
+    pub rpm: Option<u32>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+impl Live {
+    pub fn update_readings(&mut self, snapshot: &crate::backend::Snapshot) {
+        let temp = |label| {
+            snapshot
+                .temps
+                .iter()
+                .find(|r| r.label == label)
+                .map(|r| r.value.round() as u32)
+        };
+        self.cpu = temp("CPU");
+        self.gpu = temp("GPU");
+        self.rpm = snapshot.fans.iter().map(|r| r.value.round() as u32).max();
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Request {
     Get,
+    Feature(crate::features::Command),
+    Modes,
+    ModeSave {
+        id: Option<u8>,
+        mode: CustomMode,
+    },
+    ModeDel(u8),
+    Rules,
+    RuleAdd {
+        app: String,
+        mode: String,
+    },
+    RuleDel(String),
+    BatteryRule(bool),
     Set {
         mode: Option<u8>,
         steady: Option<bool>,
@@ -68,7 +130,14 @@ pub enum Request {
 
 impl Request {
     pub fn parse(line: &str) -> Result<Self, String> {
-        let mut words = line.split_whitespace();
+        let length = line.len();
+        let line = line
+            .strip_suffix('\n')
+            .map_or(line, |line| line.strip_suffix('\r').unwrap_or(line));
+        if length > MAX_LINE_BYTES || line.chars().any(char::is_control) {
+            return Err("invalid request line".into());
+        }
+        let mut words = line.split_ascii_whitespace();
         match words.next() {
             Some("get") if words.next().is_none() => Ok(Self::Get),
             Some("set") => {
@@ -76,16 +145,16 @@ impl Request {
                 for w in words {
                     let (k, v) = w.split_once('=').ok_or_else(|| format!("bad field {w}"))?;
                     match k {
-                        "mode" => {
+                        "mode" if mode.is_none() => {
                             let m: u8 = v.parse().map_err(|_| format!("bad mode {v}"))?;
-                            if m >= MODES {
+                            if m >= MAX_MODES {
                                 return Err(format!("mode out of range {m}"));
                             }
                             mode = Some(m);
                         }
-                        "steady" => steady = Some(flag(v)?),
-                        "predict" => predictive = Some(flag(v)?),
-                        "auto" => auto = Some(flag(v)?),
+                        "steady" if steady.is_none() => steady = Some(flag(v)?),
+                        "predict" if predictive.is_none() => predictive = Some(flag(v)?),
+                        "auto" if auto.is_none() => auto = Some(flag(v)?),
                         _ => return Err(format!("unknown key {k}")),
                     }
                 }
@@ -96,7 +165,68 @@ impl Request {
                     auto,
                 })
             }
-            _ => Err("expected get or set".into()),
+            Some("modes") if words.next().is_none() => Ok(Self::Modes),
+            Some("rules") if words.next().is_none() => Ok(Self::Rules),
+            Some("battery-rule") => match (words.next(), words.next()) {
+                (Some("on"), None) => Ok(Self::BatteryRule(true)),
+                (Some("off"), None) => Ok(Self::BatteryRule(false)),
+                _ => Err("invalid battery flag".into()),
+            },
+            Some(command @ ("mode-save" | "mode-del" | "rule-add" | "rule-del")) => {
+                let mut fields = BTreeMap::new();
+                for word in words {
+                    let (key, value) = word.split_once('=').ok_or("invalid field")?;
+                    if fields.insert(key, value).is_some() {
+                        return Err("duplicate field".into());
+                    }
+                }
+                let req = match command {
+                    "mode-save" => {
+                        let id = fields.remove("id").map(custom_id).transpose()?;
+                        let mode = CustomMode {
+                            name: decode(fields.remove("name").ok_or("missing name")?)?,
+                            icon: decode(fields.remove("icon").ok_or("missing icon")?)?,
+                            points: fields
+                                .remove("points")
+                                .ok_or("missing points")?
+                                .split(',')
+                                .map(|pair| {
+                                    let (t, b) = pair.split_once(':').ok_or("invalid point")?;
+                                    Ok((
+                                        t.parse().map_err(|_| "invalid temperature")?,
+                                        b.parse().map_err(|_| "invalid boost")?,
+                                    ))
+                                })
+                                .collect::<Result<_, &str>>()?,
+                        };
+                        mode.validate()?;
+                        Self::ModeSave { id, mode }
+                    }
+                    "mode-del" => {
+                        Self::ModeDel(custom_id(fields.remove("id").ok_or("missing id")?)?)
+                    }
+                    _ => {
+                        let app = decode(fields.remove("app").ok_or("missing app")?)?;
+                        rules::validate_app(&app)?;
+                        if command == "rule-del" {
+                            Self::RuleDel(app)
+                        } else {
+                            let mode = decode(fields.remove("mode").ok_or("missing mode")?)?;
+                            if rules::builtin_id(&mode).is_none()
+                                && !mode.parse::<u8>().is_ok_and(|id| id < MAX_MODES)
+                            {
+                                return Err("invalid mode".into());
+                            }
+                            Self::RuleAdd { app, mode }
+                        }
+                    }
+                };
+                if !fields.is_empty() {
+                    return Err("unknown field".into());
+                }
+                Ok(req)
+            }
+            _ => crate::features::Command::parse(line).map(Self::Feature),
         }
     }
 
@@ -121,6 +251,34 @@ impl fmt::Display for Request {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Get => write!(f, "get"),
+            Self::Feature(command) => command.fmt(f),
+            Self::Modes => write!(f, "modes"),
+            Self::Rules => write!(f, "rules"),
+            Self::ModeSave { id, mode } => {
+                write!(f, "mode-save")?;
+                if let Some(id) = id {
+                    write!(f, " id={id}")?;
+                }
+                write!(
+                    f,
+                    " name={} icon={} points=",
+                    encode(&mode.name),
+                    encode(&mode.icon)
+                )?;
+                for (i, (t, b)) in mode.points.iter().enumerate() {
+                    if i != 0 {
+                        write!(f, ",")?;
+                    }
+                    write!(f, "{t}:{b}")?;
+                }
+                Ok(())
+            }
+            Self::ModeDel(id) => write!(f, "mode-del id={id}"),
+            Self::RuleAdd { app, mode } => {
+                write!(f, "rule-add app={} mode={}", encode(app), encode(mode))
+            }
+            Self::RuleDel(app) => write!(f, "rule-del app={}", encode(app)),
+            Self::BatteryRule(on) => write!(f, "battery-rule {}", if *on { "on" } else { "off" }),
             Self::Set {
                 mode,
                 steady,
@@ -157,7 +315,7 @@ fn flag(v: &str) -> Result<bool, String> {
 /// The `ok …` reply line (without newline).
 pub fn reply(s: Settings, l: &Live) -> String {
     // `why` must stay one token so the line splits on spaces.
-    let why: String = l
+    let mut why: String = l
         .why
         .chars()
         .map(|c| {
@@ -168,7 +326,9 @@ pub fn reply(s: Settings, l: &Live) -> String {
             }
         })
         .collect();
-    format!(
+    // Bound the reason so sensor fields and the newline fit in a single pipe reply.
+    why.truncate(why.floor_char_boundary(112));
+    let mut line = format!(
         "ok mode={} steady={} predict={} auto={} boost={} ctl={} active={} why={}",
         s.mode,
         u8::from(s.steady),
@@ -178,7 +338,13 @@ pub fn reply(s: Settings, l: &Live) -> String {
         if l.custom { "custom" } else { "firmware" },
         l.active,
         if why.is_empty() { "-" } else { &why }
-    )
+    );
+    for (key, value) in [("cpu", l.cpu), ("gpu", l.gpu), ("rpm", l.rpm)] {
+        if let Some(value) = value {
+            line.push_str(&format!(" {key}={value}"));
+        }
+    }
+    line
 }
 
 /// Parses an `ok …` reply.
@@ -199,6 +365,9 @@ pub fn parse_reply(line: &str) -> Result<(Settings, Live), String> {
             "ctl" => l.custom = v == "custom",
             "auto" => s.auto = flag(v)?,
             "active" => l.active = v.parse().map_err(|_| format!("bad active {v}"))?,
+            "cpu" => l.cpu = v.parse().ok(),
+            "gpu" => l.gpu = v.parse().ok(),
+            "rpm" => l.rpm = v.parse().ok(),
             "why" if v != "-" => l.why = v.to_string(),
             _ => {}
         }
@@ -221,7 +390,7 @@ pub fn save_line(s: Settings) -> String {
 
 pub fn load_line(text: &str) -> Settings {
     let mut s = Settings::default();
-    if let Ok(r) = Request::parse(text.trim()) {
+    if let Ok(r) = Request::parse(text.lines().next().unwrap_or("").trim()) {
         r.apply(&mut s);
     }
     s
@@ -245,7 +414,7 @@ mod tests {
             }
         );
         let r = Request::parse("set mode=3 predict=1 auto=0").unwrap();
-        assert_eq!(Request::parse(&r.to_string()), Ok(r));
+        assert_eq!(Request::parse(&r.to_string()), Ok(r.clone()));
         r.apply(&mut s);
         assert_eq!(
             (s.mode, s.steady, s.predictive, s.auto),
@@ -258,16 +427,25 @@ mod tests {
         for bad in [
             "",
             "get x",
-            "set mode=5",
+            "set mode=13",
             "set mode=-1",
+            "set mode=1 mode=2",
             "set steady=yes",
             "set fan=100",
             "set mode",
             "reboot",
+            "get\r",
+            "get\r\r\n",
+            "get\n\n",
+            "set\tmode=1\n",
+            "get\x00\n",
+            "get\u{0085}\n",
         ] {
             assert!(Request::parse(bad).is_err(), "{bad:?}");
         }
-        assert_eq!(Request::parse("get"), Ok(Request::Get));
+        for line in ["get", "get\n", "get\r\n"] {
+            assert_eq!(Request::parse(line), Ok(Request::Get));
+        }
     }
 
     #[test]
@@ -283,6 +461,7 @@ mod tests {
             custom: true,
             active: 3,
             why: "app:blender".into(),
+            ..Live::default()
         };
         let line = reply(s, &l);
         assert_eq!(
@@ -301,6 +480,36 @@ mod tests {
     }
 
     #[test]
+    fn optional_readings_round_trip() {
+        let settings = Settings::default();
+        let live = Live {
+            cpu: Some(52),
+            gpu: None,
+            rpm: Some(0),
+            ..Live::default()
+        };
+        assert_eq!(parse_reply(&reply(settings, &live)), Ok((settings, live)));
+        let (_, legacy) = parse_reply("ok mode=1 boost=0").unwrap();
+        assert_eq!((legacy.cpu, legacy.gpu, legacy.rpm), (None, None, None));
+    }
+
+    #[test]
+    fn reply_fits_transport_limit_with_long_unicode_reason() {
+        let live = Live {
+            why: format!("app:{}", "é".repeat(300)),
+            cpu: Some(u32::MAX),
+            gpu: Some(u32::MAX),
+            rpm: Some(u32::MAX),
+            ..Live::default()
+        };
+        let line = reply(Settings::default(), &live);
+        assert!(line.len() < MAX_LINE_BYTES);
+        let parsed = parse_reply(&line).unwrap().1;
+        assert!(live.why.starts_with(&parsed.why));
+        assert_eq!(parsed.cpu, live.cpu);
+    }
+
+    #[test]
     fn settings_file_round_trips_and_survives_garbage() {
         let s = Settings {
             mode: 4,
@@ -310,6 +519,396 @@ mod tests {
         };
         assert_eq!(load_line(&save_line(s)), s);
         assert_eq!(load_line("garbage"), Settings::default());
-        assert_eq!(load_line("set mode=9"), Settings::default());
+        assert_eq!(load_line("set mode=13"), Settings::default());
+    }
+}
+
+fn custom_id(value: &str) -> Result<u8, String> {
+    value
+        .parse()
+        .ok()
+        .filter(|id| (MODES..MAX_MODES).contains(id))
+        .ok_or_else(|| "invalid custom mode id".into())
+}
+
+/// UTF-8 tokens escape ASCII whitespace and protocol delimiters as %HH.
+pub fn encode(value: &str) -> String {
+    let mut result = String::new();
+    for c in value.chars() {
+        if c.is_ascii()
+            && (c.is_ascii_whitespace()
+                || c.is_control()
+                || matches!(c, '%' | '|' | '=' | '#' | ':'))
+        {
+            result.push_str(&format!("%{:02X}", c as u32));
+        } else {
+            result.push(c);
+        }
+    }
+    result
+}
+
+pub fn decode(value: &str) -> Result<String, String> {
+    let mut bytes = value.bytes();
+    let mut out = Vec::new();
+    while let Some(b) = bytes.next() {
+        if b == b'%' {
+            let hi = bytes
+                .next()
+                .and_then(|b| (b as char).to_digit(16))
+                .ok_or("invalid escape")?;
+            let lo = bytes
+                .next()
+                .and_then(|b| (b as char).to_digit(16))
+                .ok_or("invalid escape")?;
+            out.push((hi * 16 + lo) as u8);
+        } else {
+            out.push(b);
+        }
+    }
+    String::from_utf8(out).map_err(|_| "invalid UTF-8".into())
+}
+
+pub fn modes_text(modes: &CustomModes) -> String {
+    modes
+        .iter()
+        .map(|(&id, mode)| {
+            Request::ModeSave {
+                id: Some(id),
+                mode: mode.clone(),
+            }
+            .to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+pub fn parse_modes(text: &str) -> Result<CustomModes, String> {
+    let mut modes = CustomModes::new();
+    for line in text.lines() {
+        let Request::ModeSave { id: Some(id), mode } = Request::parse(line)? else {
+            return Err("invalid mode record".into());
+        };
+        if modes.contains_key(&id) || modes.values().any(|m| m.name == mode.name) {
+            return Err("duplicate mode".into());
+        }
+        modes.insert(id, mode);
+    }
+    Ok(modes)
+}
+
+/// Shared editable configuration; stable custom IDs keep other selections valid on deletion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Configuration {
+    pub settings: Settings,
+    pub modes: CustomModes,
+    pub rules: Vec<Rule>,
+    pub battery: bool,
+}
+
+impl Default for Configuration {
+    fn default() -> Self {
+        Self {
+            settings: Settings::default(),
+            modes: CustomModes::new(),
+            rules: rules::default_rules(),
+            battery: true,
+        }
+    }
+}
+
+impl Configuration {
+    pub fn has_mode(&self, id: u8) -> bool {
+        id < MODES || self.modes.contains_key(&id)
+    }
+
+    pub fn curve(&self, id: u8) -> crate::FanCurve {
+        self.modes
+            .get(&id)
+            .and_then(|m| m.curve().ok())
+            .unwrap_or_else(|| crate::FanCurve::for_mode(id.into()))
+    }
+
+    pub fn decide(&self, procs: &[rules::ProcInfo], ac: Option<bool>) -> (u8, String) {
+        rules::decide(
+            self.settings.mode,
+            self.settings.auto,
+            &self.rules,
+            procs,
+            ac.filter(|_| self.battery),
+        )
+    }
+
+    pub fn execute(&mut self, req: Request) -> Result<(), String> {
+        match req {
+            Request::Set { mode, .. } => {
+                if mode.is_some_and(|id| !self.has_mode(id)) {
+                    return Err("unknown mode".into());
+                }
+                req.apply(&mut self.settings);
+            }
+            Request::ModeSave { id, mode } => {
+                mode.validate()?;
+                let id = match id {
+                    Some(id) if self.modes.contains_key(&id) => id,
+                    Some(_) => return Err("unknown custom mode".into()),
+                    None => (MODES..MAX_MODES)
+                        .find(|id| !self.modes.contains_key(id))
+                        .ok_or("custom mode limit reached")?,
+                };
+                if self
+                    .modes
+                    .iter()
+                    .any(|(&other, m)| other != id && m.name == mode.name)
+                {
+                    return Err("duplicate mode name".into());
+                }
+                self.modes.insert(id, mode);
+            }
+            Request::ModeDel(id) => {
+                self.modes.remove(&id).ok_or("unknown custom mode")?;
+                if self.settings.mode == id {
+                    self.settings.mode = 1;
+                }
+                self.rules.retain(|rule| rule.mode != id);
+            }
+            Request::RuleAdd { app, mode } => {
+                rules::validate_app(&app)?;
+                let id = rules::builtin_id(&mode)
+                    .or_else(|| mode.parse().ok())
+                    .filter(|&id| self.has_mode(id))
+                    .ok_or("unknown mode")?;
+                let kind = rules::app_kind(&app);
+                if let Some(rule) = self
+                    .rules
+                    .iter_mut()
+                    .find(|r| r.app().eq_ignore_ascii_case(&app))
+                {
+                    *rule = Rule { kind, mode: id };
+                } else {
+                    if self.rules.len() >= 64 {
+                        return Err("rule limit reached".into());
+                    }
+                    self.rules.push(Rule { kind, mode: id });
+                }
+            }
+            Request::RuleDel(app) => {
+                self.rules.retain(|r| !r.app().eq_ignore_ascii_case(&app));
+            }
+            Request::BatteryRule(on) => self.battery = on,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    pub fn list_reply(&self, req: &Request) -> Option<String> {
+        match req {
+            Request::Modes => Some(format!(
+                "ok modes {}",
+                modes_text(&self.modes).replace('\n', "|")
+            )),
+            Request::Rules => Some(format!(
+                "ok rules {}{}",
+                if self.battery { "on" } else { "off" },
+                self.rules
+                    .iter()
+                    .map(|r| format!(" {}:{}", encode(r.app()), r.mode))
+                    .collect::<String>()
+            )),
+            _ => None,
+        }
+    }
+}
+
+pub fn parse_modes_reply(line: &str) -> Result<CustomModes, String> {
+    parse_modes(
+        &line
+            .trim_end_matches('\n')
+            .strip_prefix("ok modes ")
+            .ok_or("invalid modes reply")?
+            .replace('|', "\n"),
+    )
+}
+
+pub fn parse_rules_reply(line: &str) -> Result<(Vec<Rule>, bool), String> {
+    let mut words = line.split_ascii_whitespace();
+    if words.next() != Some("ok") || words.next() != Some("rules") {
+        return Err("invalid rules reply".into());
+    }
+    let battery = match words.next() {
+        Some("on") => true,
+        Some("off") => false,
+        _ => return Err("invalid battery flag".into()),
+    };
+    let rules = words
+        .map(|w| {
+            let (app, mode) = w.rsplit_once(':').ok_or("invalid rule")?;
+            let app = decode(app)?;
+            rules::validate_app(&app)?;
+            Ok(Rule {
+                kind: rules::app_kind(&app),
+                mode: mode.parse().map_err(|_| "invalid mode")?,
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    Ok((rules, battery))
+}
+
+#[cfg(test)]
+mod configuration_tests {
+    use super::*;
+    use crate::{Controller, Load};
+
+    fn mode() -> CustomMode {
+        CustomMode {
+            name: "Quiet work % #".into(),
+            icon: "🌙".into(),
+            points: vec![(40, 0), (60, 10), (100, 25)],
+        }
+    }
+
+    #[test]
+    fn new_commands_round_trip_and_reject_invalid_fields() {
+        for req in [
+            Request::Modes,
+            Request::Rules,
+            Request::ModeSave {
+                id: None,
+                mode: mode(),
+            },
+            Request::ModeSave {
+                id: Some(5),
+                mode: mode(),
+            },
+            Request::ModeDel(12),
+            Request::RuleAdd {
+                app: "my-app".into(),
+                mode: "render".into(),
+            },
+            Request::RuleAdd {
+                app: "my-app".into(),
+                mode: "5".into(),
+            },
+            Request::RuleDel("my-app".into()),
+            Request::BatteryRule(true),
+            Request::BatteryRule(false),
+        ] {
+            assert_eq!(Request::parse(&req.to_string()), Ok(req));
+        }
+        for bad in [
+            "modes extra",
+            "rules extra",
+            "mode-del id=4",
+            "mode-del id=13",
+            "mode-del id=5 id=6",
+            "mode-save name=x icon= points=40:0",
+            "mode-save name=x icon=a points=40:0,60:10",
+            "mode-save name=x icon=🌙🌙 points=40:0,60:10",
+            "mode-save name=x icon=1️ points=40:0,60:10",
+            "mode-save name=x icon=🌙‍ points=40:0,60:10",
+            "mode-save name=x icon= points=40:0,40:10",
+            "mode-save name=x icon= points=29:0,60:10",
+            "mode-save name=x icon= points=40:50,60:10",
+            "mode-save name=x icon= points=40:0,60:101",
+            "mode-save name=x%0A icon= points=40:0,60:10",
+            "mode-save name=x%3D icon= points=40:0,60:10",
+            "mode-save name=%FF icon= points=40:0,60:10",
+            "mode-save name=x icon= points=40:0,60:10 extra=1",
+            "rule-add app=x mode=invalid",
+            "rule-add app=x mode=13",
+            "rule-add app=%0A mode=1",
+            "rule-add app=%23 mode=quiet",
+            "rule-add app=../etc mode=2",
+            "rule-add app=%2Fetc mode=2",
+            "rule-add app=my%20app mode=2",
+            "rule-del app=%GG",
+            "rule-del app=@battery",
+            "rule-del app=",
+            "battery-rule maybe",
+            "battery-rule on extra",
+        ] {
+            assert!(Request::parse(bad).is_err(), "{bad}");
+        }
+        assert!(Request::parse(&format!("rule-del app={}", "x".repeat(256))).is_err());
+    }
+
+    #[test]
+    fn mode_curve_emergency_and_persistence() {
+        let custom = mode();
+        assert_eq!(custom.curve().unwrap().boost_at(50.0), 5);
+        let mut controller = Controller::new(custom.config().unwrap(), 45.0);
+        assert_eq!(
+            controller.step_with(1.0, 95.0, Load::default()).boost,
+            Some(100)
+        );
+        let mut data = Configuration::default();
+        assert!(data.execute(Request::parse("set mode=5").unwrap()).is_err());
+        data.execute(Request::ModeSave {
+            id: None,
+            mode: custom.clone(),
+        })
+        .unwrap();
+        let reply = data.list_reply(&Request::Modes).unwrap();
+        assert_eq!(parse_modes_reply(&reply).unwrap(), data.modes);
+        assert_eq!(parse_modes(&modes_text(&data.modes)).unwrap(), data.modes);
+        data.execute(Request::parse("set mode=5").unwrap()).unwrap();
+        data.execute(Request::parse("rule-add app=my-app mode=5").unwrap())
+            .unwrap();
+        data.execute(Request::BatteryRule(false)).unwrap();
+        let rules_text = rules::save_file(&data.rules, data.battery, &data.modes);
+        let (parsed, battery, errors) = rules::parse_file(&rules_text, &data.modes);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!((parsed, battery), (data.rules.clone(), false));
+        assert_eq!(
+            parse_rules_reply(&data.list_reply(&Request::Rules).unwrap()).unwrap(),
+            (data.rules.clone(), false)
+        );
+        assert_eq!(data.decide(&[], Some(false)), (5, String::new()));
+        data.execute(Request::ModeDel(5)).unwrap();
+        assert_eq!(data.settings.mode, 1);
+        assert_eq!(data.rules, rules::default_rules());
+        assert!(data.modes.is_empty());
+    }
+
+    #[test]
+    fn limits_and_stable_ids() {
+        let mut data = Configuration::default();
+        for i in 0..8 {
+            let mut custom = mode();
+            custom.name = format!("Mode {i}");
+            data.execute(Request::ModeSave {
+                id: None,
+                mode: custom,
+            })
+            .unwrap();
+        }
+        assert!(
+            data.execute(Request::ModeSave {
+                id: None,
+                mode: mode()
+            })
+            .is_err()
+        );
+        data.execute(Request::parse("set mode=12").unwrap())
+            .unwrap();
+        data.execute(Request::ModeDel(5)).unwrap();
+        assert_eq!(data.settings.mode, 12);
+        assert_eq!(data.modes[&12].name, "Mode 7");
+        for i in data.rules.len()..64 {
+            data.execute(Request::RuleAdd {
+                app: format!("app{i}"),
+                mode: "1".into(),
+            })
+            .unwrap();
+        }
+        assert!(
+            data.execute(Request::RuleAdd {
+                app: "too-many".into(),
+                mode: "1".into()
+            })
+            .is_err()
+        );
+        data.execute(Request::RuleDel("app63".into())).unwrap();
+        assert_eq!(data.rules.len(), 63);
     }
 }

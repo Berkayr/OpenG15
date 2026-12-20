@@ -1,0 +1,563 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "AC connected"
+msgstr "Адаптер подключён"
+
+msgid "About"
+msgstr "О программе"
+
+msgid "Active"
+msgstr "Активно"
+
+msgid "Add app"
+msgstr "Добавить приложение"
+
+msgid "Add point"
+msgstr "Добавить точку"
+
+msgid "Allows up to 115 W sustained CPU power, within firmware limits."
+msgstr "Позволяет до 115 W длительной мощности CPU в пределах прошивки."
+
+msgid "Almost inaudible fan. Study, films, night."
+msgstr "Почти бесшумный вентилятор. Учёба, фильмы, ночь."
+
+msgid "App rules"
+msgstr "Правила приложений"
+
+msgid "Apply charge limit"
+msgstr "Применить лимит"
+
+msgid "Auto"
+msgstr "Авто"
+
+msgid "Auto switch"
+msgstr "Авторежим"
+
+msgid "Automatic switching is off. Turn on Smart to use these rules."
+msgstr "Автопереключение выключено. Включите режим «Умный», чтобы использовать эти правила."
+
+msgid "Backlight timeout"
+msgstr "Время подсветки"
+
+msgid "Balanced"
+msgstr "Баланс"
+
+msgid "Balanced (75–80%)"
+msgstr "Баланс (75–80%)"
+
+msgid "Battery"
+msgstr "Батарея"
+
+msgid "Battery capacity has declined"
+msgstr "Ёмкость батареи снизилась"
+
+msgid "Battery health"
+msgstr "Состояние батареи"
+
+msgid "Battery health is good"
+msgstr "Батарея в хорошем состоянии"
+
+msgid "Battery health is unavailable"
+msgstr "Состояние батареи недоступно"
+
+msgid "Battery information is unavailable on this machine."
+msgstr "Сведения о батарее недоступны на этом устройстве."
+
+msgid "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+msgstr "Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"
+
+msgid "Brightness"
+msgstr "Яркость"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "CPU and GPU temperatures"
+msgstr "Температура CPU и GPU"
+
+msgid "CPU power"
+msgstr "Мощность CPU"
+
+msgid "CPU power controls are unavailable on this machine."
+msgstr "Управление мощностью CPU недоступно на этом устройстве."
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Charge"
+msgstr "Заряд"
+
+msgid "Charge cycles"
+msgstr "Циклы зарядки"
+
+msgid "Charge limit"
+msgstr "Лимит заряда"
+
+msgid "Charging"
+msgstr "Заряжается"
+
+msgid "Choose a running app"
+msgstr "Выберите запущенное приложение"
+
+msgid "Computer is cool; Dell's own settings control the fan"
+msgstr "Компьютер холодный; вентилятором управляет Dell"
+
+msgid "Could not change hardware settings."
+msgstr "Не удалось изменить настройки оборудования."
+
+msgid "Could not change rule. Check the process name and service."
+msgstr "Не удалось изменить правило. Проверьте имя процесса и службу."
+
+msgid "Could not change startup settings."
+msgstr "Не удалось изменить настройки автозапуска."
+
+msgid "Could not save mode. Check the name, curve and service."
+msgstr "Не удалось сохранить режим. Проверьте название, кривую и службу."
+
+msgid "Custom charge limit"
+msgstr "Свой лимит заряда"
+
+msgid "Dark"
+msgstr "Тёмная"
+
+msgid "Default rules"
+msgstr "Правила по умолчанию"
+
+msgid "Delete"
+msgstr "Удалить"
+
+msgid "Dell/Alienware driver not found; readings unavailable"
+msgstr "Драйвер Dell/Alienware не найден; нет показаний"
+
+msgid "Deutsch"
+msgstr "Deutsch"
+
+msgid "Discharging"
+msgstr "Разряжается"
+
+msgid "Drag the points to change temperature and fan power."
+msgstr "Перетаскивайте точки, чтобы изменить температуру и мощность вентилятора."
+
+msgid "Duplicate"
+msgstr "Дублировать"
+
+msgid "Edit"
+msgstr "Изменить"
+
+msgid "Edit /etc/openg15/rules to change them."
+msgstr "Измените /etc/openg15/rules, чтобы настроить их."
+
+msgid "Edit fan mode"
+msgstr "Изменить режим вентилятора"
+
+msgid "English"
+msgstr "English"
+
+msgid "Español"
+msgstr "Español"
+
+msgid "Everyday use. Balanced heat and noise."
+msgstr "На каждый день. Баланс тепла и шума."
+
+msgid "Fan"
+msgstr "Вентилятор"
+
+msgid "Fan behaviour"
+msgstr "Поведение вентилятора"
+
+msgid "Fan curve · {0}"
+msgstr "Кривая вентилятора · {0}"
+
+msgid "Fans"
+msgstr "Вентиляторы"
+
+msgid "Fans at full power; check ventilation"
+msgstr "Вентиляторы на максимуме; проверьте обдув"
+
+msgid "Fn Lock"
+msgstr "Блокировка Fn"
+
+msgid "Full"
+msgstr "Заряжена"
+
+msgid "Full GPU power, fans start early."
+msgstr "Полная мощность GPU, ранний запуск вентиляторов."
+
+msgid "Full charge (100%)"
+msgstr "Полный заряд (100%)"
+
+msgid "Full charge enabled"
+msgstr "Полный заряд включён"
+
+msgid "Full speed at 95 °C for safety"
+msgstr "Полная скорость при 95 °C для безопасности"
+
+msgid "Full speed at {0} °C"
+msgstr "Полная скорость при {0} °C"
+
+msgid "Function keys"
+msgstr "Функциональные клавиши"
+
+msgid "G-Mode"
+msgstr "Режим G"
+
+msgid "GPU"
+msgstr "GPU"
+
+msgid "GPU active"
+msgstr "GPU активен"
+
+msgid "GPU asleep when idle (battery friendly)"
+msgstr "GPU спит в простое (экономит батарею)"
+
+msgid "Gaming"
+msgstr "Игры"
+
+msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
+msgstr "Режим «Игры» с вентиляторами на 100%. Выключите, чтобы вернуться к прежнему режиму."
+
+msgid "Health"
+msgstr "Состояние"
+
+msgid "High"
+msgstr "Высокая"
+
+msgid "Home"
+msgstr "Главная"
+
+msgid "Icon"
+msgstr "Значок"
+
+msgid "Keep running in the tray"
+msgstr "Продолжать работу в системном лотке"
+
+msgid "Keep steady"
+msgstr "Держать ровно"
+
+msgid "Keeps fan speed steady when temperature drops a few degrees; no noise fluctuations."
+msgstr "Держит обороты при небольшом спаде температуры; без перепадов шума."
+
+msgid "Keyboard controls are unavailable on this machine."
+msgstr "Управление клавиатурой недоступно на этом устройстве."
+
+msgid "Keyboard lights"
+msgstr "Подсветка клавиатуры"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Last 10 minutes"
+msgstr "Последние 10 минут"
+
+msgid "Light"
+msgstr "Светлая"
+
+msgid "Limits sustained CPU power to 55 W for quieter operation."
+msgstr "Ограничивает длительную мощность CPU до 55 W для тихой работы."
+
+msgid "Live temperatures and fans"
+msgstr "Текущие температуры и вентиляторы"
+
+msgid "Longest time away from the socket."
+msgstr "Максимальное время работы без розетки."
+
+msgid "Low"
+msgstr "Низкая"
+
+msgid "MIT License"
+msgstr "Лицензия MIT"
+
+msgid "Maintains fan speed while CPU and GPU load continues, slows down very gradually afterwards."
+msgstr "Сохраняет обороты под нагрузкой CPU и GPU, затем очень плавно снижает их."
+
+msgid "Manual"
+msgstr "Вручную"
+
+msgid "Manual: stays on {0}"
+msgstr "Вручную: остаётся режим {0}"
+
+msgid "Max"
+msgstr "Максимум"
+
+msgid "Mode name"
+msgstr "Название режима"
+
+msgid "Name (1–24 characters)"
+msgstr "Название (1–24 символа)"
+
+msgid "New mode"
+msgstr "Новый режим"
+
+msgid "None"
+msgstr "Нет"
+
+msgid "Normal heating, fans are on"
+msgstr "Обычный нагрев, вентиляторы работают"
+
+msgid "Not charging"
+msgstr "Не заряжается"
+
+msgid "Now"
+msgstr "Сейчас"
+
+msgid "Now: {0}"
+msgstr "Сейчас: {0}"
+
+msgid "Off"
+msgstr "Выключено"
+
+msgid "On AC power"
+msgstr "От сети"
+
+msgid "On battery"
+msgstr "От батареи"
+
+msgid "Open OpenG15"
+msgstr "Открыть OpenG15"
+
+msgid "OpenG15"
+msgstr "OpenG15"
+
+msgid "OpenG15 controls the fan · fan power {0}%"
+msgstr "OpenG15 управляет вентилятором · мощность {0}%"
+
+msgid "OpenG15 service is not running; choices change on screen only"
+msgstr "Служба OpenG15 не запущена; выбор меняется только на экране"
+
+msgid "OpenG15 {0}"
+msgstr "OpenG15 {0}"
+
+msgid "OpenG15 · {0} · CPU {1} °C"
+msgstr "OpenG15 · {0} · CPU {1} °C"
+
+msgid "PL1"
+msgstr "PL1"
+
+msgid "PL2"
+msgstr "PL2"
+
+msgid "Package power"
+msgstr "Мощность пакета CPU"
+
+msgid "Performance"
+msgstr "Производительность"
+
+msgid "Plugged in (50–60%)"
+msgstr "От сети (50–60%)"
+
+msgid "Plugged in most of the time (50–60%)"
+msgstr "Почти всегда от сети (50–60%)"
+
+msgid "Polski"
+msgstr "Polski"
+
+msgid "Predictive"
+msgstr "Упреждающий"
+
+msgid "Process name"
+msgstr "Имя процесса"
+
+msgid "Quit"
+msgstr "Выйти"
+
+msgid "Remove point"
+msgstr "Удалить точку"
+
+msgid "Render / 3D"
+msgstr "Рендер / 3D"
+
+msgid "Restart required to apply firmware settings."
+msgstr "Для применения настроек прошивки требуется перезагрузка."
+
+msgid "Save"
+msgstr "Сохранить"
+
+msgid "Sensor readings unavailable"
+msgstr "Показания датчиков недоступны"
+
+msgid "Settings"
+msgstr "Параметры"
+
+msgid "Silent"
+msgstr "Тихий"
+
+msgid "Smart"
+msgstr "Умный"
+
+msgid "Smart: switches modes for your apps and on battery"
+msgstr "Умный: меняет режимы для приложений и при работе от батареи"
+
+msgid "Start at {0}%"
+msgstr "Начинать при {0}%"
+
+msgid "Start with the system"
+msgstr "Запускать вместе с системой"
+
+msgid "Steady speed under sustained load; no slowdown as it heats up."
+msgstr "Стабильная скорость при долгой нагрузке, без просадок при нагреве."
+
+msgid "Steam games, gamescope"
+msgstr "Игры Steam, gamescope"
+
+msgid "Stop at {0}%"
+msgstr "Завершать при {0}%"
+
+msgid "Switch the function keys between F1–F12 and media controls."
+msgstr "Переключает клавиши F1–F12 между функциями и управлением мультимедиа."
+
+msgid "Switch to Battery when unplugged"
+msgstr "Переключать на «Батарея» при отключении от сети"
+
+msgid "System"
+msgstr "Системная"
+
+msgid "Temperatures are normal"
+msgstr "Температура в норме"
+
+msgid "Theme"
+msgstr "Тема"
+
+msgid "This model has a single white lighting zone."
+msgstr "У этой модели одна зона белой подсветки."
+
+msgid "Turn off G-Mode"
+msgstr "Выключить режим G"
+
+msgid "Turn on G-Mode"
+msgstr "Включить режим G"
+
+msgid "Turn on Smart"
+msgstr "Включить «Умный»"
+
+msgid "Türkçe"
+msgstr "Türkçe"
+
+msgid "Unknown"
+msgstr "Неизвестно"
+
+msgid "Updates every 2 s"
+msgstr "Обновление каждые 2 с"
+
+msgid "Uses the firmware's original sustained CPU power limit."
+msgstr "Использует исходный лимит длительной мощности CPU из прошивки."
+
+msgid "Using your choice: {0}"
+msgstr "Ваш выбор: {0}"
+
+msgid "W"
+msgstr "W"
+
+msgid "Your computer is comfortable"
+msgstr "Ваш компьютер работает спокойно"
+
+msgid "Your computer is very hot"
+msgstr "Ваш компьютер очень горячий"
+
+msgid "Your computer is working"
+msgstr "Ваш компьютер работает"
+
+msgid "a Steam game is running"
+msgstr "запущена игра Steam"
+
+msgid "automatic switching"
+msgstr "автопереключение"
+
+msgid "fan quiet"
+msgstr "вентилятор тихий"
+
+msgid "fan speed by temperature"
+msgstr "скорость по температуре"
+
+msgid "fans spinning"
+msgstr "вентиляторы крутятся"
+
+msgid "fans stopped"
+msgstr "вентиляторы стоят"
+
+msgid "good"
+msgstr "хорошо"
+
+msgid "https://github.com/Berkayr/OpenG15"
+msgstr "https://github.com/Berkayr/OpenG15"
+
+msgid "noise ceiling ≈{0} dB"
+msgstr "порог шума ≈{0} dB"
+
+msgid "now {0}° · {1}"
+msgstr "сейчас {0}° · {1}"
+
+msgid "rpm"
+msgstr "rpm"
+
+msgid "running on battery"
+msgstr "работает от батареи"
+
+msgid "{0} because {1}"
+msgstr "{0}, так как {1}"
+
+msgid "{0} is running"
+msgstr "{0} работает"
+
+msgid "{0} · {1}"
+msgstr "{0} · {1}"
+
+msgid "{0}%"
+msgstr "{0}%"
+
+msgid "{0}°"
+msgstr "{0}°"
+
+msgid "°C"
+msgstr "°C"
+
+msgid "–"
+msgstr "–"
+
+msgid "≈{0} dB"
+msgstr "≈{0} dB"
+
+msgid "● CPU {0}"
+msgstr "● CPU {0}"
+
+msgid "● GPU {0}"
+msgstr "● GPU {0}"
+
+msgid "Français"
+msgstr "Français"
+
+msgid "Italiano"
+msgstr "Italiano"
+
+msgid "Português (Brasil)"
+msgstr "Português (Brasil)"
+
+msgid "Русский"
+msgstr "Русский"
+
+msgid "Українська"
+msgstr "Українська"
+
+msgid "日本語"
+msgstr "日本語"
+
+msgid "简体中文"
+msgstr "简体中文"
+
+msgid "한국어"
+msgstr "한국어"
+
+msgid "Nederlands"
+msgstr "Nederlands"
+
+msgid "Čeština"
+msgstr "Čeština"
+
+msgid "CPU power is managed by thermald on this system."
+msgstr "В этой системе мощностью процессора управляет thermald."
+
+msgid "CPU power is managed by the laptop firmware on this system."
+msgstr "В этой системе мощностью процессора управляет прошивка ноутбука."

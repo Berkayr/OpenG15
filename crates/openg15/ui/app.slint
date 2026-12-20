@@ -1,10 +1,13 @@
-// OpenG15 main window, layout "B · Sade" (chosen 20.12.2026), light and dark.
+// OpenG15 main window, light and dark.
 
-import { Palette, AboutSlint, ScrollView } from "std-widgets.slint";
+import { Palette, ScrollView, Button, LineEdit, ComboBox, Slider } from "std-widgets.slint";
 
 export global Theme {
     in property <int> preference;
-    out property <bool> dark: preference == 2 || (preference == 0 && Palette.color-scheme == ColorScheme.dark);
+    // Unknown delegates the scheme to Slint's live system palette.
+    changed preference => { Palette.color-scheme = preference == 2 ? ColorScheme.dark : preference == 1 ? ColorScheme.light : ColorScheme.unknown; }
+    property <color> palette-background: Palette.background;
+    out property <bool> dark: preference == 2 || (preference == 0 && palette-background.to-oklch().lightness < 0.5);
     out property <color> bg: dark ? #16181d : #f6f7f9;
     out property <color> side: dark ? #1c1f25 : #eef0f3;
     out property <color> card: dark ? #20232a : #ffffff;
@@ -33,6 +36,9 @@ export struct CurveInfo {
     full: int,
 }
 
+export struct RuleInfo { app: string, mode: int }
+export struct EditPoint { temp: int, boost: int }
+
 export struct ModeInfo {
     icon: string,
     title: string,
@@ -56,7 +62,7 @@ component Logo inherits Rectangle {
 }
 
 component NavItem inherits Rectangle {
-    in property <string> icon;
+    in property <image> icon;
     in property <string> label;
     in property <bool> active;
     callback clicked;
@@ -68,12 +74,11 @@ component NavItem inherits Rectangle {
     HorizontalLayout {
         padding-left: 10px;
         spacing: 10px;
-        Text {
-            text: icon;
+        Image {
+            source: icon;
             width: 18px;
-            vertical-alignment: center;
-            horizontal-alignment: center;
-            color: active ? Theme.text : Theme.muted;
+            height: 18px;
+            colorize: active ? Theme.text : Theme.muted;
         }
         Text {
             text: label;
@@ -95,14 +100,15 @@ component ModeCard inherits Rectangle {
     in property <bool> active;
     in property <bool> chosen;
     callback clicked;
-    min-height: 128px;
+    min-height: 148px;
+    clip: true;
     border-radius: 14px;
     background: active ? Theme.accent-soft : Theme.card;
     border-width: active ? 2px : 1px;
     border-color: active || chosen ? Theme.accent : (touch.has-hover ? Theme.muted : Theme.line);
     VerticalLayout {
-        padding: 14px;
-        spacing: 6px;
+        padding: 12px;
+        spacing: 4px;
         alignment: start;
         Text {
             text: info.icon;
@@ -111,6 +117,8 @@ component ModeCard inherits Rectangle {
         }
         Text {
             text: info.title;
+            wrap: word-wrap;
+            overflow: elide;
             font-size: 15px;
             font-weight: 650;
             color: active ? Theme.accent : Theme.text;
@@ -183,6 +191,7 @@ component Stat inherits Rectangle {
 component Card inherits Rectangle {
     in property <string> title;
     in property <string> note;
+    in property <bool> wrap-title;
     border-radius: 14px;
     background: Theme.card;
     border-width: 1px;
@@ -190,15 +199,19 @@ component Card inherits Rectangle {
     VerticalLayout {
         padding: 16px;
         spacing: 10px;
-        HorizontalLayout {
+        if root.title != "" || root.note != "": HorizontalLayout {
+            spacing: 8px;
             Text {
                 text: title;
+                wrap: root.wrap-title ? word-wrap : no-wrap;
                 font-size: 14px;
                 font-weight: 650;
                 color: Theme.text;
             }
             Text {
                 text: note;
+                min-width: 0px;
+                visible: self.width >= self.preferred-width;
                 font-size: 12px;
                 color: Theme.muted;
                 horizontal-alignment: right;
@@ -215,13 +228,14 @@ component Chart inherits Rectangle {
     out property <float> plot-height: (self.height - 22px) / 1px;
     in property <string> cpu-path;
     in property <string> gpu-path;
+    in property <float> plot-min: 30;
     in property <float> cpu-now;
     in property <float> gpu-now;
     in property <bool> cpu-available;
     in property <bool> gpu-available;
-    // Grid at 90, 60 and 30 °C (the plot spans 0–100 °C).
+    // Grid at 90, 60 and 30 °C; extend the domain for cooler readings.
     for deg in [90, 60, 30]: Rectangle {
-        y: (root.height - 22px) * (1 - deg / 100);
+        y: (root.height - 22px) * (100 - deg) / (100 - root.plot-min);
         height: 1px;
         background: Theme.grid;
         Text {
@@ -239,6 +253,7 @@ component Chart inherits Rectangle {
         height: root.height - 22px;
         viewbox-width: root.plot-width;
         viewbox-height: root.plot-height;
+        fit: fill;
         commands: p.c;
         stroke: p.k;
         stroke-width: 2.5px;
@@ -276,6 +291,7 @@ component CurveChart inherits Rectangle {
     in property <bool> show-now;
     property <length> pw: self.width - 34px;
     property <length> ph: self.height - 18px;
+    property <length> marker-x: 34px + root.pw * clamp((root.now-c - 30) / 70, 0, 1);
     for v in [100, 50, 0]: Rectangle {
         x: 34px;
         width: root.pw;
@@ -328,13 +344,6 @@ component CurveChart inherits Rectangle {
         height: 1.5px;
         background: Theme.muted;
     }
-    Text {
-        x: 34px + 6px;
-        y: root.ph * (1 - root.ceiling / 100) - 16px;
-        text: @tr("noise ceiling ≈{0} dB", root.ceiling-noise);
-        font-size: 11px;
-        color: Theme.muted;
-    }
     // Current temperature marker.
     if root.show-now: Rectangle {
         x: 34px + root.pw * clamp((root.now-c - 30) / 70, 0, 1);
@@ -351,13 +360,31 @@ component CurveChart inherits Rectangle {
         border-radius: 5px;
         background: #ff8a3d;
     }
-    if root.show-now: Text {
-        x: min(34px + root.pw * clamp((root.now-c - 30) / 70, 0, 1) + 6px, root.width - self.preferred-width);
+    if root.show-now: Rectangle {
+        width: min(marker-label.preferred-width + 4px, root.width);
+        height: marker-label.preferred-height;
+        x: max(0px, root.marker-x + 4px + self.width <= root.width ? root.marker-x + 4px : root.marker-x - 4px - self.width);
         y: 0;
-        text: @tr("now {0}° · {1}", round(root.now-c), root.now-boost == 0 ? @tr("fan quiet") : @tr("≈{0} dB", root.now-noise));
-        font-size: 11px;
-        font-weight: 600;
-        color: #ff8a3d;
+        background: Theme.card;
+        marker-label := Text {
+            text: @tr("now {0}° · {1}", round(root.now-c), root.now-boost == 0 ? @tr("fan quiet") : @tr("≈{0} dB", root.now-noise));
+            font-size: 11px;
+            font-weight: 600;
+            color: #ff8a3d;
+            horizontal-alignment: center;
+        }
+    }
+    Rectangle {
+        width: ceiling-label.preferred-width + 8px;
+        height: 16px;
+        x: root.width - self.width;
+        y: max(16px, root.ph * (1 - root.ceiling / 100) - 16px);
+        background: Theme.card;
+        ceiling-label := Text {
+            text: @tr("noise ceiling ≈{0} dB", root.ceiling-noise);
+            font-size: 11px;
+            color: Theme.muted;
+        }
     }
 }
 
@@ -366,10 +393,11 @@ component Option inherits Rectangle {
     in property <string> detail;
     in property <bool> on;
     callback toggled();
-    height: 54px;
+    min-height: max(54px, option-body.min-height + 12px);
+    vertical-stretch: 0;
     border-radius: 10px;
     background: Theme.soft;
-    HorizontalLayout {
+    option-body := HorizontalLayout {
         padding-left: 11px;
         padding-right: 11px;
         spacing: 10px;
@@ -378,11 +406,12 @@ component Option inherits Rectangle {
             spacing: 2px;
             Text {
                 text: root.title;
+                wrap: word-wrap;
                 font-size: 13px;
                 font-weight: 600;
                 color: Theme.text;
             }
-            Text {
+            if root.detail != "": Text {
                 text: root.detail;
                 font-size: 11px;
                 color: Theme.muted;
@@ -392,7 +421,7 @@ component Option inherits Rectangle {
         Rectangle {
             width: 38px;
             height: 22px;
-            y: (54px - 22px) / 2;
+            y: (root.height - 22px) / 2;
             border-radius: 11px;
             background: root.on ? Theme.accent : (Theme.dark ? #3a3f49 : #c9ced6);
             Rectangle {
@@ -441,23 +470,114 @@ component Choices inherits Rectangle {
     }
 }
 
+component PageScroll inherits ScrollView {
+    in property <length> page-padding: 26px;
+    in property <length> page-padding-top: page-padding;
+    in property <length> page-spacing: 18px;
+    content-width: self.width - 14px;
+    content-height: max(self.height, body.min-height);
+    horizontal-scrollbar-policy: always-off;
+    body := VerticalLayout {
+        width: parent.content-width;
+        height: parent.content-height;
+        padding: root.page-padding;
+        padding-top: root.page-padding-top;
+        spacing: root.page-spacing;
+        @children
+    }
+}
+
 export component AppWindow inherits Window {
     title: @tr("OpenG15");
     preferred-width: 1180px;
-    preferred-height: 760px;
-    min-width: 960px;
+    preferred-height: 788px;
+    min-width: 900px;
     min-height: 600px;
     background: Theme.bg;
     default-font-size: 14px;
 
     icon: @image-url("openg15.svg");
-    property <[ModeInfo]> modes: [
+    property <[ModeInfo]> builtins: [
         { icon: "🌙", title: @tr("Silent"), desc: @tr("Almost inaudible fan. Study, films, night.") },
         { icon: "⚖️", title: @tr("Balanced"), desc: @tr("Everyday use. Balanced heat and noise.") },
         { icon: "🎮", title: @tr("Gaming"), desc: @tr("Full GPU power, fans start early.") },
         { icon: "🧊", title: @tr("Render / 3D"), desc: @tr("Steady speed under sustained load; no slowdown as it heats up.") },
         { icon: "🔋", title: @tr("Battery"), desc: @tr("Longest time away from the socket.") },
     ];
+    in property <[ModeInfo]> custom-modes;
+    out property <int> mode-count: 5 + root.custom-modes.length;
+    public pure function mode-info(i: int) -> ModeInfo {
+        return i < 5 ? root.builtins[i] : root.custom-modes[i - 5];
+    }
+    in property <[string]> mode-labels;
+    in property <[RuleInfo]> rules;
+    in-out property <bool> battery-rule: true;
+    in property <[string]> running-apps;
+    in-out property <bool> adding-rule;
+    in-out property <string> rule-app;
+    in-out property <int> rule-mode: 1;
+    in-out property <bool> editing;
+    in property <bool> editing-existing;
+    in-out property <string> edit-name;
+    in-out property <string> edit-icon;
+    in property <[EditPoint]> edit-points;
+    in property <CurveInfo> edit-curve;
+    in property <int> edit-selected: -1;
+    in property <bool> edit-can-add;
+    in property <bool> edit-can-remove;
+    in-out property <bool> edit-error;
+    in-out property <bool> rule-error;
+    in property <bool> rule-valid;
+    callback validate-rule(string);
+    in property <bool> cap-health;
+    in property <bool> cap-charge;
+    in property <bool> cap-power;
+    in property <bool> power-managed-by-thermald;
+    in property <bool> power-managed-by-firmware;
+    in property <bool> cap-kbd;
+    in property <bool> cap-timeout;
+    in property <bool> cap-fnlock;
+    in property <bool> cap-gmode;
+    in property <string> battery-health: "–";
+    in property <string> battery-cycles: "–";
+    in property <string> battery-capacity: "–";
+    in property <int> battery-status;
+    in property <bool> on-ac;
+    in property <bool> on-ac-known: true;
+    in-out property <int> charge-start: 75;
+    in-out property <int> charge-stop: 80;
+    in property <bool> standard-charge;
+    in-out property <bool> charge-adjusted;
+    out property <int> charge-preset: root.standard-charge && !root.charge-adjusted ? 2 : root.charge-start == 50 && root.charge-stop == 60 ? 0 : root.charge-start == 75 && root.charge-stop == 80 ? 1 : -1;
+    in property <[string]> sensor-lines;
+    in property <string> pl1: "–";
+    in property <string> pl2: "–";
+    in property <string> package-watts: "–";
+    in property <int> power-preset: 1;
+    in property <bool> gmode;
+    in property <int> keyboard-level: 1;
+    in property <[string]> timeout-ac-options;
+    in property <[string]> timeout-batt-options;
+    in property <string> timeout-ac: "30s";
+    in property <string> timeout-batt: "10s";
+    in property <bool> fnlock;
+    in property <bool> pending-reboot;
+    in property <bool> feature-error;
+    callback feature-command(string);
+
+    callback open-editor(int, bool);
+    callback drag-point(int, int, bool);
+    callback add-point();
+    callback remove-point();
+    callback save-mode(string, string);
+    callback delete-mode();
+    callback cancel-editor();
+    callback open-rule();
+    callback save-rule(string, int);
+    callback delete-rule(string);
+    callback battery-changed(bool);
+    out property <string> behaviour-status: root.gmode ? @tr("G-Mode") : root.smart ? @tr("Smart: switches modes for your apps and on battery") : @tr("Manual: stays on {0}", root.chosen-title);
+    out property <bool> manual-banner: !root.smart;
     in property <[CurveInfo]> curves: [ {}, {}, {}, {}, {} ];
     in-out property <int> chosen-mode: 1;
     in property <int> active-mode: 1;
@@ -466,9 +586,9 @@ export component AppWindow inherits Window {
     property <string> reason: root.reason-kind == 1 ? @tr("{0} is running", root.reason-app)
         : root.reason-kind == 2 ? @tr("a Steam game is running")
         : root.reason-kind == 3 ? @tr("running on battery") : @tr("automatic switching");
-    property <string> active-title: root.modes[root.active-mode].title;
-    property <string> chosen-title: root.modes[root.chosen-mode].title;
-    out property <string> override-status: @tr("{0} because {1}", root.active-title, root.reason);
+    property <string> active-title: root.mode-info(root.active-mode).title;
+    property <string> chosen-title: root.mode-info(root.chosen-mode).title;
+    out property <string> override-status: root.smart && root.reason-kind != 0 ? @tr("{0} because {1}", root.active-title, root.reason) : root.active-title;
     property <float> hottest: max(root.cpu-temp, root.gpu-temp);
     property <string> headline: !root.driver-found ? @tr("Sensor readings unavailable")
         : root.hottest < 70 ? @tr("Your computer is comfortable")
@@ -490,9 +610,11 @@ export component AppWindow inherits Window {
     in property <string> cpu-path;
     in property <string> gpu-path;
     in property <bool> gpu-asleep;
+    in property <bool> gpu-state-known;
     in-out property <bool> smart: true;
     in-out property <bool> steady;
     in-out property <bool> predictive;
+    callback smart-changed(bool);
     callback options-changed();
     in property <bool> service-ok;
     in property <bool> service-custom;
@@ -502,6 +624,7 @@ export component AppWindow inherits Window {
         : @tr("Computer is cool; Dell's own settings control the fan");
     in-out property <int> page: 0;
     callback mode-selected(int);
+    in property <float> plot-min: 30;
     out property <float> plot-width: chart.plot-width;
     out property <float> plot-height: chart.plot-height;
     in property <float> curve-boost;
@@ -511,10 +634,18 @@ export component AppWindow inherits Window {
     in property <string> version;
     callback language-changed(int);
     callback theme-changed(int);
+    callback open-github();
+    in property <bool> keep-in-tray: true;
+    in property <bool> start-with-system;
+    in property <bool> startup-error;
+    callback keep-in-tray-changed(bool);
+    callback start-with-system-changed(bool);
 
     HorizontalLayout {
+        x: 0px; y: 0px;
+        width: root.width; height: root.height;
         Rectangle {
-            width: 212px;
+            width: root.width < 1000px ? 180px : 224px;
             background: Theme.side;
             VerticalLayout {
                 padding: 14px;
@@ -535,50 +666,47 @@ export component AppWindow inherits Window {
                     }
                 }
                 for item[i] in [
-                    { icon: "⌂", label: @tr("Home") },
-                    { icon: "≋", label: @tr("Fans") },
-                    { icon: "↻", label: @tr("Auto switch") },
+                    { icon: @image-url("icons/home.svg"), label: @tr("Home") },
+                    { icon: @image-url("icons/fans.svg"), label: @tr("Fans") },
+                    { icon: @image-url("icons/performance.svg"), label: @tr("Performance") },
+                    { icon: @image-url("icons/auto.svg"), label: @tr("Auto switch") },
+                    { icon: @image-url("icons/health.svg"), label: @tr("Health") },
+                    { icon: @image-url("icons/keyboard.svg"), label: @tr("Keyboard lights") },
+                    { icon: @image-url("icons/settings.svg"), label: @tr("Settings") },
                 ]: NavItem {
                     icon: item.icon;
                     label: item.label;
                     active: root.page == i;
-                    clicked => {
-                        root.page = i;
-                    }
+                    clicked => { root.page = i; }
                 }
                 Rectangle { }
-                NavItem {
-                    icon: "⚙";
-                    label: @tr("Settings");
-                    active: root.page == 3;
-                    clicked => {
-                        root.page = 3;
-                    }
-                }
             }
         }
 
         Rectangle {
-            VerticalLayout {
+            PageScroll {
                 visible: root.page == 0;
-                padding: 26px;
-                padding-top: 24px;
-                spacing: 18px;
+                page-padding: root.width < 1000px ? 16px : 26px;
+                page-padding-top: 24px;
+                page-spacing: 12px;
                 HorizontalLayout {
                     VerticalLayout {
                         spacing: 3px;
                         Text {
                             text: root.headline;
+                            wrap: word-wrap;
                             font-size: 22px;
                             font-weight: 700;
                             color: Theme.text;
                         }
                         Text {
                             text: root.subline;
+                            wrap: word-wrap;
                             font-size: 13px;
                             color: Theme.muted;
                         }
-                        if root.active-mode != root.chosen-mode: Text {
+                        Text { text: root.behaviour-status; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+                        if root.smart && root.reason-kind != 0: Text {
                             text: root.override-status;
                             color: Theme.accent;
                             font-size: 13px;
@@ -590,24 +718,29 @@ export component AppWindow inherits Window {
                         labels: [@tr("Manual"), @tr("Smart")];
                         selected: root.smart ? 1 : 0;
                         changed(i) => {
-                            root.smart = i == 1;
-                            root.options-changed();
+                            root.smart-changed(i == 1);
                         }
                     }
                 }
 
-                HorizontalLayout {
-                    spacing: 12px;
-                    for m[i] in root.modes: ModeCard {
-                        // Equal widths: without this, long English text makes uneven cards.
-                        preferred-width: 1px;
-                        min-width: 0px;
-                        horizontal-stretch: 1;
-                        info: m;
-                        active: root.active-mode == i;
-                        chosen: root.chosen-mode == i;
-                        clicked => {
-                            root.mode-selected(i);
+                ScrollView {
+                    height: 148px;
+                    vertical-stretch: 0;
+                    content-width: max(self.width, root.mode-count * 160px);
+                    content-height: 148px;
+                    vertical-scrollbar-policy: always-off;
+                    HorizontalLayout {
+                        width: parent.content-width;
+                        height: 148px;
+                        spacing: 12px;
+                        for i in root.mode-count: ModeCard {
+                            preferred-width: 1px;
+                            min-width: 0px;
+                            horizontal-stretch: 1;
+                            info: root.mode-info(i);
+                            active: root.active-mode == i;
+                            chosen: root.chosen-mode == i;
+                            clicked => { root.mode-selected(i); }
                         }
                     }
                 }
@@ -616,10 +749,14 @@ export component AppWindow inherits Window {
                     spacing: 16px;
                     Card {
                         horizontal-stretch: 1.25;
+                        min-width: 280px;
+                        preferred-width: 1px;
                         title: @tr("Last 10 minutes");
                         note: @tr("CPU and GPU temperatures");
                         chart := Chart {
+                            min-height: 112px;
                             vertical-stretch: 1;
+                            plot-min: root.plot-min;
                             cpu-path: root.cpu-path;
                             gpu-path: root.gpu-path;
                             cpu-now: root.cpu-temp;
@@ -631,21 +768,23 @@ export component AppWindow inherits Window {
                             spacing: 8px;
                             Text {
                                 text: @tr("Fan curve · {0}", root.active-title);
+                                wrap: word-wrap;
                                 font-size: 14px;
                                 font-weight: 650;
                                 color: Theme.text;
                             }
                             Text {
                                 text: @tr("fan speed by temperature");
+                                visible: self.width >= self.preferred-width;
                                 font-size: 12px;
                                 color: Theme.muted;
                                 horizontal-alignment: right;
                                 horizontal-stretch: 1;
                                 min-width: 0px;
-                                overflow: elide;
                             }
                         }
                         CurveChart {
+                            min-height: 110px;
                             vertical-stretch: 1;
                             curve-path: root.curves[root.active-mode].line;
                             area-path: root.curves[root.active-mode].area;
@@ -660,6 +799,8 @@ export component AppWindow inherits Window {
 
                     Card {
                         horizontal-stretch: 1;
+                        min-width: 300px;
+                        preferred-width: 1px;
                         title: @tr("Now");
                         note: @tr("Updates every 2 s");
                         GridLayout {
@@ -698,7 +839,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        if root.driver-found: Rectangle {
+                        if root.gpu-state-known: Rectangle {
                             height: 36px;
                             border-radius: 10px;
                             background: Theme.soft;
@@ -707,6 +848,7 @@ export component AppWindow inherits Window {
                                 padding-right: 11px;
                                 Text {
                                     text: root.gpu-asleep ? @tr("GPU asleep when idle (battery friendly)") : @tr("GPU active");
+                                    wrap: word-wrap;
                                     font-size: 13px;
                                     color: Theme.text;
                                     vertical-alignment: center;
@@ -764,10 +906,13 @@ export component AppWindow inherits Window {
                 }
             }
             VerticalLayout {
-                visible: root.page == 1;
+                visible: root.page == 1 && !root.editing;
                 padding: 26px;
                 spacing: 12px;
-                Text { text: @tr("Fans"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                HorizontalLayout {
+                    Text { text: @tr("Fans"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                    Button { text: @tr("New mode"); width: 160px; enabled: root.mode-count < 13; clicked => { root.open-editor(-1, false); } }
+                }
                 ScrollView {
                     vertical-stretch: 1;
                     content-width: self.width - 14px;
@@ -775,8 +920,8 @@ export component AppWindow inherits Window {
                     horizontal-scrollbar-policy: always-off;
                     fan-list := VerticalLayout {
                         spacing: 10px;
-                        for m[i] in root.modes: Rectangle {
-                            min-height: 116px;
+                        for i in root.mode-count: Rectangle {
+                            min-height: root.active-mode == i ? 140px : 116px;
                             border-radius: 14px;
                             background: root.active-mode == i ? Theme.accent-soft : Theme.card;
                             border-width: root.active-mode == i ? 2px : 1px;
@@ -785,12 +930,13 @@ export component AppWindow inherits Window {
                                 padding: 16px;
                                 spacing: 20px;
                                 VerticalLayout {
-                                    width: 190px;
+                                    width: 225px;
                                     alignment: center;
                                     spacing: 6px;
-                                    Text { text: m.icon + " " + m.title; font-size: 16px; font-weight: 650; color: Theme.text; }
-                                    Text { text: @tr("Full speed at {0} °C", root.curves[i].full); color: Theme.muted; }
+                                    Text { text: root.mode-info(i).icon + " " + root.mode-info(i).title; font-size: 16px; font-weight: 650; color: Theme.text; wrap: word-wrap; }
+                                    Text { text: @tr("Full speed at {0} °C", root.curves[i].full); color: Theme.muted; wrap: word-wrap; }
                                     if root.active-mode == i: Text { text: @tr("Active"); color: Theme.accent; }
+                                    Button { text: i < 5 ? @tr("Duplicate") : @tr("Edit"); enabled: i >= 5 || root.mode-count < 13; clicked => { root.open-editor(i, i >= 5); } }
                                 }
                                 CurveChart {
                                     curve-path: root.curves[i].line;
@@ -803,10 +949,72 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            VerticalLayout {
-                visible: root.page == 2;
-                padding: 26px;
-                spacing: 18px;
+            PageScroll {
+                visible: root.page == 1 && root.editing;
+                page-padding: root.width < 1000px ? 16px : 26px;
+                page-spacing: 12px;
+                Text { text: @tr("Edit fan mode"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                Card {
+                    title: @tr("Mode name");
+                    LineEdit { text <=> root.edit-name; placeholder-text: @tr("Name (1–24 characters)"); }
+                    Text { text: @tr("Icon"); color: Theme.text; }
+                    for row in 3: HorizontalLayout {
+                        spacing: 4px;
+                        for col in 8: Button {
+                            property <[string]> icons: ["🌙", "⚖️", "🎮", "🧊", "🔋", "🔥", "❄️", "💻", "🎧", "🎵", "🎬", "📚", "🌿", "⚡", "🚀", "🛠️", "🎨", "⭐", "☀️", "🌈", "💨", "🏠", "💼", "🌀"];
+                            text: icons[row * 8 + col];
+                            checkable: true;
+                            checked: root.edit-icon == self.text;
+                            clicked => { root.edit-icon = root.edit-icon == self.text ? "" : self.text; }
+                        }
+                    }
+                    Button { text: @tr("None"); enabled: root.edit-icon != ""; checkable: true; checked: root.edit-icon == ""; clicked => { root.edit-icon = ""; } }
+                    Text { text: @tr("Drag the points to change temperature and fan power."); color: Theme.muted; wrap: word-wrap; }
+                    editor-chart := CurveChart {
+                        min-height: 140px;
+                        vertical-stretch: 1;
+                        curve-path: root.edit-curve.line;
+                        area-path: root.edit-curve.area;
+                        ceiling: root.edit-curve.ceiling;
+                        ceiling-noise: root.edit-curve.noise;
+                        for point[i] in root.edit-points: Rectangle {
+                            x: 34px + (parent.width - 34px) * (point.temp - 30) / 70 - 7px;
+                            y: (parent.height - 18px) * (1 - point.boost / 100) - 7px;
+                            width: 14px; height: 14px; border-radius: 7px;
+                            background: root.edit-selected == i ? Theme.accent : Theme.card;
+                            border-width: 2px; border-color: Theme.accent;
+                        }
+                        drag := TouchArea {
+                            x: 34px; y: 0px; width: parent.width - 34px; height: parent.height - 18px;
+                            pointer-event(event) => {
+                                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                                    root.drag-point(round(30 + 70 * self.mouse-x / self.width), round(100 * (1 - self.mouse-y / self.height)), true);
+                                }
+                            }
+                            moved => {
+                                if self.pressed {
+                                    root.drag-point(round(30 + 70 * self.mouse-x / self.width), round(100 * (1 - self.mouse-y / self.height)), false);
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        Button { text: @tr("Add point"); enabled: root.edit-can-add; clicked => { root.add-point(); } }
+                        Button { text: @tr("Remove point"); enabled: root.edit-can-remove; clicked => { root.remove-point(); } }
+                    }
+                    Text { text: @tr("Full speed at 95 °C for safety"); color: Theme.muted; wrap: word-wrap; }
+                }
+                if root.edit-error: Text { text: @tr("Could not save mode. Check the name, curve and service."); color: #d9822b; wrap: word-wrap; }
+                HorizontalLayout {
+                    Button { text: @tr("Save"); clicked => { root.save-mode(root.edit-name, root.edit-icon); } }
+                    Button { text: @tr("Delete"); enabled: root.editing-existing; clicked => { root.delete-mode(); } }
+                    Button { text: @tr("Cancel"); clicked => { root.cancel-editor(); } }
+                }
+            }
+            PageScroll {
+                visible: root.page == 3;
+                page-padding: root.width < 1000px ? 16px : 26px;
+                page-spacing: 18px;
                 HorizontalLayout {
                     Text { text: @tr("Auto switch"); font-size: 22px; font-weight: 700; color: Theme.text; }
                     Choices {
@@ -818,42 +1026,183 @@ export component AppWindow inherits Window {
                 }
                 Card {
                     vertical-stretch: 0;
-                    title: root.active-mode != root.chosen-mode ? @tr("Now: {0}", root.override-status) : @tr("Using your choice: {0}", root.chosen-title);
+                    title: root.smart && root.reason-kind != 0 ? @tr("Now: {0}", root.override-status) : @tr("Using your choice: {0}", root.chosen-title);
                     Text { text: root.service-note; color: root.service-ok ? Theme.muted : #d9822b; wrap: word-wrap; }
+                }
+                if root.manual-banner: Card {
+                    vertical-stretch: 0;
+                    title: @tr("Automatic switching is off. Turn on Smart to use these rules.");
+                    wrap-title: true;
+                    Button { text: @tr("Turn on Smart"); clicked => { root.smart = true; root.options-changed(); } }
+                }
+                HorizontalLayout {
+                    Text { text: @tr("App rules"); color: Theme.text; font-size: 16px; font-weight: 650; }
+                    Button { text: @tr("Add app"); width: 160px; enabled: root.rules.length < 64; clicked => { root.open-rule(); } }
+                }
+                if root.adding-rule: Card {
+                    vertical-stretch: 0;
+                    title: @tr("Add app");
+                    LineEdit { text <=> root.rule-app; placeholder-text: @tr("Process name"); edited(text) => { root.validate-rule(text); } }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: @tr("Choose a running app"); color: Theme.muted; vertical-alignment: center; }
+                        ComboBox {
+                            horizontal-stretch: 1;
+                            model: root.running-apps;
+                            current-index: -1;
+                            selected(value) => { root.rule-app = value; root.validate-rule(value); }
+                        }
+                    }
+                    ComboBox { model: root.mode-labels; current-index <=> root.rule-mode; }
+                    HorizontalLayout {
+                        Button { text: @tr("Save"); enabled: root.rule-valid; clicked => { root.save-rule(root.rule-app, root.rule-mode); } }
+                        Button { text: @tr("Cancel"); clicked => { root.adding-rule = false; root.rule-error = false; } }
+                    }
+                }
+                if root.rule-error: Text { text: @tr("Could not change rule. Check the process name and service."); color: #d9822b; wrap: word-wrap; }
+                Option {
+                    title: @tr("Switch to Battery when unplugged");
+                    on: root.battery-rule;
+                    opacity: root.smart ? 1 : 0.55;
+                    toggled => { root.battery-changed(!root.battery-rule); }
+                }
+                VerticalLayout {
+                    vertical-stretch: 0;
+                    spacing: 6px;
+                    for rule in root.rules: Rectangle {
+                        height: 44px;
+                        opacity: root.smart ? 1 : 0.55;
+                        border-radius: 10px;
+                        background: Theme.card;
+                        HorizontalLayout {
+                            padding: 8px; spacing: 8px;
+                            Text { text: rule.app; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                            Text { text: root.mode-info(rule.mode).title; width: 220px; color: Theme.accent; vertical-alignment: center; overflow: elide; }
+                            Button { text: @tr("Delete"); width: 110px; clicked => { root.delete-rule(rule.app); } }
+                        }
+                    }
+                }
+
+                Rectangle { vertical-stretch: 1; }
+            }
+            PageScroll {
+                visible: root.page == 2;
+                page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 18px;
+                Text { text: @tr("Performance"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                if !root.cap-power: Text {
+                    text: root.power-managed-by-firmware ? @tr("CPU power is managed by the laptop firmware on this system.")
+                        : root.power-managed-by-thermald ? @tr("CPU power is managed by thermald on this system.")
+                        : @tr("CPU power controls are unavailable on this machine.");
+                    color: Theme.muted; wrap: word-wrap;
+                }
+                if root.cap-power: Card {
+                    vertical-stretch: 0;
+                    title: @tr("CPU power");
+                    HorizontalLayout {
+                        Stat { label: @tr("PL1"); value: root.pl1; unit: @tr("W"); fraction: root.pl1.to-float() / 191; bar: Theme.accent; }
+                        Stat { label: @tr("PL2"); value: root.pl2; unit: @tr("W"); fraction: root.pl2.to-float() / 191; bar: Theme.accent; }
+                        Stat { label: @tr("Package power"); value: root.package-watts; unit: @tr("W"); fraction: root.package-watts.to-float() / 191; bar: Theme.accent; }
+                    }
+                    Choices {
+                        labels: [@tr("Silent"), @tr("Balanced"), @tr("Max")];
+                        selected: root.power-preset;
+                        changed(i) => { root.feature-command("power preset=" + (i == 0 ? "silent" : i == 1 ? "balanced" : "max")); }
+                    }
+                    Text { text: root.power-preset == 0 ? @tr("Limits sustained CPU power to 55 W for quieter operation.") : root.power-preset == 1 ? @tr("Uses the firmware's original sustained CPU power limit.") : @tr("Allows up to 115 W sustained CPU power, within firmware limits."); color: Theme.muted; wrap: word-wrap; }
+                }
+                if root.cap-gmode: Card {
+                    vertical-stretch: 0; title: @tr("G-Mode");
+                    Text { text: @tr("Gaming mode with fans at 100%. Turn off to return to your previous mode."); color: Theme.muted; wrap: word-wrap; }
+                    Button { text: root.gmode ? @tr("Turn off G-Mode") : @tr("Turn on G-Mode"); primary: root.gmode; clicked => { root.feature-command(root.gmode ? "gmode off" : "gmode on"); } }
+                }
+                if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
+                Rectangle { vertical-stretch: 1; }
+            }
+            PageScroll {
+                visible: root.page == 4;
+                page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 14px;
+                Text { text: @tr("Health"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                if !root.cap-health: Text { text: @tr("Battery information is unavailable on this machine."); color: Theme.muted; }
+                if root.cap-health: Card {
+                    vertical-stretch: 0; title: @tr("Battery");
+                    HorizontalLayout {
+                        Stat { label: @tr("Battery health"); value: root.battery-health; unit: "%"; fraction: root.battery-health.to-float() / 100; bar: Theme.gpu; }
+                        Stat { label: @tr("Charge cycles"); value: root.battery-cycles; unit: ""; fraction: 0; bar: Theme.gpu; }
+                        Stat { label: @tr("Charge"); value: root.battery-capacity; unit: "%"; fraction: root.battery-capacity.to-float() / 100; bar: Theme.gpu; }
+                    }
+                    Text { text: root.battery-health == "–" ? @tr("Battery health is unavailable") : root.battery-health.to-float() >= 80 ? @tr("Battery health is good") : @tr("Battery capacity has declined"); color: Theme.text; }
+                    Text { text: (!root.on-ac-known ? @tr("Unknown") : root.on-ac ? @tr("AC connected") : @tr("On battery")) + " · " + (root.battery-status == 1 ? @tr("Charging") : root.battery-status == 2 ? @tr("Discharging") : root.battery-status == 3 ? @tr("Full") : root.battery-status == 4 ? @tr("Not charging") : @tr("Unknown")); color: Theme.muted; }
+                }
+                if root.cap-charge: Card {
+                    vertical-stretch: 0; title: @tr("Charge limit");
+                    Choices {
+                        labels: [@tr("Plugged in (50–60%)"), @tr("Balanced (75–80%)"), @tr("Full charge (100%)")];
+                        selected: root.charge-preset;
+                        changed(i) => { root.feature-command(i == 0 ? "charge start=50 stop=60" : i == 1 ? "charge start=75 stop=80" : "charge mode=standard"); }
+                    }
+                    Text { text: root.standard-charge ? @tr("Full charge enabled") : @tr("Custom charge limit"); color: Theme.accent; }
+                    HorizontalLayout {
+                        Text { text: @tr("Start at {0}%", root.charge-start); width: 190px; color: Theme.text; vertical-alignment: center; wrap: word-wrap; }
+                        Slider { minimum: 50; maximum: 95; value: root.charge-start; changed(v) => { root.charge-adjusted = true; root.charge-start = round(v); root.charge-stop = max(root.charge-stop, root.charge-start + 5); } }
+                    }
+                    HorizontalLayout {
+                        Text { text: @tr("Stop at {0}%", root.charge-stop); width: 190px; color: Theme.text; vertical-alignment: center; wrap: word-wrap; }
+                        Slider { minimum: 55; maximum: 100; value: root.charge-stop; changed(v) => { root.charge-adjusted = true; root.charge-stop = round(v); root.charge-start = min(root.charge-start, root.charge-stop - 5); } }
+                    }
+                    Button { text: @tr("Apply charge limit"); clicked => { root.feature-command("charge start=" + root.charge-start + " stop=" + root.charge-stop); } }
                 }
                 Card {
                     vertical-stretch: 0;
-                    title: @tr("Default rules");
-                    for rule in [
-                        { apps: @tr("Blender, FreeCAD, DaVinci Resolve, Kdenlive, OBS"), mode: root.modes[3].title },
-                        { apps: @tr("Steam games, gamescope"), mode: root.modes[2].title },
-                        { apps: @tr("On battery"), mode: root.modes[4].title },
-                    ]: Rectangle {
-                        min-height: 44px;
-                        border-radius: 10px;
-                        background: Theme.soft;
-                        HorizontalLayout {
-                            padding: 12px;
-                            Text { text: rule.apps; color: Theme.text; wrap: word-wrap; }
-                            Text { text: rule.mode; color: Theme.accent; horizontal-alignment: right; }
-                        }
-                    }
-                    Text { text: @tr("Edit /etc/openg15/rules to change them."); color: Theme.muted; wrap: word-wrap; }
+                    title: @tr("Live temperatures and fans");
+                    for reading in root.sensor-lines: Text { text: reading; color: Theme.text; }
                 }
+                if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
                 Rectangle { vertical-stretch: 1; }
             }
-            VerticalLayout {
-                visible: root.page == 3;
-                padding: 26px;
-                spacing: 18px;
+            PageScroll {
+                visible: root.page == 5;
+                page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 18px;
+                Text { text: @tr("Keyboard lights"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                if !root.cap-kbd && !root.cap-timeout && !root.cap-fnlock: Text { text: @tr("Keyboard controls are unavailable on this machine."); color: Theme.muted; }
+                if root.cap-kbd: Card {
+                    vertical-stretch: 0; title: @tr("Brightness");
+                    Text { text: @tr("This model has a single white lighting zone."); color: Theme.muted; }
+                    Choices { labels: [@tr("Off"), @tr("Low"), @tr("High")]; selected: root.keyboard-level;
+                        changed(i) => { root.feature-command("kbd level=" + i); } }
+                }
+                if root.cap-timeout: Card {
+                    vertical-stretch: 0; title: @tr("Backlight timeout");
+                    HorizontalLayout {
+                        Text { text: @tr("On AC power"); width: 140px; color: Theme.text; vertical-alignment: center; }
+                        ComboBox { model: root.timeout-ac-options; current-value: root.timeout-ac; selected(v) => { root.feature-command("kbd-timeout ac=" + v + " batt=" + root.timeout-batt); } }
+                    }
+                    HorizontalLayout {
+                        Text { text: @tr("On battery"); width: 140px; color: Theme.text; vertical-alignment: center; }
+                        ComboBox { model: root.timeout-batt-options; current-value: root.timeout-batt; selected(v) => { root.feature-command("kbd-timeout ac=" + root.timeout-ac + " batt=" + v); } }
+                    }
+                }
+                if root.cap-fnlock: Card {
+                    vertical-stretch: 0; title: @tr("Function keys");
+                    Option { title: @tr("Fn Lock"); detail: @tr("Switch the function keys between F1–F12 and media controls."); on: root.fnlock; toggled => { root.feature-command(root.fnlock ? "fnlock off" : "fnlock on"); } }
+                }
+                if root.pending-reboot: Text { text: @tr("Restart required to apply firmware settings."); color: Theme.accent; wrap: word-wrap; }
+                if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
+                Rectangle { vertical-stretch: 1; }
+            }
+            PageScroll {
+                visible: root.page == 6;
+                page-padding: root.width < 1000px ? 16px : 26px;
+                page-spacing: 18px;
                 Text { text: @tr("Settings"); font-size: 22px; font-weight: 700; color: Theme.text; }
                 Card {
                     vertical-stretch: 0;
                     title: @tr("Language");
-                    Choices {
-                        labels: [@tr("Auto"), @tr("English"), @tr("Türkçe"), @tr("Deutsch"), @tr("Español"), @tr("Polski")];
-                        selected: root.language-index;
-                        changed(i) => { root.language-changed(i); }
+                    ComboBox {
+                        model: [@tr("Auto"), @tr("English"), @tr("Türkçe"), @tr("Deutsch"), @tr("Español"), @tr("Polski"),
+                            @tr("Français"), @tr("Italiano"), @tr("Português (Brasil)"), @tr("Русский"), @tr("Українська"),
+                            @tr("日本語"), @tr("简体中文"), @tr("한국어"), @tr("Nederlands"), @tr("Čeština")];
+                        current-index <=> root.language-index;
+                        selected(v) => { root.language-changed(self.current-index); }
                     }
                 }
                 Card {
@@ -867,19 +1216,65 @@ export component AppWindow inherits Window {
                 }
                 Card {
                     vertical-stretch: 0;
+                    Option { title: @tr("Keep running in the tray"); on: root.keep-in-tray; toggled => { root.keep-in-tray-changed(!root.keep-in-tray); } }
+                    Option { title: @tr("Start with the system"); on: root.start-with-system; toggled => { root.start-with-system-changed(!root.start-with-system); } }
+                    if root.startup-error: Text { text: @tr("Could not change startup settings."); color: #d9822b; wrap: word-wrap; }
+                }
+                Card {
+                    vertical-stretch: 0;
                     title: @tr("About");
                     Text { text: @tr("OpenG15 {0}", root.version); color: Theme.text; font-size: 16px; font-weight: 650; }
                     Text { text: @tr("MIT License"); color: Theme.muted; }
-                    Text { text: @tr("https://github.com/Berkayr/OpenG15"); color: Theme.accent; }
-                    Rectangle {
-                        height: 100px;
-                        border-radius: 10px;
-                        background: Palette.background;
-                        AboutSlint { }
-                    }
+                    Button { text: @tr("https://github.com/Berkayr/OpenG15"); clicked => { root.open-github(); } }
+
                 }
                 Rectangle { vertical-stretch: 1; }
             }
         }
+    }
+}
+
+export component AppTray inherits SystemTrayIcon {
+    icon: @image-url("openg15.svg");
+    title: @tr("OpenG15");
+    in property <[string]> mode-labels;
+    in property <int> active-mode;
+    in property <bool> smart;
+    in property <bool> gmode;
+    in property <bool> cap-gmode;
+    in property <string> cpu-reading;
+    out property <string> status-text: @tr("OpenG15 · {0} · CPU {1} °C", root.mode-labels[root.active-mode], root.cpu-reading);
+    tooltip: root.status-text;
+    callback select-mode(int);
+    callback toggle-smart();
+    callback toggle-gmode();
+    callback open-window();
+    callback quit();
+    clicked => { root.open-window(); }
+    Menu {
+        for label[i] in root.mode-labels: MenuItem {
+            title: label;
+            checkable: true;
+            property <bool> current: i == root.active-mode;
+            checked: current;
+            changed current => { self.checked = self.current; }
+            activated => { root.select-mode(i); self.checked = self.current; }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: @tr("Smart"); checkable: true; checked: root.smart;
+            property <bool> current: root.smart;
+            changed current => { self.checked = self.current; }
+            activated => { root.toggle-smart(); self.checked = root.smart; }
+        }
+        MenuItem {
+            title: @tr("G-Mode"); checkable: true; checked: root.gmode; enabled: root.cap-gmode;
+            property <bool> current: root.gmode;
+            changed current => { self.checked = self.current; }
+            activated => { root.toggle-gmode(); self.checked = root.gmode; }
+        }
+        MenuSeparator { }
+        MenuItem { title: @tr("Open OpenG15"); activated => { root.open-window(); } }
+        MenuItem { title: @tr("Quit"); activated => { root.quit(); } }
     }
 }

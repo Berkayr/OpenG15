@@ -276,3 +276,291 @@ msgstr "● CPU {0}"
 
 msgid "● GPU {0}"
 msgstr "● GPU {0}"
+
+msgid "Add app"
+msgstr "App hinzufügen"
+
+msgid "Add point"
+msgstr "Punkt hinzufügen"
+
+msgid "App rules"
+msgstr "App-Regeln"
+
+msgid "Automatic switching is off. Turn on Smart to use these rules."
+msgstr "Automatische Umschaltung ist aus. Aktiviere Smart, um diese Regeln zu verwenden."
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Choose a running app"
+msgstr "Laufende App auswählen"
+
+msgid "Could not change rule. Check the process name and service."
+msgstr "Regel konnte nicht geändert werden. Prüfe den Prozessnamen und den Dienst."
+
+msgid "Could not save mode. Check the name, curve and service."
+msgstr "Modus konnte nicht gespeichert werden. Prüfe den Namen, die Kurve und den Dienst."
+
+msgid "Delete"
+msgstr "Löschen"
+
+msgid "Drag the points to change temperature and fan power."
+msgstr "Ziehe die Punkte, um Temperatur und Lüfterleistung zu ändern."
+
+msgid "Duplicate"
+msgstr "Duplizieren"
+
+msgid "Edit"
+msgstr "Bearbeiten"
+
+msgid "Edit fan mode"
+msgstr "Lüftermodus bearbeiten"
+
+msgid "Full speed at 95 °C for safety"
+msgstr "Zur Sicherheit volle Drehzahl bei 95 °C"
+
+msgid "Icon"
+msgstr "Symbol"
+
+msgid "Manual: stays on {0}"
+msgstr "Manuell: bleibt bei {0}"
+
+msgid "Mode name"
+msgstr "Modusname"
+
+msgid "Name (1–24 characters)"
+msgstr "Name (1–24 Zeichen)"
+
+msgid "New mode"
+msgstr "Neuer Modus"
+
+msgid "None"
+msgstr "Keines"
+
+msgid "Process name"
+msgstr "Prozessname"
+
+msgid "Remove point"
+msgstr "Punkt entfernen"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Smart: switches modes for your apps and on battery"
+msgstr "Smart: wechselt den Modus je nach App und Akkubetrieb"
+
+msgid "Switch to Battery when unplugged"
+msgstr "Bei Netztrennung in den Akkumodus wechseln"
+
+msgid "Turn on Smart"
+msgstr "Smart aktivieren"
+
+msgid "AC connected"
+msgstr "Netzteil angeschlossen"
+
+msgid "Allows up to 115 W sustained CPU power, within firmware limits."
+msgstr "Erlaubt bis zu 115 W CPU-Dauerleistung innerhalb der Firmware-Grenzen."
+
+msgid "Apply charge limit"
+msgstr "Ladegrenze anwenden"
+
+msgid "Backlight timeout"
+msgstr "Beleuchtungsdauer"
+
+msgid "Balanced (75–80%)"
+msgstr "Ausgewogen (75–80 %)"
+
+msgid "Battery capacity has declined"
+msgstr "Die Akkukapazität ist gesunken"
+
+msgid "Battery health"
+msgstr "Akkuzustand"
+
+msgid "Battery health is good"
+msgstr "Der Akkuzustand ist gut"
+
+msgid "Battery health is unavailable"
+msgstr "Akkuzustand nicht verfügbar"
+
+msgid "Battery information is unavailable on this machine."
+msgstr "Akkuinformationen sind auf diesem Gerät nicht verfügbar."
+
+msgid "Brightness"
+msgstr "Helligkeit"
+
+msgid "CPU power controls are unavailable on this machine."
+msgstr "CPU-Leistungssteuerung ist auf diesem Gerät nicht verfügbar."
+
+msgid "Charge"
+msgstr "Ladestand"
+
+msgid "Charge cycles"
+msgstr "Ladezyklen"
+
+msgid "Charge limit"
+msgstr "Ladegrenze"
+
+msgid "Charging"
+msgstr "Wird geladen"
+
+msgid "Could not change hardware settings."
+msgstr "Hardwareeinstellungen konnten nicht geändert werden."
+
+msgid "Custom charge limit"
+msgstr "Benutzerdefinierte Ladegrenze"
+
+msgid "Discharging"
+msgstr "Wird entladen"
+
+msgid "Fn Lock"
+msgstr "Fn-Sperre"
+
+msgid "Full"
+msgstr "Voll"
+
+msgid "Full charge (100%)"
+msgstr "Voll laden (100 %)"
+
+msgid "Full charge enabled"
+msgstr "Vollständiges Laden aktiviert"
+
+msgid "Function keys"
+msgstr "Funktionstasten"
+
+msgid "G-Mode"
+msgstr "G-Modus"
+
+msgid "Gaming mode with fans at 100%. Turn off to return to your previous mode."
+msgstr "Gaming-Modus mit 100 % Lüfterleistung. Ausschalten, um zum vorherigen Modus zurückzukehren."
+
+msgid "Health"
+msgstr "Gesundheit"
+
+msgid "High"
+msgstr "Hoch"
+
+msgid "Keyboard controls are unavailable on this machine."
+msgstr "Tastatursteuerung ist auf diesem Gerät nicht verfügbar."
+
+msgid "Keyboard lights"
+msgstr "Tastaturbeleuchtung"
+
+msgid "Limits sustained CPU power to 55 W for quieter operation."
+msgstr "Begrenzt die CPU-Dauerleistung für leiseren Betrieb auf 55 W."
+
+msgid "Live temperatures and fans"
+msgstr "Aktuelle Temperaturen und Lüfter"
+
+msgid "Low"
+msgstr "Niedrig"
+
+msgid "Max"
+msgstr "Maximal"
+
+msgid "Not charging"
+msgstr "Wird nicht geladen"
+
+msgid "Off"
+msgstr "Aus"
+
+msgid "On AC power"
+msgstr "Bei Netzbetrieb"
+
+msgid "PL1"
+msgstr "PL1"
+
+msgid "PL2"
+msgstr "PL2"
+
+msgid "Package power"
+msgstr "CPU-Paketleistung"
+
+msgid "Performance"
+msgstr "Leistung"
+
+msgid "Plugged in most of the time (50–60%)"
+msgstr "Meist am Netz (50–60 %)"
+
+msgid "Restart required to apply firmware settings."
+msgstr "Neustart zum Anwenden der Firmware-Einstellungen erforderlich."
+
+msgid "Start at {0}%"
+msgstr "Beginnen bei {0} %"
+
+msgid "Stop at {0}%"
+msgstr "Stoppen bei {0} %"
+
+msgid "Switch the function keys between F1–F12 and media controls."
+msgstr "Schaltet die Funktionstasten zwischen F1–F12 und Mediensteuerung um."
+
+msgid "This model has a single white lighting zone."
+msgstr "Dieses Modell hat eine weiße Beleuchtungszone."
+
+msgid "Turn off G-Mode"
+msgstr "G-Modus ausschalten"
+
+msgid "Turn on G-Mode"
+msgstr "G-Modus einschalten"
+
+msgid "Unknown"
+msgstr "Unbekannt"
+
+msgid "Uses the firmware's original sustained CPU power limit."
+msgstr "Verwendet die ursprüngliche CPU-Dauerleistungsgrenze der Firmware."
+
+msgid "Plugged in (50–60%)"
+msgstr "Am Netz (50–60 %)"
+
+msgid "Keep running in the tray"
+msgstr "Im Infobereich weiterlaufen"
+
+msgid "Start with the system"
+msgstr "Mit dem System starten"
+
+msgid "Could not change startup settings."
+msgstr "Starteinstellungen konnten nicht geändert werden."
+
+msgid "OpenG15 · {0} · CPU {1} °C"
+msgstr "OpenG15 · {0} · CPU {1} °C"
+
+msgid "Open OpenG15"
+msgstr "OpenG15 öffnen"
+
+msgid "Quit"
+msgstr "Beenden"
+
+msgid "Français"
+msgstr "Français"
+
+msgid "Italiano"
+msgstr "Italiano"
+
+msgid "Português (Brasil)"
+msgstr "Português (Brasil)"
+
+msgid "Русский"
+msgstr "Русский"
+
+msgid "Українська"
+msgstr "Українська"
+
+msgid "日本語"
+msgstr "日本語"
+
+msgid "简体中文"
+msgstr "简体中文"
+
+msgid "한국어"
+msgstr "한국어"
+
+msgid "Nederlands"
+msgstr "Nederlands"
+
+msgid "Čeština"
+msgstr "Čeština"
+
+msgid "CPU power is managed by thermald on this system."
+msgstr "Die CPU-Leistung wird auf diesem System von thermald verwaltet."
+
+msgid "CPU power is managed by the laptop firmware on this system."
+msgstr "Die CPU-Leistung wird auf diesem System von der Laptop-Firmware verwaltet."

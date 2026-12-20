@@ -2,58 +2,87 @@
 //!
 //! - `openg15d status`: one read-only snapshot.
 //! - `openg15d run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict]
-//!   [--socket PATH] [--state PATH] [--rules PATH]`: the fan controller loop. With `--dry-run`
+//!   [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]`: the fan controller loop. With `--dry-run`
 //!   nothing is written; decisions are only logged, so it can run next to
 //!   another fan tool for comparison. `--mode` picks a mode curve (0 Silent,
-//!   1 Balanced, 2 Gaming, 3 Render, 4 Battery). `--steady` and `--predict` turn on the
+//!   1 Balanced, 2 Gaming, 3 Render, 4 Battery, 5–12 custom slots). `--steady` and `--predict` turn on the
 //!   optional hold behaviours (see `controller.rs`). Without these flags the
 //!   choice saved in the state file is used.
 //!
-//! While running, the UI changes mode and options over a Unix socket
+//! While running, the UI changes mode and options over a local socket or named pipe
 //! (protocol in `openg15_core::ipc`); the choice is saved to the state file.
 
 mod automatic;
+#[cfg(windows)]
+mod service_windows;
+mod transport;
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::{UnixListener, UnixStream};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use openg15_core::ipc::{self, Live, Request, Settings};
-use openg15_core::linux::{LinuxBackend, Rapl, nvidia_awake};
-use openg15_core::rules::{self, Rule};
+use openg15_core::backend::Backend;
+use openg15_core::features::Command;
+use openg15_core::ipc::{self, Configuration, Live, Request};
+#[cfg(not(windows))]
+use openg15_core::linux::{LinuxBackend as Hardware, Rapl, nvidia_awake};
+use openg15_core::rules;
+#[cfg(windows)]
+use openg15_core::windows::WindowsBackend as Hardware;
 use openg15_core::{Action, Controller, ControllerConfig, Load, Mode};
 
 const TICK: Duration = Duration::from_secs(2);
 const SCAN_INTERVAL: Duration = Duration::from_secs(5);
+#[cfg(not(windows))]
 const RULES: &str = "/etc/openg15/rules";
+#[cfg(not(windows))]
 const STATE: &str = "/var/lib/openg15/settings";
+#[cfg(not(windows))]
+const MODES: &str = "/var/lib/openg15/modes";
+#[cfg(windows)]
+const RULES: &str = r"C:\ProgramData\OpenG15\rules";
+#[cfg(windows)]
+const STATE: &str = r"C:\ProgramData\OpenG15\settings";
+#[cfg(windows)]
+const MODES: &str = r"C:\ProgramData\OpenG15\modes";
+#[cfg(not(windows))]
 const SIGINT: i32 = 2;
+#[cfg(not(windows))]
 const SIGTERM: i32 = 15;
 
 static STOP: AtomicBool = AtomicBool::new(false);
 
+#[cfg(not(windows))]
 unsafe extern "C" {
     fn signal(signum: i32, handler: extern "C" fn(i32)) -> usize;
 }
 
+#[cfg(not(windows))]
 extern "C" fn on_signal(_: i32) {
     STOP.store(true, Ordering::SeqCst);
 }
 
-fn detect() -> LinuxBackend {
-    LinuxBackend::detect(Path::new("/")).unwrap_or_else(|e| {
-        eprintln!("openg15d: Alienware WMI not found: {e}");
-        std::process::exit(1);
-    })
+fn detect(trace: bool) -> io::Result<Hardware> {
+    #[cfg(not(windows))]
+    {
+        let _ = trace;
+        Hardware::detect(Path::new("/"))
+    }
+    #[cfg(windows)]
+    Hardware::detect(trace)
 }
 
-fn status() {
-    let b = detect();
-    let s = b.snapshot();
+fn status() -> io::Result<()> {
+    let b = detect(true)?;
+    let s = Backend::snapshot(&b);
+    print_snapshot(&s);
+    println!("choices {:?}", b.choices());
+    Ok(())
+}
+
+fn print_snapshot(s: &openg15_core::backend::Snapshot) {
     for r in &s.temps {
         println!("temp  {:<10} {:>5.1} °C", r.label, r.value);
     }
@@ -61,111 +90,295 @@ fn status() {
         println!("fan   {:<10} {:>5.0} rpm", r.label, r.value);
     }
     println!("profile {:?}  boost {:?}", s.profile, s.boost);
-    println!("choices {:?}", b.choices());
 }
 
-fn apply(b: &LinuxBackend, a: Action, dry: bool) {
+fn apply(b: &impl Backend, a: Action, dry: bool) -> io::Result<()> {
     if dry {
-        return;
+        return Ok(());
+    }
+    #[cfg(windows)]
+    if a.profile == Some(openg15_core::ThermalProfile::Balanced) && a.boost == Some(0) {
+        return b.restore_defaults();
     }
     if let Some(p) = a.profile
         && let Err(e) = b.set_profile(p)
     {
         eprintln!("openg15d: set profile {p:?}: {e}");
+        if cfg!(windows) {
+            return Err(e);
+        }
     }
     if let Some(v) = a.boost
         && let Err(e) = b.set_boost(v)
     {
         eprintln!("openg15d: set boost {v}: {e}");
+        if cfg!(windows) {
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+struct Restore<'a, B: Backend> {
+    backend: &'a B,
+    armed: bool,
+}
+
+impl<B: Backend> Restore<'_, B> {
+    fn restore(&mut self) -> io::Result<()> {
+        if self.armed {
+            self.backend.restore_defaults()?;
+            self.armed = false;
+        }
+        Ok(())
     }
 }
 
-fn config(s: Settings, active: u8) -> ControllerConfig {
-    let mut cfg = ControllerConfig::for_mode(usize::from(active));
-    cfg.steady = s.steady;
-    cfg.predictive = s.predictive;
+impl<B: Backend> Drop for Restore<'_, B> {
+    fn drop(&mut self) {
+        if let Err(e) = self.restore() {
+            eprintln!("openg15d: restore firmware defaults: {e}");
+        }
+    }
+}
+
+fn config(data: &Configuration, active: u8) -> ControllerConfig {
+    let mut cfg = data
+        .modes
+        .get(&active)
+        .and_then(|mode| mode.config().ok())
+        .unwrap_or_else(|| ControllerConfig::for_mode(usize::from(active)));
+    cfg.steady = data.settings.steady;
+    cfg.predictive = data.settings.predictive;
     cfg
 }
 
-/// State shared between the control loop and the socket thread.
 struct Shared {
-    settings: Settings,
+    data: Configuration,
     live: Live,
     changed: bool,
     state: PathBuf,
+    modes: PathBuf,
+    rules: PathBuf,
+    feature_choices: Vec<Command>,
+    gmode: bool,
+    #[cfg(not(windows))]
+    gmode_previous: Option<(u8, String)>,
+    package_w: Option<f32>,
+    #[cfg(windows)]
+    battery: openg15_core::features::BatteryInfo,
+    #[cfg(not(windows))]
+    features: Option<openg15_core::feature_linux::Features>,
 }
 
-fn save(path: &Path, s: Settings) {
+fn save(path: &Path, text: &str) -> std::io::Result<()> {
     let tmp = path.with_extension("tmp");
-    let r = path
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(&tmp, ipc::save_line(s)))
-        .and_then(|()| std::fs::rename(&tmp, path));
-    if let Err(e) = r {
-        eprintln!("openg15d: save {}: {e}", path.display());
+    path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, path)
+}
+
+fn settings_text(settings: ipc::Settings, features: &[Command]) -> String {
+    let mut text = ipc::save_line(settings);
+    for command in features {
+        text.push_str(&format!("{command}\n"));
+    }
+    text
+}
+
+fn saved_features(state: &Path) -> Vec<Command> {
+    std::fs::read_to_string(state)
+        .unwrap_or_default()
+        .lines()
+        .skip(1)
+        .filter_map(|line| Command::parse(line).ok())
+        .filter(|command| !matches!(command, Command::Caps | Command::Info | Command::GMode(_)))
+        .collect()
+}
+
+impl Shared {
+    #[cfg(not(windows))]
+    fn reapply_features(&self) {
+        if let Some(features) = &self.features {
+            for command in &self.feature_choices {
+                if let Err(e) = features.apply(command) {
+                    eprintln!("openg15d: reapply {command}: {e}");
+                }
+            }
+        }
+    }
+
+    fn feature_request(&mut self, command: Command) -> Result<String, String> {
+        #[cfg(not(windows))]
+        if let Some(hardware) = &self.features {
+            match command {
+                Command::Caps => return Ok(hardware.caps()),
+                Command::Info => {
+                    return Ok(format!(
+                        "{} preset={} watts={} gmode={}",
+                        hardware.info(),
+                        self.feature_choices
+                            .iter()
+                            .find_map(|c| if let Command::Power(n) = c {
+                                Some(*n)
+                            } else {
+                                None
+                            })
+                            .unwrap_or(1),
+                        self.package_w.map_or("-".into(), |w| format!("{w:.1}")),
+                        u8::from(self.gmode)
+                    ));
+                }
+                Command::GMode(on) => {
+                    if on && !self.gmode {
+                        self.gmode_previous = Some((self.live.active, self.live.why.clone()));
+                        self.gmode = true;
+                        self.live.active = 2;
+                        self.live.why = "gmode".into();
+                        self.live.boost = 100;
+                        self.live.custom = true;
+                    } else if !on && self.gmode {
+                        self.gmode = false;
+                        let (active, why) = self
+                            .gmode_previous
+                            .take()
+                            .filter(|(active, _)| {
+                                self.data.settings.auto && self.data.has_mode(*active)
+                            })
+                            .unwrap_or((self.data.settings.mode, String::new()));
+                        self.live.active = active;
+                        self.live.why = why;
+                    }
+                    return Ok(ipc::reply(self.data.settings, &self.live));
+                }
+                _ => {}
+            }
+            let mut next = self.feature_choices.clone();
+            next.retain(|c| c.key() != command.key());
+            next.push(command.clone());
+            save(&self.state, &settings_text(self.data.settings, &next))
+                .map_err(|e| e.to_string())?;
+            if let Err(e) = hardware.apply(&command) {
+                if let Err(error) = save(
+                    &self.state,
+                    &settings_text(self.data.settings, &self.feature_choices),
+                ) {
+                    eprintln!("openg15d: settings rollback: {error}");
+                }
+                return Err(e.to_string());
+            }
+            self.feature_choices = next;
+            return Ok(ipc::reply(self.data.settings, &self.live));
+        }
+        #[cfg(windows)]
+        match command {
+            Command::Caps => {
+                return Ok(format!(
+                    "ok caps health={} charge=0 power=0 kbd=0 timeout=0 fnlock=0 gmode=0",
+                    u8::from(self.battery.available())
+                ));
+            }
+            Command::Info => {
+                return Ok(format!("ok info {} watts=- gmode=0", self.battery.fields()));
+            }
+            _ => {}
+        }
+        match command {
+            Command::Caps => {
+                Ok("ok caps health=0 charge=0 power=0 kbd=0 timeout=0 fnlock=0 gmode=0".into())
+            }
+            Command::Info => Ok(format!(
+                "ok info watts={} gmode={}",
+                self.package_w.map_or("-".into(), |w| format!("{w:.1}")),
+                u8::from(self.gmode)
+            )),
+            _ => Err("feature unavailable".into()),
+        }
+    }
+
+    fn request(&mut self, req: Request) -> Result<String, String> {
+        if let Request::Feature(command) = req {
+            return self.feature_request(command);
+        }
+        if let Some(reply) = self.data.list_reply(&req) {
+            return Ok(reply);
+        }
+        let mut next = self.data.clone();
+        next.execute(req)?;
+        let old_rules = rules::save_file(&self.data.rules, self.data.battery, &self.data.modes);
+        let new_rules = rules::save_file(&next.rules, next.battery, &next.modes);
+        let mut writes = Vec::new();
+        if old_rules != new_rules {
+            writes.push((&self.rules, old_rules, new_rules));
+        }
+        if next.settings != self.data.settings {
+            writes.push((
+                &self.state,
+                settings_text(self.data.settings, &self.feature_choices),
+                settings_text(next.settings, &self.feature_choices),
+            ));
+        }
+        if next.modes != self.data.modes {
+            writes.push((
+                &self.modes,
+                ipc::modes_text(&self.data.modes),
+                ipc::modes_text(&next.modes),
+            ));
+        }
+        for (index, (path, _, text)) in writes.iter().enumerate() {
+            if let Err(e) = save(path, text) {
+                for (path, old, _) in writes[..index].iter().rev() {
+                    if let Err(e) = save(path, old) {
+                        eprintln!("openg15d: rollback {}: {e}", path.display());
+                    }
+                }
+                eprintln!("openg15d: save {}: {e}", path.display());
+                return Err("could not save configuration".into());
+            }
+        }
+        if next != self.data {
+            self.changed = true;
+            self.data = next;
+            if !self.gmode && (!self.data.settings.auto || !self.data.has_mode(self.live.active)) {
+                self.live.active = self.data.settings.mode;
+                self.live.why.clear();
+            }
+        }
+        Ok(ipc::reply(self.data.settings, &self.live))
     }
 }
 
-fn serve_one(stream: UnixStream, shared: &Mutex<Shared>) -> std::io::Result<()> {
-    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
-    let mut line = String::new();
-    // A request is one short line; cap it so a client cannot make us buffer a lot.
-    BufReader::new((&stream).take(256)).read_line(&mut line)?;
-    let answer = match Request::parse(&line) {
-        Ok(req) => {
-            let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
-            let before = sh.settings;
-            req.apply(&mut sh.settings);
-            if sh.settings != before {
-                sh.changed = true;
-                save(&sh.state, sh.settings);
-                println!("openg15d: settings {:?}", sh.settings);
-            }
-            ipc::reply(sh.settings, &sh.live)
-        }
-        Err(e) => format!("err {e}"),
-    };
-    (&stream).write_all(format!("{answer}\n").as_bytes())
-}
-
-fn listen(path: &Path, shared: Arc<Mutex<Shared>>) {
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
+#[cfg(not(windows))]
+struct FeatureRestore(Arc<Mutex<Shared>>);
+#[cfg(not(windows))]
+impl Drop for FeatureRestore {
+    fn drop(&mut self) {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .features
+            .take();
     }
-    // A leftover socket from a crash would make bind fail.
-    let _ = std::fs::remove_file(path);
-    let listener = match UnixListener::bind(path) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!(
-                "openg15d: socket {}: {e} (UI cannot change mode)",
-                path.display()
-            );
-            return;
-        }
-    };
-    // The UI runs as the user; changing the fan mode needs no extra rights.
-    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o666));
-    std::thread::spawn(move || {
-        for stream in listener.incoming().flatten() {
-            if let Err(e) = serve_one(stream, &shared) {
-                eprintln!("openg15d: client: {e}");
-            }
-        }
-    });
 }
 
 fn run(
     dry: bool,
     limit: Option<f64>,
-    settings: Settings,
+    data: Configuration,
     socket: &Path,
     state: PathBuf,
-    rules: &[Rule],
-) {
-    let b = detect();
+    modes: PathBuf,
+    rules: PathBuf,
+) -> io::Result<()> {
+    #[cfg(windows)]
+    // SAFETY: changes only the process console output encoding.
+    unsafe {
+        let _ = windows::Win32::System::Console::SetConsoleOutputCP(65001);
+    }
+    let b = detect(dry)?;
+    #[cfg(not(windows))]
     let mut rapl = Rapl::detect(Path::new("/")).ok();
+    #[cfg(not(windows))]
     // SAFETY: the handler only stores to an atomic, which is async-signal-safe.
     unsafe {
         signal(SIGINT, on_signal);
@@ -175,27 +388,85 @@ fn run(
     let t0 = Instant::now();
     let mut procs = automatic::scan_processes(root);
     let mut next_scan = SCAN_INTERVAL;
-    let mut selection = automatic::Selection::new(rules::decide(
-        settings.mode,
-        settings.auto,
-        rules,
-        &procs,
-        automatic::on_ac(root),
-    ));
+    let mut selection = automatic::Selection::new(data.decide(&procs, automatic::on_ac(root)));
+    let settings = data.settings;
+    let cfg = config(&data, selection.active);
+    let feature_choices = saved_features(&state);
+    #[cfg(not(windows))]
+    let features = (!dry).then(|| openg15_core::feature_linux::Features::new(root, &state));
     let shared = Arc::new(Mutex::new(Shared {
-        settings,
+        data,
         live: Live {
             active: selection.active,
             why: selection.why.clone(),
             ..Live::default()
         },
         changed: false,
+        feature_choices,
+        gmode: false,
+        #[cfg(not(windows))]
+        gmode_previous: None,
+        package_w: None,
+        #[cfg(windows)]
+        battery: Default::default(),
+        #[cfg(not(windows))]
+        features,
         state,
+        modes,
+        rules,
     }));
-    listen(socket, shared.clone());
-    let first = b.snapshot().hottest_c().unwrap_or(99.0);
-    let mut c = Controller::new(config(settings, selection.active), first);
-    apply(&b, Controller::release(), dry);
+    #[cfg(windows)]
+    if !dry {
+        let shared = Arc::downgrade(&shared);
+        // WMI battery queries can block; keep them off the fan controller and IPC threads.
+        std::thread::spawn(move || {
+            while !STOP.load(Ordering::SeqCst) {
+                let battery = openg15_core::windows::read_battery();
+                let Some(shared) = shared.upgrade() else {
+                    break;
+                };
+                shared.lock().unwrap_or_else(|e| e.into_inner()).battery = battery;
+                drop(shared);
+                std::thread::sleep(SCAN_INTERVAL);
+            }
+        });
+    }
+    #[cfg(not(windows))]
+    let _feature_restore = FeatureRestore(shared.clone());
+    let _listener = if !cfg!(windows) || !dry {
+        Some(transport::listen(socket, shared.clone())?)
+    } else {
+        None
+    };
+    let mut restore = Restore {
+        backend: &b,
+        armed: !dry,
+    };
+    let initial = Backend::snapshot(&b);
+    shared
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .live
+        .update_readings(&initial);
+    if cfg!(windows) && dry {
+        print_snapshot(&initial);
+        println!(
+            "Dry-run: no hardware commands or IPC state writes; CPU package power and GPU activity are unavailable."
+        );
+    }
+    let first = initial.hottest_c().unwrap_or(99.0);
+    let mut c = Controller::new(cfg, first);
+    #[cfg(not(windows))]
+    apply(&b, Controller::release(), dry)?;
+    #[cfg(windows)]
+    if !dry {
+        b.restore_defaults()?;
+    }
+    #[cfg(not(windows))]
+    shared
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .reapply_features();
     println!(
         "openg15d: run{} start {first:.0} °C {settings:?}",
         if dry { " (dry-run)" } else { "" }
@@ -207,7 +478,7 @@ fn run(
         std::thread::sleep(TICK);
         let elapsed = t0.elapsed();
         let now = elapsed.as_secs_f64();
-        if limit.is_some_and(|l| now >= l) {
+        if STOP.load(Ordering::SeqCst) || limit.is_some_and(|l| now >= l) {
             break;
         }
         if elapsed >= next_scan {
@@ -217,48 +488,76 @@ fn run(
                 next_scan = elapsed + SCAN_INTERVAL;
             }
         }
-        let (settings, changed) = {
+        let (data, changed, gmode) = {
             let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
-            (sh.settings, std::mem::take(&mut sh.changed))
+            (sh.data.clone(), std::mem::take(&mut sh.changed), sh.gmode)
         };
         let previous = selection.active;
         selection.update(
-            rules::decide(
-                settings.mode,
-                settings.auto,
-                rules,
-                &procs,
-                automatic::on_ac(root),
-            ),
-            settings.auto,
+            data.decide(&procs, automatic::on_ac(root)),
+            data.settings.auto && !changed,
             elapsed,
         );
         if changed || selection.active != previous {
-            c.set_config(config(settings, selection.active));
+            c.set_config(config(&data, selection.active));
         }
         if selection.active != previous {
             println!("openg15d: active {} ({})", selection.active, selection.why);
         }
-        let s = b.snapshot();
+        let s = Backend::snapshot(&b);
         // Unreadable sensors count as hot: fail towards more cooling.
         let raw = s.hottest_c().unwrap_or(99.0);
+        #[cfg(not(windows))]
         let cpu_w = rapl.as_mut().and_then(|r| r.watts(now));
+        #[cfg(not(windows))]
         let load = Load {
             cpu_w,
             gpu_active: nvidia_awake(Path::new("/")) == Some(true),
         };
-        let a = c.step_with(now, raw, load);
-        apply(&b, a, dry);
+        #[cfg(windows)]
+        let (cpu_w, load) = (None::<f32>, Load::default());
+        let a = if gmode {
+            c.full_speed(raw)
+        } else {
+            c.step_with(now, raw, load)
+        };
+        if cfg!(windows) && dry {
+            print_snapshot(&s);
+            println!(
+                "Dry-run decision: profile={:?}, boost={:?}",
+                a.profile, a.boost
+            );
+        }
+        apply(&b, a, dry)?;
         {
             let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
-            sh.live = Live {
-                boost: c.boost(),
-                custom: c.mode() == Mode::Custom,
-                active: selection.active,
-                why: selection.why.clone(),
-            };
+            sh.package_w = cpu_w;
+            #[cfg(not(windows))]
+            if let Some(features) = &sh.features
+                && let Err(e) = features.follow_power_reference()
+            {
+                eprintln!("openg15d: update RAPL reference: {e}");
+            }
+            if !sh.changed && sh.gmode == gmode {
+                sh.live = Live {
+                    boost: c.boost(),
+                    custom: c.mode() == Mode::Custom,
+                    active: if gmode { 2 } else { selection.active },
+                    why: if gmode {
+                        "gmode".into()
+                    } else {
+                        selection.why.clone()
+                    },
+                    ..Live::default()
+                };
+            }
+            sh.live.update_readings(&s);
         }
-        if a.event.is_some() || a.profile.is_some() || now - last_log >= 60.0 {
+        if (cfg!(windows) && dry)
+            || a.event.is_some()
+            || a.profile.is_some()
+            || now - last_log >= 60.0
+        {
             last_log = now;
             println!(
                 "t={now:>6.0}s raw={raw:.0} avg={:.1} mode={:?} boost={} cpu={} gpu={} load={} event={:?}",
@@ -266,57 +565,471 @@ fn run(
                 c.mode(),
                 c.boost(),
                 cpu_w.map_or("-".into(), |w| format!("{w:.1}W")),
-                if load.gpu_active { "on" } else { "off" },
+                if cfg!(windows) {
+                    "-"
+                } else if load.gpu_active {
+                    "on"
+                } else {
+                    "off"
+                },
                 c.load_continues(),
                 a.event
             );
         }
     }
-    apply(&b, Controller::release(), dry);
-    let _ = std::fs::remove_file(socket);
+    #[cfg(not(windows))]
+    {
+        apply(&b, Controller::release(), dry)?;
+        restore.armed = false;
+        let _ = std::fs::remove_file(socket);
+    }
+    #[cfg(windows)]
+    {
+        restore.restore()?;
+        if let Some(mut listener) = _listener {
+            listener.finish()?;
+        }
+    }
+    if cfg!(windows) && dry {
+        println!("openg15d: stopped (dry-run; no hardware commands sent)");
+        return Ok(());
+    }
     println!(
         "openg15d: stopped, firmware balanced restored{}",
         if dry { " (dry-run)" } else { "" }
     );
+    Ok(())
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(windows)]
+    if args.first().is_some_and(|a| a == "service") {
+        if let Err(e) = service_windows::dispatch() {
+            eprintln!("openg15d: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    let result = command(&args, true);
+    #[cfg(windows)]
+    service_windows::foreground_done();
+    if let Err(e) = result {
+        eprintln!("openg15d: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn command(args: &[String], foreground: bool) -> io::Result<()> {
+    #[cfg(not(windows))]
+    let _ = foreground;
     let flag = |f: &str| args.iter().any(|a| a == f);
     let value = |f: &str| {
         args.iter()
             .position(|a| a == f)
             .and_then(|i| args.get(i + 1).cloned())
     };
+    if args.first().is_some_and(|arg| arg == "status") {
+        return status();
+    }
     let dry = flag("--dry-run");
     let limit = value("--seconds").and_then(|v| v.parse().ok());
     let socket = PathBuf::from(value("--socket").unwrap_or_else(|| ipc::SOCKET.into()));
     let state = PathBuf::from(value("--state").unwrap_or_else(|| STATE.into()));
-    let mut settings = std::fs::read_to_string(&state)
-        .map_or_else(|_| Settings::default(), |t| ipc::load_line(&t));
+    let modes = PathBuf::from(value("--modes").unwrap_or_else(|| MODES.into()));
+    let rules = PathBuf::from(value("--rules").unwrap_or_else(|| RULES.into()));
+    let mut data = Configuration::default();
+    match std::fs::read_to_string(&modes) {
+        Ok(text) => match ipc::parse_modes(&text) {
+            Ok(modes) => data.modes = modes,
+            Err(e) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("invalid modes file: {e}"),
+                ));
+            }
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => {
+            return Err(io::Error::new(e.kind(), format!("modes file: {e}")));
+        }
+    }
+    data.settings =
+        std::fs::read_to_string(&state).map_or_else(|_| Default::default(), |t| ipc::load_line(&t));
+    if !data.has_mode(data.settings.mode) {
+        data.settings.mode = 1;
+    }
+    match std::fs::read_to_string(&rules) {
+        Ok(text) => {
+            let (loaded, battery, errors) = rules::parse_file(&text, &data.modes);
+            data.rules = loaded;
+            data.battery = battery;
+            for e in errors {
+                eprintln!("openg15d: rules: {e}");
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => {
+            return Err(io::Error::new(e.kind(), format!("rules file: {e}")));
+        }
+    }
     if let Some(m) = value("--mode") {
         match m.parse() {
-            Ok(m) if m < ipc::MODES => settings.mode = m,
+            Ok(m) if data.has_mode(m) => data.settings.mode = m,
             _ => {
-                eprintln!("openg15d: --mode must be 0-{}", ipc::MODES - 1);
+                eprintln!("openg15d: unknown --mode");
                 std::process::exit(2);
             }
         }
     }
-    settings.steady |= flag("--steady");
-    settings.predictive |= flag("--predict");
+    data.settings.steady |= flag("--steady");
+    data.settings.predictive |= flag("--predict");
     match args.first().map(String::as_str) {
-        Some("status") => status(),
         Some("run") => {
-            let path = PathBuf::from(value("--rules").unwrap_or_else(|| RULES.into()));
-            let rules = automatic::load_rules(&path);
-            run(dry, limit, settings, &socket, state, &rules);
+            #[cfg(windows)]
+            if foreground {
+                service_windows::register_console_handler()?;
+            }
+            run(dry, limit, data, &socket, state, modes, rules)
         }
         _ => {
             eprintln!(
-                "usage: openg15d status | run [--dry-run] [--seconds N] [--mode 0-4] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH]"
+                "usage: openg15d status | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
             );
             std::process::exit(2);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[cfg(not(windows))]
+    fn exchange(shared: &Mutex<Shared>, request: &str) -> String {
+        use std::io::{BufRead, BufReader, Write};
+        use std::os::unix::net::UnixStream;
+
+        let (mut client, server) = UnixStream::pair().unwrap();
+        client.write_all(request.as_bytes()).unwrap();
+        client.shutdown(std::net::Shutdown::Write).unwrap();
+        transport::serve_one(server, shared).unwrap();
+        let mut reply = String::new();
+        BufReader::new(client).read_line(&mut reply).unwrap();
+        reply
+    }
+
+    #[cfg(windows)]
+    fn exchange(shared: &Mutex<Shared>, request: &str) -> String {
+        use openg15_core::pipe::{self, Server};
+
+        if !request.ends_with('\n') || request.len() > ipc::MAX_LINE_BYTES {
+            return transport::serve(request, shared);
+        }
+        let path = PathBuf::from(format!(r"\\.\pipe\openg15d-config-{}", std::process::id()));
+        let server = Server::create(&path).unwrap();
+        std::thread::scope(|scope| {
+            let worker =
+                scope.spawn(|| server.serve(|line| transport::serve(line, shared)).unwrap());
+            let reply = pipe::request(&path, request).unwrap();
+            worker.join().unwrap();
+            reply
+        })
+    }
+
+    #[test]
+    fn transport_edits_persist_and_remove_references() {
+        let root = std::env::temp_dir().join(format!("openg15d-config-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let shared = Mutex::new(Shared {
+            data: Configuration::default(),
+            live: Live {
+                cpu: Some(52),
+                gpu: Some(40),
+                rpm: Some(2100),
+                ..Live::default()
+            },
+            changed: false,
+            feature_choices: Vec::new(),
+            gmode: false,
+            #[cfg(not(windows))]
+            gmode_previous: None,
+            package_w: None,
+            #[cfg(windows)]
+            battery: Default::default(),
+            #[cfg(not(windows))]
+            features: None,
+            state: root.join("settings"),
+            modes: root.join("modes"),
+            rules: root.join("rules"),
+        });
+        let send = |s: &str| exchange(&shared, s);
+        assert!(send("caps\n").contains("power=0"));
+        assert!(send("kbd level=2\n").starts_with("err"));
+        assert!(send("rule-add app=../etc mode=2\n").starts_with("err"));
+        assert!(send("set mode=5\n").starts_with("err"));
+        assert!(send("mode-save name=Quiet%20work icon=🌙 points=40:0,60:10\n").starts_with("ok"));
+        let modes = ipc::parse_modes_reply(&send("modes\n")).unwrap();
+        assert_eq!(modes[&5].name, "Quiet work");
+        let (settings, live) = ipc::parse_reply(&send("set mode=5 auto=0\n")).unwrap();
+        assert_eq!(settings.mode, 5);
+        assert_eq!(
+            (live.active, live.cpu, live.gpu, live.rpm),
+            (5, Some(52), Some(40), Some(2100))
+        );
+        assert_eq!(
+            config(&shared.lock().unwrap().data, 5).curve.boost_at(50.0),
+            5
+        );
+        assert!(send("rule-add app=editor mode=5\n").starts_with("ok"));
+        assert!(send("battery-rule off\n").starts_with("ok"));
+        let text = std::fs::read_to_string(root.join("rules")).unwrap();
+        let (rules, battery, errors) = rules::parse_file(&text, &modes);
+        assert!(errors.is_empty());
+        assert_eq!(rules.len(), rules::default_rules().len() + 1);
+        assert!(!battery);
+        assert!(text.contains("editor = custom:Quiet%20work"));
+        assert!(send("mode-save id=5 name=New%20name icon= points=40:5,60:10\n").starts_with("ok"));
+        assert!(
+            std::fs::read_to_string(root.join("rules"))
+                .unwrap()
+                .contains("editor = custom:New%20name")
+        );
+        assert!(send("rule-del app=editor\n").starts_with("ok"));
+        assert!(send("rule-add app=editor mode=5\n").starts_with("ok"));
+        assert!(send("mode-del id=5\n").starts_with("ok mode=1"));
+        assert!(
+            ipc::parse_modes(&std::fs::read_to_string(root.join("modes")).unwrap())
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            ipc::load_line(&std::fs::read_to_string(root.join("settings")).unwrap()).mode,
+            1
+        );
+        assert_eq!(
+            ipc::parse_rules_reply(&send("rules\n")).unwrap(),
+            (rules::default_rules(), false)
+        );
+        assert!(send("get\r\n").starts_with("ok"));
+        assert!(send("set mode=2\r\n").starts_with("ok"));
+        assert!(send("set\tmode=2\r\n").starts_with("err"));
+        assert!(send("get\r\r\n").starts_with("err"));
+        assert!(send("set mode=2").starts_with("err"));
+        assert!(send(&format!("set mode=2 {}\n", " ".repeat(256))).starts_with("err"));
+        let blocked = root.join("blocked");
+        std::fs::create_dir(&blocked).unwrap();
+        shared.lock().unwrap().modes = blocked;
+        assert!(send("mode-save name=Blocked icon= points=40:0,60:10\n").starts_with("err"));
+        assert!(ipc::parse_modes_reply(&send("modes\n")).unwrap().is_empty());
+        shared.lock().unwrap().modes = root.join("modes");
+        for i in 0..8 {
+            assert!(
+                send(&format!("mode-save name=Mode{i} icon= points=40:0,60:10\n"))
+                    .starts_with("ok")
+            );
+        }
+        let reply = send("modes\n");
+        assert!(reply.len() > ipc::MAX_LINE_BYTES);
+        assert_eq!(ipc::parse_modes_reply(&reply).unwrap().len(), 8);
+        for i in rules::default_rules().len()..64 {
+            assert!(
+                send(&format!("rule-add app=app{i}{} mode=5\n", "x".repeat(25))).starts_with("ok")
+            );
+        }
+        let reply = send("rules\n");
+        assert!(reply.len() > ipc::MAX_LINE_BYTES);
+        assert!(reply.len() <= ipc::MAX_REPLY_BYTES);
+        assert_eq!(ipc::parse_rules_reply(&reply).unwrap().0.len(), 64);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn feature_service_persists_and_reapplies() {
+        let root =
+            std::env::temp_dir().join(format!("openg15-feature-service-{}", std::process::id()));
+        let battery = root.join("sys/class/power_supply/BAT0");
+        std::fs::create_dir_all(&battery).unwrap();
+        for (name, value) in [
+            ("charge_control_start_threshold", "75"),
+            ("charge_control_end_threshold", "80"),
+            ("charge_types", "Custom"),
+            ("capacity", "78"),
+        ] {
+            std::fs::write(battery.join(name), value).unwrap();
+        }
+        let shared = Mutex::new(Shared {
+            data: Configuration::default(),
+            live: Live::default(),
+            changed: false,
+            state: root.join("settings"),
+            modes: root.join("modes"),
+            rules: root.join("rules"),
+            feature_choices: Vec::new(),
+            gmode: false,
+            #[cfg(not(windows))]
+            gmode_previous: None,
+            package_w: None,
+            #[cfg(windows)]
+            battery: Default::default(),
+            features: Some(openg15_core::feature_linux::Features::new(
+                &root,
+                &root.join("settings"),
+            )),
+        });
+        let send = |line| exchange(&shared, line);
+        assert!(send("caps\n").contains("charge=1"));
+        assert!(send("charge start=50 stop=60\n").starts_with("ok"));
+        assert!(send("set mode=2\n").starts_with("ok"));
+        assert!(send("info\n").contains("start=50 stop=60"));
+        assert!(send("charge start=99 stop=100\n").starts_with("err"));
+        let choices = saved_features(&root.join("settings"));
+        assert_eq!(choices, vec![Command::Charge(50, 60)]);
+        std::fs::write(battery.join("charge_control_start_threshold"), "75").unwrap();
+        std::fs::write(battery.join("charge_control_end_threshold"), "80").unwrap();
+        for command in &choices {
+            shared
+                .lock()
+                .unwrap()
+                .features
+                .as_ref()
+                .unwrap()
+                .apply(command)
+                .unwrap();
+        }
+        assert!(send("info\n").contains("start=50 stop=60"));
+        assert!(send("gmode on\n").starts_with("ok"));
+        assert!(send("info\n").contains("gmode=1"));
+        assert!(send("gmode off\n").starts_with("ok"));
+        assert!(send("info\n").contains("gmode=0"));
+        drop(shared);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn power_presets_reapply_on_service_restart() {
+        use openg15_core::feature_linux::Features;
+        let root =
+            std::env::temp_dir().join(format!("openg15-power-service-{}", std::process::id()));
+        let rapl = root.join("sys/class/powercap/intel-rapl:0");
+        let mmio = root.join("sys/class/powercap/intel-rapl-mmio:0");
+        std::fs::create_dir_all(&rapl).unwrap();
+        std::fs::create_dir_all(&mmio).unwrap();
+        let pl1 = rapl.join("constraint_0_power_limit_uw");
+        std::fs::write(&pl1, "85000000").unwrap();
+        std::fs::write(rapl.join("constraint_1_power_limit_uw"), "191000000").unwrap();
+        std::fs::write(rapl.join("constraint_0_max_power_uw"), "55000000").unwrap();
+        std::fs::write(mmio.join("constraint_0_power_limit_uw"), "115000000").unwrap();
+        std::fs::write(mmio.join("constraint_1_power_limit_uw"), "191000000").unwrap();
+        let state = root.join("state/settings");
+        let open = || {
+            let shared = Shared {
+                data: Configuration::default(),
+                live: Live::default(),
+                changed: false,
+                feature_choices: saved_features(&state),
+                gmode: false,
+                gmode_previous: None,
+                package_w: None,
+                #[cfg(windows)]
+                battery: Default::default(),
+                features: Some(Features::new(&root, &state)),
+                state: state.clone(),
+                modes: root.join("modes"),
+                rules: root.join("rules"),
+            };
+            shared.reapply_features();
+            shared
+        };
+        for (preset, expected) in [(0, "55000000"), (1, "85000000"), (2, "115000000")] {
+            let mut first = open();
+            first
+                .request(Request::Feature(Command::Power(preset)))
+                .unwrap();
+            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), expected);
+            drop(first);
+            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
+            let restarted = open();
+            assert_eq!(restarted.feature_choices, vec![Command::Power(preset)]);
+            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), expected);
+            assert!(
+                std::fs::read_to_string(state.with_extension("rapl-firmware"))
+                    .unwrap()
+                    .starts_with("85000000 191000000\n")
+            );
+            drop(restarted);
+            assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
+        }
+        let marker = state.with_file_name("power-managed");
+        std::fs::write(&marker, "firmware\n").unwrap();
+        let reference = state.with_extension("rapl-firmware");
+        let before = std::fs::read(&reference).unwrap();
+        let mut managed = open();
+        assert_eq!(managed.feature_choices, vec![Command::Power(2)]);
+        assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
+        let caps = managed.request(Request::Feature(Command::Caps)).unwrap();
+        assert!(caps.contains("power=0"));
+        assert!(caps.contains("powerwhy=firmware"));
+        assert!(
+            managed
+                .request(Request::Feature(Command::Power(0)))
+                .is_err()
+        );
+        managed
+            .request(Request::Feature(Command::GMode(true)))
+            .unwrap();
+        assert!(managed.gmode);
+        drop(managed);
+        assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "85000000");
+        assert_eq!(std::fs::read(&reference).unwrap(), before);
+        std::fs::remove_file(marker).unwrap();
+        let restarted = open();
+        assert_eq!(std::fs::read_to_string(&pl1).unwrap(), "115000000");
+        drop(restarted);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    use openg15_core::{ThermalProfile, backend::Snapshot};
+    use std::cell::Cell;
+
+    #[derive(Default)]
+    struct MockBackend {
+        profile: Cell<Option<ThermalProfile>>,
+        boost: Cell<Option<u8>>,
+    }
+
+    impl Backend for MockBackend {
+        fn snapshot(&self) -> Snapshot {
+            Snapshot::default()
+        }
+        fn set_profile(&self, profile: ThermalProfile) -> io::Result<()> {
+            self.profile.set(Some(profile));
+            Ok(())
+        }
+        fn set_boost(&self, boost: u8) -> io::Result<()> {
+            self.boost.set(Some(boost));
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn restores_on_panic_but_never_in_dry_run() {
+        let hardware = MockBackend::default();
+        for dry in [true, false] {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let _restore = Restore {
+                    backend: &hardware,
+                    armed: !dry,
+                };
+                panic!("controller panic");
+            }));
+            assert!(result.is_err());
+            assert_eq!(
+                hardware.profile.get(),
+                (!dry).then_some(ThermalProfile::Balanced)
+            );
+            assert_eq!(hardware.boost.get(), (!dry).then_some(0));
         }
     }
 }
