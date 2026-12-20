@@ -21,7 +21,12 @@ Nothing here is promised; order may change.
 - Linux: battery health, charge limit, keyboard light and timeouts, Fn Lock, CPU power presets (where
   neither thermald nor the firmware owns the limits).
 - Windows 10/11: AWCC WMI backend (no driver), Windows service, battery health; charge limit, keyboard
-  timeouts and Fn Lock through Dell's built-in BIOS WMI (no Dell software needed).
+  brightness, timeouts and Fn Lock through Dell's built-in BIOS WMI (no Dell software needed); CPU
+  frequency presets through the active power plan's `PROCFREQMAX` and, when available,
+  `PROCFREQMAX1` settings (3000 MHz / original per class / uncapped). Reference measurement at 4500 MHz:
+  CPU 57 W / 83 °C → 36 W / 71 °C, no difference in games.
+  Device test: one busy thread peaks at about 3000 MHz in Silent and 5350 MHz in Max; G-Mode and keyboard
+  brightness settings read back correctly. Visible keyboard brightness not yet confirmed by eye.
 - Windows: optional lower internal-display refresh rate on battery, highest rate on AC power.
 - Tray icon, start with the system, 15 languages.
 - systemd service and PowerShell install/uninstall scripts.
@@ -31,14 +36,12 @@ Nothing here is promised; order may change.
 |---|---|---|---|
 | G key | Toggle G-Mode with the laptop's G key | Dell WMI hotkey event | AWCC |
 | Plug/unplug actions | Change mode, keyboard light, display refresh rate on AC change (Linux refresh rate only) | sysfs + desktop session | BIOS / service |
-| Keyboard brightness on Windows | Off / dim / bright | — | `KeyboardIllumination` BIOS attribute |
 
 ## Later: performance (measured on the reference machine)
 | Feature | Measurement |
 |---|---|
 | GPU overclock preset with a stability test first | core +150 / memory +1500 MHz: 30.3 → 32.0 TFLOPS, 227 → 249 GB/s, Blender OptiX 3245 → 3439, no errors |
 | CPU long-term power limit (PL1, RAPL) | PL1 85 W: same work, less heat (5.61 → 5.99 GFLOPS/W); 55 W quiet preset |
-| Windows CPU frequency cap | `PROCFREQMAX` 4500 MHz: CPU 57 W / 83 °C → 36 W / 71 °C, no difference in games |
 
 ## Later: care and health
 - Thermal paste health check: same load once a month, °C per W trend, "time to clean / repaste".

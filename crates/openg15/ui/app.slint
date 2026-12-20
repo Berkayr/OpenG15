@@ -682,6 +682,8 @@ export component AppWindow inherits Window {
     in property <string> gpu-apps;
     in property <bool> gpu-apps-known;
     in property <bool> gpu-apps-partial;
+    in property <string> freq-ac: "–";
+    in property <string> freq-dc: "–";
     in property <string> pl1: "–";
     in property <string> pl2: "–";
     in property <string> package-watts: "–";
@@ -1314,8 +1316,12 @@ export component AppWindow inherits Window {
                 }
                 if root.service-ok && root.cap-power: Card {
                     vertical-stretch: 0;
-                    title: @tr("CPU power");
-                    HorizontalLayout {
+                    title: root.windows-platform ? @tr("CPU frequency cap") : @tr("CPU power");
+                    if root.windows-platform: HorizontalLayout {
+                        Stat { label: @tr("On AC power"); value: root.freq-ac == "0" ? @tr("Unlimited") : root.freq-ac; unit: root.freq-ac == "0" ? "" : @tr("MHz"); }
+                        Stat { label: @tr("On battery"); value: root.freq-dc == "0" ? @tr("Unlimited") : root.freq-dc; unit: root.freq-dc == "0" ? "" : @tr("MHz"); }
+                    }
+                    if !root.windows-platform: HorizontalLayout {
                         Stat { label: @tr("PL1"); value: root.pl1; unit: @tr("W"); fraction: root.pl1.to-float() / 191; bar: Theme.accent; }
                         Stat { label: @tr("PL2"); value: root.pl2; unit: @tr("W"); fraction: root.pl2.to-float() / 191; bar: Theme.accent; }
                         Stat { label: @tr("Package power"); value: root.package-watts; unit: @tr("W"); fraction: root.package-watts.to-float() / 191; bar: Theme.accent; }
@@ -1325,7 +1331,8 @@ export component AppWindow inherits Window {
                         selected: root.power-preset;
                         changed(i) => { root.feature-command("power preset=" + (i == 0 ? "silent" : i == 1 ? "balanced" : "max")); }
                     }
-                    Text { text: root.power-preset == 0 ? @tr("Limits sustained CPU power to 55 W for quieter operation.") : root.power-preset == 1 ? @tr("Uses the firmware's original sustained CPU power limit.") : @tr("Allows up to 115 W sustained CPU power, within firmware limits."); color: Theme.muted; wrap: word-wrap; }
+                    if root.windows-platform: Text { text: @tr("Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."); color: Theme.muted; wrap: word-wrap; }
+                    if !root.windows-platform: Text { text: root.power-preset == 0 ? @tr("Limits sustained CPU power to 55 W for quieter operation.") : root.power-preset == 1 ? @tr("Uses the firmware's original sustained CPU power limit.") : @tr("Allows up to 115 W sustained CPU power, within firmware limits."); color: Theme.muted; wrap: word-wrap; }
                 }
                 if root.service-ok && !root.windows-platform && root.cap-dboost: Card {
                     vertical-stretch: 0;

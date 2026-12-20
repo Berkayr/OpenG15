@@ -690,3 +690,12 @@ msgstr "GPU-vermogen is mogelijk vergrendeld in laptopmodus"
 
 msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
 msgstr "Een zwakke of USB-C-voedingsadapter kan de GPU beperken. Gebruik de originele Dell-adapter van 240 W op de ronde voedingsaansluiting."
+
+msgid "CPU frequency cap"
+msgstr "CPU-frequentielimiet"
+
+msgid "Unlimited"
+msgstr "Onbeperkt"
+
+msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
+msgstr "Stil begrenst de CPU tot 3000 MHz. Gebalanceerd herstelt de oorspronkelijke limieten. Maximaal heft de limieten op."

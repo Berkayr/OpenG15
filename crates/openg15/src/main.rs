@@ -610,6 +610,8 @@ impl State {
                 ui.set_battery_capacity("78".into());
                 ui.set_battery_status(4);
                 ui.set_on_ac(true);
+                ui.set_freq_ac("0".into());
+                ui.set_freq_dc("0".into());
                 ui.set_pl1("85".into());
                 ui.set_pl2("191".into());
                 ui.set_package_watts("38".into());
@@ -675,6 +677,8 @@ impl State {
                 SharedString::from(format!("{:.0}", v / 1e6))
             })
         };
+        ui.set_freq_ac(display("freqac"));
+        ui.set_freq_dc(display("freqdc"));
         ui.set_pl1(watts("pl1"));
         ui.set_pl2(watts("pl2"));
         ui.set_package_watts(display("watts"));
@@ -721,6 +725,9 @@ impl State {
                 Command::Power(n) => {
                     ui.set_power_preset(n.into());
                     ui.set_pl1(["55", "85", "115"][n as usize].into());
+                    let frequency = if n == 0 { "3000" } else { "0" };
+                    ui.set_freq_ac(frequency.into());
+                    ui.set_freq_dc(frequency.into());
                 }
                 Command::Keyboard(n) => ui.set_keyboard_level(n.into()),
                 Command::Timeout(a, b) => {

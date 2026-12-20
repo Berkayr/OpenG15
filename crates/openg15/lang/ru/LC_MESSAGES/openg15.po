@@ -690,3 +690,12 @@ msgstr "Мощность GPU может быть ограничена режим
 
 msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
 msgstr "Слабый адаптер питания или USB-C может ограничивать GPU. Используйте оригинальный адаптер Dell на 240 Вт с круглым разъёмом питания."
+
+msgid "CPU frequency cap"
+msgstr "Ограничение частоты ЦП"
+
+msgid "Unlimited"
+msgstr "Без ограничения"
+
+msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
+msgstr "Тихий ограничивает частоту ЦП до 3000 МГц. Баланс восстанавливает исходные ограничения. Максимум снимает ограничения."

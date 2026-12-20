@@ -690,3 +690,12 @@ msgstr "GPU 功率可能被锁定在笔记本模式"
 
 msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
 msgstr "低功率或 USB-C 电源适配器可能限制 GPU。请将原装 240 W 戴尔适配器接入圆形电源接口。"
+
+msgid "CPU frequency cap"
+msgstr "CPU 频率上限"
+
+msgid "Unlimited"
+msgstr "无限制"
+
+msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
+msgstr "静音模式将 CPU 限制在 3000 MHz。平衡模式恢复原有上限。最大模式取消上限。"

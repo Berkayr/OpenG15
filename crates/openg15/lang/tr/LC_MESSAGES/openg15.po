@@ -693,3 +693,12 @@ msgstr "GPU gücü dizüstü moduna kilitlenmiş olabilir"
 
 msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
 msgstr "Düşük güçlü veya USB-C adaptörü GPU’yu sınırlıyor olabilir. Orijinal 240 W Dell adaptörünü yuvarlak güç girişinde kullanın."
+
+msgid "CPU frequency cap"
+msgstr "CPU frekans sınırı"
+
+msgid "Unlimited"
+msgstr "Sınırsız"
+
+msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
+msgstr "Sessiz, CPU’yu 3000 MHz ile sınırlar. Dengeli, özgün sınırları geri yükler. Maksimum, sınırları kaldırır."

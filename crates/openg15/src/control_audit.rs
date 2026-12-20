@@ -20,6 +20,7 @@ enum View {
     Keyboard,
     FnLock,
     WindowsPerformance,
+    WindowsGMode,
     WindowsHealth,
     WindowsKeyboard,
     WindowsFnLock,
@@ -32,6 +33,7 @@ impl View {
         matches!(
             self,
             Self::WindowsPerformance
+                | Self::WindowsGMode
                 | Self::WindowsHealth
                 | Self::WindowsKeyboard
                 | Self::WindowsFnLock
@@ -43,7 +45,7 @@ impl View {
         match self {
             Self::Home => 0,
             Self::Fans | Self::NewMode | Self::EditMode => 1,
-            Self::Performance | Self::GMode | Self::WindowsPerformance => 2,
+            Self::Performance | Self::GMode | Self::WindowsPerformance | Self::WindowsGMode => 2,
             Self::Auto | Self::Manual | Self::Rule => 3,
             Self::Health | Self::WindowsHealth => 4,
             Self::Keyboard | Self::FnLock | Self::WindowsKeyboard | Self::WindowsFnLock => 5,
@@ -68,7 +70,7 @@ impl Fixture {
     fn new(connection: &Connection, view: View) -> Self {
         connection.reset(
             view != View::Manual,
-            view == View::GMode,
+            matches!(view, View::GMode | View::WindowsGMode),
             matches!(view, View::FnLock | View::WindowsFnLock),
             view != View::Manual,
             view.windows(),
@@ -389,16 +391,28 @@ fn expected(
             u.get_charge_start(),
             u.get_charge_stop()
         ),
-        "Silent" | "Balanced" | "Max" if matches!(view, View::Performance | View::GMode) => {
+        "Silent" | "Balanced" | "Max"
+            if matches!(
+                view,
+                View::Performance | View::GMode | View::WindowsPerformance | View::WindowsGMode
+            ) =>
+        {
             format!("power preset={}", label.to_ascii_lowercase())
         }
-        "Off" | "Low" | "High" if matches!(view, View::Keyboard | View::FnLock) => format!(
-            "kbd level={}",
-            ["Off", "Low", "High"]
-                .iter()
-                .position(|name| *name == label)
-                .unwrap()
-        ),
+        "Off" | "Low" | "High"
+            if matches!(
+                view,
+                View::Keyboard | View::FnLock | View::WindowsKeyboard | View::WindowsFnLock
+            ) =>
+        {
+            format!(
+                "kbd level={}",
+                ["Off", "Low", "High"]
+                    .iter()
+                    .position(|name| *name == label)
+                    .unwrap()
+            )
+        }
         "Dynamic Boost on AC" => format!("dboost {}", if u.get_dboost_on() { "off" } else { "on" }),
         "Fn Lock" => format!("fnlock {}", if u.get_fnlock() { "off" } else { "on" }),
         "Turn on G-Mode" => "gmode on".into(),
@@ -478,6 +492,17 @@ fn check_action(
             .is_some_and(|line| line.starts_with("fnlock ") || line.starts_with("kbd-timeout "))
     {
         assert!(ui.get_pending_reboot());
+    }
+    if matches!(view, View::WindowsPerformance | View::WindowsGMode)
+        && matches!(key.label.as_str(), "Silent" | "Balanced" | "Max")
+    {
+        let (ac, dc) = match key.label.as_str() {
+            "Silent" => ("3000", "3000"),
+            "Balanced" => ("4500", "4100"),
+            _ => ("0", "0"),
+        };
+        assert_eq!(ui.get_freq_ac(), ac);
+        assert_eq!(ui.get_freq_dc(), dc);
     }
     if view == View::WindowsHealth {
         assert!(!ui.get_pending_reboot());
@@ -614,7 +639,8 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
                 "Turn on G-Mode"
             },
         ],
-        View::WindowsPerformance => &[],
+        View::WindowsPerformance => &["Silent", "Balanced", "Max", "Turn on G-Mode"],
+        View::WindowsGMode => &["Silent", "Balanced", "Max", "Turn off G-Mode"],
         View::Health | View::WindowsHealth => &[
             "Plugged in (50–60%)",
             "Balanced (75–80%)",
@@ -626,7 +652,9 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
         View::Keyboard | View::FnLock => {
             &["Off", "Low", "High", "On AC power", "On battery", "Fn Lock"]
         }
-        View::WindowsKeyboard | View::WindowsFnLock => &["On AC power", "On battery", "Fn Lock"],
+        View::WindowsKeyboard | View::WindowsFnLock => {
+            &["Off", "Low", "High", "On AC power", "On battery", "Fn Lock"]
+        }
         View::Settings | View::WindowsSettings => &[
             "Language",
             "System",
@@ -831,6 +859,7 @@ fn every_control_has_an_effect() {
         View::Performance,
         View::GMode,
         View::WindowsPerformance,
+        View::WindowsGMode,
         View::Health,
         View::Keyboard,
         View::FnLock,
@@ -846,11 +875,7 @@ fn every_control_has_an_effect() {
             .map(|(key, _)| key)
             .collect();
         assert!(keys.len() >= 7, "missing navigation: {view:?}");
-        if view == View::WindowsPerformance {
-            assert_eq!(keys.len(), 7);
-        } else {
-            assert!(keys.len() > 7, "no page controls found: {view:?}");
-        }
+        assert!(keys.len() > 7, "no page controls found: {view:?}");
         assert!(
             keys.iter().all(|key| !key.label.is_empty()),
             "unlabelled enabled control: {view:?} {keys:?}"
@@ -877,15 +902,16 @@ fn every_control_has_an_effect() {
                     && fixture.ui.get_cap_fnlock()
             );
             assert!(
-                !fixture.ui.get_cap_kbd()
-                    && !fixture.ui.get_cap_power()
-                    && !fixture.ui.get_cap_gmode()
+                fixture.ui.get_cap_kbd()
+                    && fixture.ui.get_cap_power()
+                    && fixture.ui.get_cap_gmode()
                     && !fixture.ui.get_cap_dboost()
             );
-            assert!(!keys.iter().any(|key| matches!(
-                key.label.as_str(),
-                "Off" | "Low" | "High" | "Dynamic Boost on AC"
-            )));
+            assert!(
+                !keys
+                    .iter()
+                    .any(|key| matches!(key.label.as_str(), "Dynamic Boost on AC"))
+            );
         }
         verify_inventory(&fixture, view, &keys, &mut failures);
         drop(fixture);
@@ -969,7 +995,13 @@ fn every_control_has_an_effect() {
         fixture.state.borrow_mut().refresh_features(&fixture.ui);
         let ui = &fixture.ui;
         assert!(ui.get_bios_password_set());
-        assert!(!ui.get_cap_charge() && !ui.get_cap_timeout() && !ui.get_cap_fnlock());
+        assert!(
+            !ui.get_cap_charge()
+                && !ui.get_cap_timeout()
+                && !ui.get_cap_fnlock()
+                && !ui.get_cap_kbd()
+        );
+        assert!(ui.get_cap_power() && ui.get_cap_gmode());
         for page in [4, 5] {
             ui.set_page(page);
             slint::platform::update_timers_and_animations();

@@ -690,3 +690,12 @@ msgstr "GPU の電力がラップトップモードに固定されている可�
 
 msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
 msgstr "低出力または USB-C の電源アダプターが GPU を制限している可能性があります。丸型電源端子に純正の Dell 240 W アダプターを接続してください。"
+
+msgid "CPU frequency cap"
+msgstr "CPU 周波数の上限"
+
+msgid "Unlimited"
+msgstr "無制限"
+
+msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
+msgstr "静音は CPU を 3000 MHz に制限します。バランスは元の上限に戻します。最大は上限を解除します。"

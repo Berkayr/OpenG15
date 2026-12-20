@@ -1,8 +1,8 @@
 //! Agentless Dell BIOS WMI. All calls run on the service's feature worker.
 use super::*;
 use crate::feature_windows::{
-    AC, Attribute, AttributeStore, BATT, BiosCache, BiosFeatures, FN, MODE, START, STOP, Security,
-    password_query,
+    AC, Attribute, AttributeStore, BATT, BiosCache, BiosFeatures, FN, KBD, MODE, START, STOP,
+    Security, password_query,
 };
 use crate::features::Command;
 use windows::Win32::System::Ole::{
@@ -148,7 +148,7 @@ impl AttributeStore for Wmi {
         for (query, names, integer) in [
             (
                 "SELECT * FROM EnumerationAttribute",
-                [MODE, AC, BATT, FN].as_slice(),
+                [MODE, AC, BATT, FN, KBD].as_slice(),
                 false,
             ),
             (
@@ -172,6 +172,14 @@ impl AttributeStore for Wmi {
                 }
                 let value = attribute(&object, integer)
                     .ok_or_else(|| error(format!("unreadable BIOS attribute {name}")))?;
+                if name == KBD
+                    && let Attribute::Enumeration { current, options } = &value
+                    && let Some(pending) = property(&object, w!("PendingValue"))
+                        .and_then(|v| v.string().ok())
+                        .map(|v| v.to_string())
+                {
+                    features.keyboard_pending = pending != *current && options.contains(&pending);
+                }
                 features.attributes.insert(name, value);
             }
         }

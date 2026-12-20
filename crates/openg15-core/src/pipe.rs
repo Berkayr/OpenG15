@@ -236,13 +236,7 @@ mod tests {
     fn only_bios_writes_extend_the_reply_deadline() {
         let now = Instant::now();
         let deadline = now + TIMEOUT;
-        for line in [
-            "caps\n",
-            "info\n",
-            "get\n",
-            "kbd level=2\n",
-            "charge start=95 stop=99\n",
-        ] {
+        for line in ["caps\n", "info\n", "get\n", "charge start=95 stop=99\n"] {
             assert_eq!(reply_deadline(line, deadline), deadline);
         }
         for line in [
@@ -250,6 +244,7 @@ mod tests {
             "charge start=50 stop=60\n",
             "kbd-timeout ac=5s batt=Never\n",
             "fnlock on\n",
+            "kbd level=2\n",
         ] {
             assert!(reply_deadline(line, deadline) >= now + Duration::from_secs(30));
         }

@@ -23,6 +23,8 @@ mod firmware;
 mod gpu;
 #[cfg(target_os = "linux")]
 mod keys;
+#[cfg(any(windows, test))]
+mod power_windows;
 #[cfg(windows)]
 mod service_windows;
 mod transport;
@@ -178,7 +180,6 @@ struct Shared {
     rules: PathBuf,
     feature_choices: Vec<Command>,
     gmode: bool,
-    #[cfg(not(windows))]
     gmode_previous: Option<(u8, String)>,
     package_w: Option<f32>,
     #[cfg(windows)]
@@ -229,6 +230,28 @@ impl Shared {
         }
     }
 
+    fn set_gmode(&mut self, on: bool) -> String {
+        if on && !self.gmode {
+            self.gmode_previous = Some((self.live.active, self.live.why.clone()));
+            self.gmode = true;
+            self.live.active = 2;
+            self.live.why = "gmode".into();
+            self.live.boost = 100;
+            self.live.custom = true;
+        } else if !on && self.gmode {
+            self.gmode = false;
+            let (active, why) = self
+                .gmode_previous
+                .clone()
+                .filter(|(active, _)| self.data.has_mode(*active))
+                .unwrap_or((self.data.settings.mode, String::new()));
+            self.gmode_previous = Some((active, why.clone()));
+            self.live.active = active;
+            self.live.why = why;
+        }
+        ipc::reply(self.data.settings, &self.live)
+    }
+
     fn feature_request(&mut self, command: Command) -> Result<String, String> {
         if matches!(command, Command::DynamicBoost(_)) {
             return Err("feature unavailable".into());
@@ -253,28 +276,7 @@ impl Shared {
                         u8::from(self.gmode)
                     ));
                 }
-                Command::GMode(on) => {
-                    if on && !self.gmode {
-                        self.gmode_previous = Some((self.live.active, self.live.why.clone()));
-                        self.gmode = true;
-                        self.live.active = 2;
-                        self.live.why = "gmode".into();
-                        self.live.boost = 100;
-                        self.live.custom = true;
-                    } else if !on && self.gmode {
-                        self.gmode = false;
-                        let (active, why) = self
-                            .gmode_previous
-                            .take()
-                            .filter(|(active, _)| {
-                                self.data.settings.auto && self.data.has_mode(*active)
-                            })
-                            .unwrap_or((self.data.settings.mode, String::new()));
-                        self.live.active = active;
-                        self.live.why = why;
-                    }
-                    return Ok(ipc::reply(self.data.settings, &self.live));
-                }
+                Command::GMode(on) => return Ok(self.set_gmode(on)),
                 _ => {}
             }
             let mut next = self.feature_choices.clone();
@@ -297,10 +299,15 @@ impl Shared {
         #[cfg(windows)]
         match command {
             Command::Caps => {
-                return Ok(self.windows_features.caps());
+                return Ok(self.windows_features.caps(&self.state));
             }
             Command::Info => {
-                return Ok(self.windows_features.info());
+                return Ok(self.windows_features.info(&self.state, self.gmode));
+            }
+            Command::GMode(on) => return Ok(self.set_gmode(on)),
+            Command::Power(preset) => {
+                power_windows::set(&self.state, preset).map_err(|e| e.to_string())?;
+                return Ok(ipc::reply(self.data.settings, &self.live));
             }
             _ => {}
         }
@@ -361,6 +368,7 @@ impl Shared {
             self.changed = true;
             self.data = next;
             if !self.gmode && (!self.data.settings.auto || !self.data.has_mode(self.live.active)) {
+                self.gmode_previous = None;
                 self.live.active = self.data.settings.mode;
                 self.live.why.clear();
             }
@@ -451,7 +459,6 @@ fn run(
         changed: false,
         feature_choices,
         gmode: false,
-        #[cfg(not(windows))]
         gmode_previous: None,
         package_w: None,
         #[cfg(windows)]
@@ -536,16 +543,30 @@ fn run(
                 next_scan = elapsed + SCAN_INTERVAL;
             }
         }
-        let (data, changed, gmode) = {
+        let (data, changed, gmode, restored) = {
             let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
-            (sh.data.clone(), std::mem::take(&mut sh.changed), sh.gmode)
+            let restored = if sh.gmode {
+                None
+            } else {
+                sh.gmode_previous.take()
+            };
+            (
+                sh.data.clone(),
+                std::mem::take(&mut sh.changed),
+                sh.gmode,
+                restored,
+            )
         };
         let previous = selection.active;
-        selection.update(
-            data.decide(&procs, automatic::on_ac(root)),
-            data.settings.auto && !changed,
-            elapsed,
-        );
+        if let Some((active, why)) = restored {
+            selection = automatic::Selection::new((active, why));
+        } else if !gmode {
+            selection.update(
+                data.decide(&procs, automatic::on_ac(root)),
+                data.settings.auto && !changed,
+                elapsed,
+            );
+        }
         if changed || selection.active != previous {
             c.set_config(config(&data, selection.active));
         }
@@ -688,6 +709,10 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
             &value("--socket").unwrap_or_else(|| ipc::SOCKET.into()),
         ));
     }
+    #[cfg(windows)]
+    if args.first().is_some_and(|arg| arg == "restore-power") {
+        return power_windows::restore_originals(Path::new(STATE));
+    }
     #[cfg(target_os = "linux")]
     if args.first().is_some_and(|arg| arg == "keys") {
         return keys::run(&args[1..]);
@@ -811,7 +836,6 @@ mod tests {
             changed: false,
             feature_choices: Vec::new(),
             gmode: false,
-            #[cfg(not(windows))]
             gmode_previous: None,
             package_w: None,
             #[cfg(windows)]
@@ -823,6 +847,7 @@ mod tests {
             rules: root.join("rules"),
         });
         let send = |s: &str| exchange(&shared, s);
+        #[cfg(not(windows))]
         assert!(send("caps\n").contains("power=0"));
         assert!(send("kbd level=2\n").starts_with("err"));
         assert!(send("rule-add app=../etc mode=2\n").starts_with("err"));
@@ -927,7 +952,6 @@ mod tests {
             rules: root.join("rules"),
             feature_choices: Vec::new(),
             gmode: false,
-            #[cfg(not(windows))]
             gmode_previous: None,
             package_w: None,
             #[cfg(windows)]
@@ -958,10 +982,20 @@ mod tests {
                 .unwrap();
         }
         assert!(send("info\n").contains("start=50 stop=60"));
-        assert!(send("gmode on\n").starts_with("ok"));
+        assert!(send("set mode=3 auto=0\n").starts_with("ok"));
+        let (_, live) = ipc::parse_reply(&send("gmode on\n")).unwrap();
+        assert_eq!(
+            (live.active, live.boost, live.why.as_str()),
+            (2, 100, "gmode")
+        );
         assert!(send("info\n").contains("gmode=1"));
-        assert!(send("gmode off\n").starts_with("ok"));
+        let (_, live) = ipc::parse_reply(&send("gmode off\n")).unwrap();
+        assert_eq!((live.active, live.why.as_str()), (3, ""));
         assert!(send("info\n").contains("gmode=0"));
+        assert_eq!(
+            shared.lock().unwrap().gmode_previous,
+            Some((3, String::new()))
+        );
         drop(shared);
         std::fs::remove_dir_all(root).unwrap();
     }

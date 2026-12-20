@@ -690,3 +690,12 @@ msgstr "Příkon GPU může být omezen na režim notebooku"
 
 msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
 msgstr "Slabý napájecí adaptér nebo USB-C může omezovat GPU. Použijte původní 240W adaptér Dell v kulatém napájecím konektoru."
+
+msgid "CPU frequency cap"
+msgstr "Limit frekvence CPU"
+
+msgid "Unlimited"
+msgstr "Bez omezení"
+
+msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
+msgstr "Tichý omezí CPU na 3000 MHz. Vyvážený obnoví původní limity. Maximum limity odstraní."

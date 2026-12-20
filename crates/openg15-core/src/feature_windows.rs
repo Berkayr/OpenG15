@@ -11,6 +11,8 @@ pub(crate) const START: &str = "CustomChargeStart";
 pub(crate) const STOP: &str = "CustomChargeStop";
 pub(crate) const AC: &str = "KbdBacklightTimeoutAc";
 pub(crate) const BATT: &str = "KbdBacklightTimeoutBatt";
+pub(crate) const KBD: &str = "KeyboardIllumination";
+const LEVELS: [&str; 3] = ["Disabled", "Dim", "Bright"];
 pub(crate) const FN: &str = "FnLock";
 
 #[derive(Clone, Debug)]
@@ -70,6 +72,7 @@ impl Security {
 #[derive(Clone, Default)]
 pub struct BiosFeatures {
     pub(crate) security: Security,
+    pub(crate) keyboard_pending: bool,
     pub(crate) attributes: BTreeMap<&'static str, Attribute>,
 }
 
@@ -177,10 +180,22 @@ impl BiosFeatures {
             && self.accepts(FN, "Disabled")
     }
 
+    fn keyboard(&self) -> bool {
+        self.security == Security::Clear
+            && self.keyboard_level().is_some()
+            && LEVELS.iter().all(|value| self.accepts(KBD, value))
+    }
+
+    fn keyboard_level(&self) -> Option<usize> {
+        let current = self.current(KBD)?;
+        LEVELS.iter().position(|value| *value == current)
+    }
+
     pub fn caps(&self) -> String {
         format!(
-            "charge={} power=0 kbd=0 timeout={} fnlock={} gmode=0 acopts={} battopts={}{}",
+            "charge={} kbd={} timeout={} fnlock={} acopts={} battopts={}{}",
             u8::from(self.charge()),
+            u8::from(self.keyboard()),
             u8::from(self.timeout()),
             u8::from(self.fnlock()),
             self.timeout_options(AC).join(","),
@@ -205,16 +220,17 @@ impl BiosFeatures {
                 .unwrap_or_else(|| "-".into())
         };
         format!(
-            "start={} stop={} standard={} pl1=- pl2=- level=- timeoutac={} timeoutbatt={} fnlock={} pending={}",
+            "start={} stop={} standard={} pl1=- pl2=- level={} timeoutac={} timeoutbatt={} fnlock={} pending={}",
             number(START),
             number(STOP),
             u8::from(self.current(MODE).as_deref() == Some("Standard")),
+            self.keyboard_level().map_or("-".into(), |n| n.to_string()),
             timeout(AC),
             timeout(BATT),
             self.current(FN)
                 .filter(|v| matches!(v.as_str(), "Enabled" | "Disabled"))
                 .unwrap_or_else(|| "-".into()),
-            u8::from(pending),
+            u8::from(pending || self.keyboard_pending),
         )
     }
 
@@ -254,6 +270,15 @@ impl BiosFeatures {
                     && TIMEOUTS.contains(&batt.as_str()) =>
             {
                 vec![(AC, ac.clone()), (BATT, batt.clone())]
+            }
+            Command::Keyboard(level) if self.keyboard() => {
+                vec![(
+                    KBD,
+                    LEVELS
+                        .get(usize::from(*level))
+                        .ok_or_else(invalid)?
+                        .to_string(),
+                )]
             }
             Command::FnLock(on) if self.fnlock() => {
                 vec![(FN, if *on { "Enabled" } else { "Disabled" }.into())]
@@ -354,6 +379,7 @@ mod tests {
         };
         BiosFeatures {
             security: Security::Clear,
+            keyboard_pending: false,
             attributes: BTreeMap::from([
                 (
                     MODE,
@@ -383,6 +409,7 @@ mod tests {
                 (AC, enumeration("1m", &TIMEOUTS)),
                 (BATT, enumeration("1m", &["5s", "1m", "Never"])),
                 (FN, enumeration("Enabled", &["Enabled", "Disabled"])),
+                (KBD, enumeration("Bright", &LEVELS)),
             ]),
         }
     }
@@ -392,13 +419,38 @@ mod tests {
         let features = features(75, 80);
         assert_eq!(
             features.caps(),
-            "charge=1 power=0 kbd=0 timeout=1 fnlock=1 gmode=0 acopts=5s,10s,15s,30s,1m,5m,15m,Never battopts=5s,1m,Never"
+            "charge=1 kbd=1 timeout=1 fnlock=1 acopts=5s,10s,15s,30s,1m,5m,15m,Never battopts=5s,1m,Never"
         );
         assert_eq!(
             features.info(false),
-            "start=75 stop=80 standard=0 pl1=- pl2=- level=- timeoutac=1m timeoutbatt=1m fnlock=Enabled pending=0"
+            "start=75 stop=80 standard=0 pl1=- pl2=- level=2 timeoutac=1m timeoutbatt=1m fnlock=Enabled pending=0"
         );
         assert!(features.info(true).ends_with("pending=1"));
+        let mut features = features;
+        features.keyboard_pending = true;
+        assert!(features.info(false).ends_with("pending=1"));
+    }
+
+    #[test]
+    fn keyboard_levels_use_cached_firmware_options_and_readback() {
+        let mut features = features(75, 80);
+        let mut store = FakeStore::new(&features);
+        let mut cache = BiosCache::default();
+        cache.refresh(&mut store).unwrap();
+        for (level, value) in LEVELS.into_iter().enumerate() {
+            cache
+                .apply(&mut store, &Command::Keyboard(level as u8))
+                .unwrap();
+            assert_eq!(store.attributes[KBD], value);
+            assert_eq!(cache.features().keyboard_level(), Some(level));
+        }
+        assert_eq!(store.snapshots, 4);
+        store.fail_at = Some(4);
+        assert!(cache.apply(&mut store, &Command::Keyboard(0)).is_err());
+        assert_eq!(cache.features().keyboard_level(), Some(2));
+        features.attributes.remove(KBD);
+        assert!(features.caps().contains("kbd=0"));
+        assert!(features.apply(&mut store, &Command::Keyboard(1)).is_err());
     }
 
     #[test]
@@ -568,7 +620,7 @@ mod tests {
         for security in [Security::Locked, Security::Unknown] {
             features.security = security;
             let caps = features.caps();
-            assert!(caps.starts_with("charge=0 power=0 kbd=0 timeout=0 fnlock=0"));
+            assert!(caps.starts_with("charge=0 kbd=0 timeout=0 fnlock=0"));
             assert_eq!(
                 caps.contains("bioswhy=password"),
                 security == Security::Locked
@@ -579,6 +631,7 @@ mod tests {
                 Command::Charge(50, 60),
                 Command::Timeout("5s".into(), "Never".into()),
                 Command::FnLock(false),
+                Command::Keyboard(1),
             ] {
                 assert!(features.apply(&mut store, &command).is_err());
             }
@@ -603,7 +656,7 @@ mod tests {
             Command::Charge(75, 81),
             Command::Charge(50, 55),
             Command::Timeout("5s".into(), "10s".into()),
-            Command::Keyboard(2),
+            Command::Keyboard(3),
         ] {
             assert!(features.apply(&mut store, &command).is_err(), "{command}");
         }

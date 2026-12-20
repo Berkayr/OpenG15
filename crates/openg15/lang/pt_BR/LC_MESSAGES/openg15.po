@@ -690,3 +690,12 @@ msgstr "A potência da GPU pode estar limitada ao modo laptop"
 
 msgid "A weak or USB-C power adapter may be limiting the GPU. Use the original 240 W Dell adapter on the barrel port."
 msgstr "Um adaptador de baixa potência ou USB-C pode limitar a GPU. Use o adaptador Dell original de 240 W na entrada de alimentação redonda."
+
+msgid "CPU frequency cap"
+msgstr "Limite de frequência da CPU"
+
+msgid "Unlimited"
+msgstr "Sem limite"
+
+msgid "Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."
+msgstr "Silencioso limita a CPU a 3000 MHz. Equilibrado restaura os limites originais. Máximo remove os limites."

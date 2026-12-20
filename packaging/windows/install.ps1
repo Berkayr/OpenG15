@@ -80,7 +80,7 @@ foreach ($sid in @('S-1-5-18', 'S-1-5-32-544')) {
     $acl.AddAccessRule($rule)
 }
 Set-Acl -LiteralPath $data -AclObject $acl
-foreach ($name in @('settings', 'settings.tmp', 'modes', 'modes.tmp', 'rules', 'rules.tmp', 'rules.example')) {
+foreach ($name in @('settings', 'settings.tmp', 'modes', 'modes.tmp', 'rules', 'rules.tmp', 'rules.example', 'power-frequency', 'power-frequency.tmp')) {
     $file = Join-Path $data $name
     if (Test-Path -LiteralPath $file) {
         $item = Get-Item -LiteralPath $file -Force

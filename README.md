@@ -61,9 +61,9 @@ Command Center or tcc-g15 is running; close or uninstall them first. `.\uninstal
 everything again (`-Purge` also removes saved settings and rules from `C:\ProgramData\OpenG15`).
 On Windows, OpenG15 talks to the same Dell firmware interface (AWCC WMI) that Alienware Command
 Center uses; no driver is installed. The service also uses Dell's native agentless BIOS WMI interface for charge limits,
-keyboard backlight timeouts and Fn Lock. These controls require the corresponding firmware
-attributes and no Admin or System BIOS password. CPU power presets and live keyboard brightness
-remain Linux-only.
+keyboard brightness, backlight timeouts and Fn Lock. These controls require the corresponding firmware
+attributes and no Admin or System BIOS password. Windows CPU power presets use the active power
+plan's maximum processor frequency settings for AC and battery. Uninstall restores the original caps.
 
 ## What it does
 
@@ -81,8 +81,13 @@ remain Linux-only.
 - **Lower refresh rate on battery (Windows).** In Settings, opt in to 60 Hz (or the lowest
   supported rate of at least 48 Hz) on the internal display and its highest rate on AC power.
 - **Keyboard light and Fn Lock.** Set separate backlight timeouts on AC and on battery, and Fn Lock
-  on Linux and Windows with supported firmware. Live brightness control is available on Linux.
-  Windows timeout and Fn Lock changes show a restart-required note until the service restarts.
+  on Linux and Windows with supported firmware, including off/dim/bright keyboard illumination. Windows
+  timeout and Fn Lock changes show a restart-required note until the service restarts. Windows brightness
+  changes use the BIOS-reported illumination setting; immediate physical effect is pending device testing.
+- **CPU power presets.** On Windows, Silent caps CPU frequency at 3000 MHz on AC and battery,
+  including both processor efficiency classes when available. Balanced restores the original caps
+  for each class and Max removes the caps. Performance displays the fast-core cap. Linux uses
+  sustained CPU power limits.
 - **G-Mode.** One click (or the tray) for full fan speed; turn it off to return to your mode.
 - **Honest readings.** A sleeping NVIDIA GPU is shown as *asleep*, not as the 30 °C placeholder the
   firmware reports, and OpenG15 never wakes it just to read a number.
@@ -113,7 +118,7 @@ app wins, then battery, then your own choice. A custom file replaces the built-i
 |---|---|
 | Dell G15 5530 | tested |
 | Other Dell G15 / G16 with the `alienware-wmi` thermal interface | untested, please send a [hardware report](https://github.com/Berkayr/OpenG15/issues/new?template=hardware_report.yml) |
-| Dell G15 5530 on Windows 11 | tested (fan modes, custom modes, rules, tray, battery health, charge limit, keyboard timeouts, Fn Lock). Refresh-rate switching untested on hardware. |
+| Dell G15 5530 on Windows 11 | tested (fan modes, custom modes, rules, tray, battery health, charge limit, keyboard timeouts, Fn Lock, G-Mode, CPU frequency presets, refresh rate on battery, keyboard brightness setting). Visible keyboard brightness change not yet confirmed by eye. |
 
 Requirements: Linux kernel with `alienware-wmi` thermal support (`ls /sys/class/platform-profile/`
 shows a profile and `openg15d status` lists fans), systemd. Windows: the Dell AWCC WMI interface
@@ -125,9 +130,10 @@ shows a profile and `openg15d status` lists fans), systemd. Windows: the Dell AW
 
 Nothing leaves your computer; there is no network code. The background service runs as root because
 fan control files are root-only. On Windows it runs as LocalSystem. In addition to fan controls
-and configuration, it writes the supported battery and keyboard settings (and CPU power limits on
-Linux). Windows BIOS writes are limited to `PrimaryBattChargeCfg`, `CustomChargeStart`,
-`CustomChargeStop`, `KbdBacklightTimeoutAc`, `KbdBacklightTimeoutBatt` and `FnLock`. The window
+and configuration, it writes the supported battery, keyboard and CPU power settings. Windows BIOS
+writes are limited to `PrimaryBattChargeCfg`, `CustomChargeStart`, `CustomChargeStop`,
+`KeyboardIllumination`, `KbdBacklightTimeoutAc`, `KbdBacklightTimeoutBatt` and `FnLock`.
+Windows CPU presets use the native power-management API and store original values per power plan. The window
 runs as you and talks to the service through a local socket or named pipe. Details in
 [SECURITY.md](SECURITY.md).
 

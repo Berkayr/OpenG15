@@ -1,5 +1,5 @@
 //! Cache firmware readings and serialize BIOS writes on the existing WMI worker.
-use crate::{SCAN_INTERVAL, STOP, Shared};
+use crate::{SCAN_INTERVAL, STOP, Shared, power_windows};
 use openg15_core::{
     feature_windows::{BiosCache, BiosFeatures},
     features::{BatteryInfo, Command},
@@ -8,6 +8,7 @@ use openg15_core::{
 };
 use std::{
     io,
+    path::Path,
     sync::{Arc, Mutex, atomic::Ordering, mpsc},
     time::{Duration, Instant},
 };
@@ -24,19 +25,26 @@ pub struct Features {
 }
 
 impl Features {
-    pub fn caps(&self) -> String {
+    pub fn caps(&self, state: &Path) -> String {
         format!(
-            "ok caps health={} {}",
+            "ok caps health={} {} power={} gmode=1",
             u8::from(self.battery.available()),
-            self.bios.caps()
+            self.bios.caps(),
+            u8::from(power_windows::info(state).is_ok())
         )
     }
 
-    pub fn info(&self) -> String {
+    pub fn info(&self, state: &Path, gmode: bool) -> String {
+        let frequency = power_windows::info(state).map_or_else(
+            |_| "freqac=- freqdc=- preset=-1".into(),
+            |((ac, dc), preset)| format!("freqac={ac} freqdc={dc} preset={preset}"),
+        );
         format!(
-            "ok info {} {} watts=- gmode=0",
+            "ok info {} {} watts=- gmode={} {}",
             self.battery.fields(),
-            self.bios.info(self.pending)
+            self.bios.info(self.pending),
+            u8::from(gmode),
+            frequency
         )
     }
 }

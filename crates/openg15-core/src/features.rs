@@ -73,7 +73,11 @@ impl Command {
     pub fn bios_write(&self) -> bool {
         matches!(
             self,
-            Self::Charge(..) | Self::Standard | Self::Timeout(..) | Self::FnLock(_)
+            Self::Charge(..)
+                | Self::Standard
+                | Self::Timeout(..)
+                | Self::FnLock(_)
+                | Self::Keyboard(_)
         )
     }
 

@@ -31,14 +31,16 @@ GitHub, not in public issues.
   and the service stops the enabled unit on battery. No request text reaches a command line.
 - On stop or error the firmware `balanced` profile, fan boost 0 and initial RAPL limits are restored.
 - On Windows, the service runs as LocalSystem and controls fans through the Dell AWCC WMI
-  interface. It also writes six attributes via the native Dell `BIOSAttributeInterface.SetAttribute`
+  interface. It also writes seven attributes via the native Dell `BIOSAttributeInterface.SetAttribute`
   method: `PrimaryBattChargeCfg`, `CustomChargeStart`, `CustomChargeStop`,
-  `KbdBacklightTimeoutAc`, `KbdBacklightTimeoutBatt` and `FnLock`. The service checks that both Admin
+  `KeyboardIllumination`, `KbdBacklightTimeoutAc`, `KbdBacklightTimeoutBatt` and `FnLock`. The service checks that both Admin
   and System BIOS passwords are unset and validates writes against a successful BIOS snapshot at most
   60 seconds old. It refreshes the snapshot after writes and every five minutes, and never requests
   or stores passwords. Values must match the service's bounded request vocabulary and the firmware's
   reported options and integer bounds. Multi-attribute writes attempt to restore completed changes
   in reverse order on failure. The local-only named pipe `\\.\pipe\openg15d` grants authenticated users equivalent
   IPC access, with the same request limit and read deadline. BIOS write replies have a 30-second
-  deadline to allow for synchronous WMI operations. Settings, custom modes and rules
-  are stored in the administrator-protected `C:\ProgramData\OpenG15` directory.
+  deadline to allow for synchronous WMI operations. CPU presets write only the active scheme's
+  `PROCFREQMAX` and, when available, `PROCFREQMAX1` AC/DC indices through the native Windows power API.
+  Original values for each setting of each changed scheme are saved before writing and restored on
+  uninstall. Settings, custom modes, rules and the `power-frequency` backup are stored in the administrator-protected `C:\ProgramData\OpenG15` directory.

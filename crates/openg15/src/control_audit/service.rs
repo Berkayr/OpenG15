@@ -92,8 +92,7 @@ impl FakeService {
             match cmd {
                 Command::Caps => {
                     return format!(
-                        "ok caps health=1 charge={2} power={0} kbd={0} timeout={2} fnlock={2} gmode={0} acopts={1} battopts={1}{3}{4}\n",
-                        u8::from(!self.windows),
+                        "ok caps health=1 charge={1} power=1 kbd={1} timeout={1} fnlock={1} gmode=1 acopts={0} battopts={0}{2}{3}\n",
                         TIMEOUTS.join(","),
                         u8::from(!self.password),
                         if self.password {
@@ -113,8 +112,18 @@ impl FakeService {
                     );
                 }
                 Command::Info => {
+                    let power = if self.windows {
+                        let (ac, dc) = match self.preset {
+                            0 => (3000, 3000),
+                            1 => (4500, 4100),
+                            _ => (0, 0),
+                        };
+                        format!("freqac={ac} freqdc={dc} pl1=- pl2=- watts=-")
+                    } else {
+                        "pl1=85000000 pl2=191000000 watts=38".into()
+                    };
                     return format!(
-                        "ok info health=94 cycles=126 capacity=78 ac={} start={} stop={} standard={} pl1=85000000 pl2=191000000 watts=38 preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={}\n",
+                        "ok info health=94 cycles=126 capacity=78 ac={} start={} stop={} standard={} {power} preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={}\n",
                         self.on_ac.map_or("-", |on| if on { "1" } else { "0" }),
                         self.charge.0,
                         self.charge.1,
@@ -132,9 +141,6 @@ impl FakeService {
                 }
                 Command::Charge(start, stop) => self.charge = (start, stop, false),
                 Command::Standard => self.charge.2 = true,
-                Command::Power(_) | Command::Keyboard(_) | Command::GMode(_) if self.windows => {
-                    return "err feature unavailable\n".into();
-                }
                 Command::Power(n) => self.preset = n,
                 Command::Keyboard(n) => self.level = n,
                 Command::Timeout(ac, batt) => {
@@ -163,6 +169,8 @@ impl FakeService {
             } else {
                 self.data.settings.mode
             },
+            boost: if self.gmode { 100 } else { 0 },
+            custom: self.gmode,
             why: if self.gmode {
                 "gmode".into()
             } else {
