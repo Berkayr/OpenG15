@@ -16,7 +16,8 @@ Nothing here is promised; order may change.
   (sleep, display off) are re-applied.
 - Linux: battery health, charge limit, keyboard light and timeouts, Fn Lock, CPU power presets (where
   neither thermald nor the firmware owns the limits).
-- Windows 10/11: AWCC WMI backend (no driver), Windows service, battery health.
+- Windows 10/11: AWCC WMI backend (no driver), Windows service, battery health; charge limit, keyboard
+  timeouts and Fn Lock through Dell's built-in BIOS WMI (no Dell software needed).
 - Tray icon, start with the system, 15 languages.
 - systemd service and PowerShell install/uninstall scripts.
 
@@ -26,7 +27,7 @@ Nothing here is promised; order may change.
 | G key | Toggle G-Mode with the laptop's G key | Dell WMI hotkey event | AWCC |
 | Plug/unplug actions | Change mode, keyboard light, display refresh rate on AC change | sysfs + desktop session | `ChangeDisplaySettingsEx` |
 | GPU readings | GPU power, clocks, VRAM without waking a sleeping GPU | NVML | NVML |
-| Charge limit on Windows | Same presets as Linux | — | Dell BIOS attributes (WMI) |
+| Keyboard brightness on Windows | Off / dim / bright | — | `KeyboardIllumination` BIOS attribute |
 
 ## Later: performance (measured on the reference machine)
 | Feature | Measurement |
