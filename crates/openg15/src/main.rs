@@ -1,17 +1,22 @@
-//! OpenG15 desktop UI. Reads sensors directly (read-only); mode and fan options
-//! go to the `openg15d` service over its Unix socket (`openg15_core::ipc`).
+//! OpenG15 desktop UI. Uses local sensor readings or the service reply.
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::io::{BufRead, BufReader, Write};
+#[cfg(not(windows))]
+use std::io::{BufRead, BufReader, Read, Write};
+#[cfg(not(windows))]
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use std::time::Instant;
 
+use openg15_core::backend::{Reading, Snapshot};
 use openg15_core::curve::CustomMode;
 use openg15_core::ipc::{self, Configuration, Live, Request, Settings};
-use openg15_core::linux::{LinuxBackend, Rapl, Snapshot};
+#[cfg(not(windows))]
+use openg15_core::linux::{LinuxBackend, Rapl};
 use openg15_core::rules::ProcInfo;
 use openg15_core::{FanCurve, ModePolicy, noise_db};
 use slint::{ModelRc, SharedString, VecModel};
@@ -80,6 +85,7 @@ fn curve_paths(c: &FanCurve, w: f32, h: f32) -> (SharedString, SharedString) {
 }
 
 /// One request to the service; `Err` carries a short reason.
+#[cfg(not(windows))]
 fn ask_line(socket: &Path, req: Request) -> Result<String, String> {
     let mut stream = UnixStream::connect(socket).map_err(|e| e.to_string())?;
     stream
@@ -89,14 +95,48 @@ fn ask_line(socket: &Path, req: Request) -> Result<String, String> {
         .write_all(format!("{req}\n").as_bytes())
         .map_err(|e| e.to_string())?;
     let mut line = String::new();
-    BufReader::new(&stream)
+    BufReader::new((&stream).take(ipc::MAX_REPLY_BYTES as u64))
         .read_line(&mut line)
         .map_err(|e| e.to_string())?;
+    if !line.ends_with('\n') {
+        return Err("incomplete service reply".into());
+    }
     Ok(line)
 }
 
 fn ask(socket: &Path, req: Request) -> Result<(Settings, Live), String> {
     ipc::parse_reply(&ask_line(socket, req)?)
+}
+
+#[cfg(windows)]
+fn ask_line(socket: &Path, req: Request) -> Result<String, String> {
+    openg15_core::pipe::request(socket, &format!("{req}\n")).map_err(|e| e.to_string())
+}
+
+fn service_snapshot(live: &Live) -> Snapshot {
+    let temps = [("CPU", live.cpu), ("GPU", live.gpu)]
+        .into_iter()
+        .filter_map(|(label, value)| {
+            Some(Reading {
+                label: label.into(),
+                value: value? as f32,
+            })
+        })
+        .collect();
+    let fans = live
+        .rpm
+        .map(|value| {
+            vec![Reading {
+                label: "Fan".into(),
+                value: value as f32,
+            }]
+        })
+        .unwrap_or_default();
+    Snapshot {
+        temps,
+        fans,
+        ..Snapshot::default()
+    }
 }
 
 // Keep IPC tokens separate from translated user-facing explanations.
@@ -178,7 +218,9 @@ fn temp(s: &Snapshot, label: &str) -> Option<f32> {
 struct State {
     demo: bool,
     socket: PathBuf,
+    #[cfg(not(windows))]
     backend: Option<LinuxBackend>,
+    #[cfg(not(windows))]
     rapl: Option<Rapl>,
     cpu: VecDeque<f32>,
     gpu: VecDeque<f32>,
@@ -250,16 +292,24 @@ impl State {
     }
 
     fn tick(&mut self, ui: &AppWindow) {
+        let mut service = Snapshot::default();
         if self.demo {
             self.show_demo(ui, self.t0.elapsed());
         } else {
             self.refresh(ui);
             let result = ask(&self.socket, Request::Get);
-            if let Ok((settings, _)) = &result {
+            if let Ok((settings, live)) = &result {
                 self.data.settings = *settings;
+                service = service_snapshot(live);
             }
             show_service(ui, &self.data, result);
         }
+        #[cfg(not(windows))]
+        let service = self
+            .backend
+            .as_ref()
+            .map(LinuxBackend::snapshot)
+            .unwrap_or(service);
         let s = if self.demo {
             let extra = if self.cpu.len() == HISTORY {
                 self.t0.elapsed().as_secs() as usize / TICK.as_secs() as usize
@@ -267,14 +317,10 @@ impl State {
                 0
             };
             demo_snapshot(self.cpu.len() + extra)
-        } else if let Some(b) = &self.backend {
-            b.snapshot()
         } else {
-            ui.set_driver_found(false);
-            self.redraw(ui);
-            return;
+            service
         };
-        ui.set_driver_found(true);
+        ui.set_driver_found(self.demo || !s.temps.is_empty() || !s.fans.is_empty());
         let cpu = temp(&s, "CPU");
         let gpu = temp(&s, "GPU");
         ui.set_cpu_available(cpu.is_some());
@@ -302,17 +348,18 @@ impl State {
             .into(),
         );
         self.redraw(ui);
-        // RAPL needs root; without it the tile shows "-".
-        if let Some(w) = if self.demo {
-            Some(38.0)
-        } else {
-            self.rapl
-                .as_mut()
-                .and_then(|r| r.watts(self.t0.elapsed().as_secs_f64()))
-        } {
+        #[cfg(not(windows))]
+        let power = self
+            .rapl
+            .as_mut()
+            .and_then(|r| r.watts(self.t0.elapsed().as_secs_f64()));
+        #[cfg(windows)]
+        let power = None;
+        if let Some(w) = if self.demo { Some(38.0) } else { power } {
             ui.set_power(format!("{w:.0}").into());
             ui.set_power_frac(w / 157.0);
         }
+        #[cfg(not(windows))]
         ui.set_gpu_asleep(
             !self.demo && openg15_core::linux::nvidia_awake(Path::new("/")) == Some(false),
         );
@@ -337,6 +384,7 @@ impl State {
                 why,
                 custom: true,
                 boost: ui.get_service_boost() as u8,
+                ..Live::default()
             },
         );
     }
@@ -592,6 +640,7 @@ fn running_apps(demo: bool) -> Vec<SharedString> {
             .to_vec();
     }
     let mut apps = std::collections::BTreeSet::new();
+    #[cfg(not(windows))]
     if let Ok(entries) = std::fs::read_dir("/proc") {
         for entry in entries.flatten() {
             if !entry
@@ -614,12 +663,17 @@ fn running_apps(demo: bool) -> Vec<SharedString> {
             }
         }
     }
+    #[cfg(windows)]
+    for proc in openg15_core::processes_windows::scan_processes(Path::new("/")) {
+        if openg15_core::rules::validate_app(&proc.comm).is_ok() {
+            apps.insert(proc.comm);
+        }
+    }
     apps.into_iter().map(SharedString::from).collect()
 }
 
 /// `--demo`: made-up but plausible readings, for UI work on machines without the driver.
 fn demo_snapshot(n: usize) -> Snapshot {
-    use openg15_core::linux::Reading;
     let t = n as f32 / 12.0;
     let r = |label: &str, value: f32| Reading {
         label: label.into(),
@@ -636,6 +690,10 @@ fn demo_snapshot(n: usize) -> Snapshot {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    #[cfg(windows)]
+    if let Err(e) = openg15_core::windows::set_app_id() {
+        eprintln!("openg15: application ID: {e}");
+    }
     let ui = AppWindow::new()?;
     ui.set_curves(ModelRc::new(VecModel::from(curves())));
     ui.set_version(env!("CARGO_PKG_VERSION").into());
@@ -668,9 +726,11 @@ fn main() -> Result<(), slint::PlatformError> {
     let state = Rc::new(RefCell::new(State {
         demo,
         socket: socket.into(),
+        #[cfg(not(windows))]
         backend: (!demo)
             .then(|| LinuxBackend::detect(Path::new("/")).ok())
             .flatten(),
+        #[cfg(not(windows))]
         rapl: (!demo).then(|| Rapl::detect(Path::new("/")).ok()).flatten(),
         cpu: VecDeque::with_capacity(HISTORY),
         gpu: VecDeque::with_capacity(HISTORY),
@@ -893,6 +953,7 @@ fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(windows))]
     use slint::Model;
 
     #[test]
@@ -911,6 +972,19 @@ mod tests {
     }
 
     #[test]
+    fn service_readings_preserve_missing_values() {
+        let snapshot = service_snapshot(&Live {
+            cpu: Some(51),
+            rpm: Some(0),
+            ..Live::default()
+        });
+        assert_eq!(temp(&snapshot, "CPU"), Some(51.0));
+        assert_eq!(temp(&snapshot, "GPU"), None);
+        assert_eq!(snapshot.fans[0].value, 0.0);
+        assert!(service_snapshot(&Live::default()).fans.is_empty());
+    }
+
+    #[test]
     fn why_maps_to_reason() {
         assert_eq!(reason("app:blender"), (1, "Blender"));
         assert_eq!(reason("app:gamescope"), (1, "gamescope"));
@@ -919,6 +993,7 @@ mod tests {
         assert_eq!(reason("-"), (0, ""));
         assert_eq!(reason("app:"), (0, ""));
     }
+    #[cfg(not(windows))]
     #[test]
     fn callbacks_update_service_and_preferences() {
         use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -1070,7 +1145,10 @@ mod tests {
         assert_eq!(state.borrow().data.rules.last().unwrap().mode, 5);
         assert!(!ui.get_adding_rule());
         ui.invoke_delete_rule("my app".into());
-        assert_eq!(state.borrow().data.rules.len(), 7);
+        assert_eq!(
+            state.borrow().data.rules,
+            openg15_core::rules::default_rules()
+        );
         ui.invoke_battery_changed(false);
         assert!(!ui.get_battery_rule());
         ui.set_smart(false);

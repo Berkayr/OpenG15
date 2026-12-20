@@ -20,3 +20,7 @@ GitHub, not in public issues.
 - The service reads `/proc/*/comm` (and `cmdline` of Steam's launcher) to switch modes by app, and
   `/sys/class/power_supply` for the power source. Nothing leaves the computer; there is no network code.
 - On stop or error the firmware `balanced` profile and fan boost 0 are restored.
+- On Windows, the service runs as LocalSystem and controls fans through the Dell AWCC WMI
+  interface. The local-only named pipe `\\.\pipe\openg15d` grants authenticated users equivalent
+  IPC access, with the same request limit and read deadline. Settings, custom modes and rules
+  are stored in the administrator-protected `C:\ProgramData\OpenG15` directory.

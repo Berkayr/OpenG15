@@ -1,11 +1,17 @@
+#[cfg(not(windows))]
 use std::fs;
+#[cfg(not(windows))]
 use std::path::Path;
 use std::time::Duration;
 
-#[cfg(test)]
+#[cfg(windows)]
+pub use openg15_core::processes_windows::{on_ac, scan_processes};
+#[cfg(all(test, not(windows)))]
 use openg15_core::rules;
+#[cfg(not(windows))]
 use openg15_core::rules::ProcInfo;
 
+#[cfg(not(windows))]
 pub fn scan_processes(root: &Path) -> Vec<ProcInfo> {
     let mut procs = Vec::new();
     let Ok(entries) = fs::read_dir(root.join("proc")) else {
@@ -39,6 +45,7 @@ pub fn scan_processes(root: &Path) -> Vec<ProcInfo> {
     procs
 }
 
+#[cfg(not(windows))]
 pub fn on_ac(root: &Path) -> Option<bool> {
     let entries = fs::read_dir(root.join("sys/class/power_supply")).ok()?;
     let mut offline = false;
@@ -90,11 +97,15 @@ impl Selection {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(not(windows))]
     use std::path::PathBuf;
+    #[cfg(not(windows))]
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    #[cfg(not(windows))]
     struct FakeRoot(PathBuf);
 
+    #[cfg(not(windows))]
     impl FakeRoot {
         fn new() -> Self {
             let n = SystemTime::now()
@@ -114,12 +125,14 @@ mod tests {
         }
     }
 
+    #[cfg(not(windows))]
     impl Drop for FakeRoot {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn fake_proc_and_power_decide_active_and_why() {
         let root = FakeRoot::new();
