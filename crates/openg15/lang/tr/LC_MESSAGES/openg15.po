@@ -507,3 +507,24 @@ msgstr "Bilinmiyor"
 
 msgid "Uses the firmware's original sustained CPU power limit."
 msgstr "Ürün yazılımının özgün sürekli CPU güç sınırını kullanır."
+
+msgid "Plugged in (50–60%)"
+msgstr "Prize takılı (50–60%)"
+
+msgid "Keep running in the tray"
+msgstr "Sistem tepsisinde çalışmaya devam et"
+
+msgid "Start with the system"
+msgstr "Sistemle birlikte başlat"
+
+msgid "Could not change startup settings."
+msgstr "Başlangıç ayarları değiştirilemedi."
+
+msgid "OpenG15 · {0} · CPU {1} °C"
+msgstr "OpenG15 · {0} · CPU {1} °C"
+
+msgid "Open OpenG15"
+msgstr "OpenG15’i aç"
+
+msgid "Quit"
+msgstr "Çık"

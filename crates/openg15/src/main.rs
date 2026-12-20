@@ -1,7 +1,7 @@
 //! OpenG15 desktop UI. Uses local sensor readings or the service reply.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 #[cfg(not(windows))]
 use std::io::{BufRead, BufReader, Read, Write};
@@ -22,6 +22,7 @@ use openg15_core::rules::ProcInfo;
 use openg15_core::{FanCurve, ModePolicy, noise_db};
 use slint::{ModelRc, SharedString, VecModel};
 
+mod autostart;
 mod preferences;
 use preferences::{LANGUAGES, Preferences, THEMES, format_rpm};
 
@@ -48,13 +49,13 @@ fn curves() -> Vec<CurveInfo> {
 }
 
 /// Polyline for a `w`×`h` plot: x spans the full history window (newest at the
-/// right edge), y maps 0–100 °C from bottom to top.
-fn path(values: &VecDeque<f32>, w: f32, h: f32) -> SharedString {
+/// right edge), y maps the temperature domain from bottom to top.
+fn path(values: &VecDeque<f32>, w: f32, h: f32, low: f32) -> SharedString {
     let mut s = String::new();
     let start = HISTORY.saturating_sub(values.len());
     for (i, v) in values.iter().enumerate() {
         let x = (start + i) as f32 * w / (HISTORY - 1) as f32;
-        let y = h * (1.0 - v.clamp(0.0, 100.0) / 100.0);
+        let y = h * (100.0 - v.clamp(low, 100.0)) / (100.0 - low);
         s.push_str(&format!(
             "{}{x:.2} {y:.2} ",
             if i == 0 { "M " } else { "L " }
@@ -240,13 +241,23 @@ struct State {
     editor: Option<(Option<u8>, CustomMode)>,
     selected_point: usize,
     last_charge: Option<(i32, i32, bool)>,
+    tray: Option<slint::Weak<AppTray>>,
 }
 
 impl State {
     fn redraw(&self, ui: &AppWindow) {
         let (w, h) = (ui.get_plot_width().max(1.0), ui.get_plot_height().max(1.0));
-        ui.set_cpu_path(path(&self.cpu, w, h));
-        ui.set_gpu_path(path(&self.gpu, w, h));
+        let low = self
+            .cpu
+            .iter()
+            .chain(&self.gpu)
+            .copied()
+            .fold(30.0, f32::min)
+            .clamp(0.0, 30.0);
+        let low = (low / 10.0).floor() * 10.0;
+        ui.set_plot_min(low);
+        ui.set_cpu_path(path(&self.cpu, w, h, low));
+        ui.set_gpu_path(path(&self.gpu, w, h, low));
         let curve = self
             .data
             .curve(mode_id(&self.data, ui.get_active_mode()).unwrap_or(1));
@@ -280,6 +291,7 @@ impl State {
         slint::select_bundled_translation(lang).expect("bundled language");
         ui.set_language_index(prefs.language as i32);
         ui.set_theme_index(self.prefs.theme as i32);
+        ui.set_keep_in_tray(self.prefs.keep_in_tray);
         ui.set_rpm_text(format_rpm(ui.get_fan_rpm().round() as i32, lang).into());
     }
 
@@ -297,6 +309,11 @@ impl State {
         }
         self.apply_preferences(ui);
         self.mode_labels(ui);
+        self.sync_tray(ui);
+        self.save_preferences();
+    }
+
+    fn save_preferences(&self) {
         if let Some(path) = &self.config
             && let Err(e) = self.prefs.save(path)
         {
@@ -398,6 +415,7 @@ impl State {
         let gpu_state = self.demo.then_some(true);
         ui.set_gpu_state_known(gpu_state.is_some());
         ui.set_gpu_asleep(gpu_state == Some(false));
+        self.sync_tray(ui);
     }
 
     fn show_demo(&self, ui: &AppWindow, elapsed: Duration) {
@@ -492,6 +510,7 @@ impl State {
             self.last_charge = Some(charge);
             ui.set_charge_start(charge.0);
             ui.set_charge_stop(charge.1);
+            ui.set_charge_adjusted(false);
         }
         ui.set_standard_charge(charge.2);
         let watts = |key| {
@@ -528,6 +547,7 @@ impl State {
             ui.set_feature_error(true);
             return;
         };
+        let charge_changed = matches!(command, Command::Charge(..) | Command::Standard);
         if self.demo {
             self.refresh_features(ui);
             match command {
@@ -556,6 +576,9 @@ impl State {
                 }
                 _ => {}
             }
+            if charge_changed {
+                ui.set_charge_adjusted(false);
+            }
             ui.set_feature_error(false);
         } else {
             let result = ask(&self.socket, Request::Feature(command));
@@ -563,9 +586,28 @@ impl State {
             if let Ok((settings, live)) = result {
                 self.data.settings = settings;
                 show_live(ui, &self.data, settings, &live);
-                self.last_charge = None;
+                if charge_changed {
+                    self.last_charge = None;
+                    ui.set_charge_adjusted(false);
+                }
                 self.refresh_features(ui);
             }
+        }
+        self.sync_tray(ui);
+    }
+
+    fn sync_tray(&self, ui: &AppWindow) {
+        if let Some(tray) = self.tray.as_ref().and_then(slint::Weak::upgrade) {
+            tray.set_mode_labels(ui.get_mode_labels());
+            tray.set_active_mode(ui.get_active_mode());
+            tray.set_smart(ui.get_smart());
+            tray.set_gmode(ui.get_gmode());
+            tray.set_cap_gmode(ui.get_cap_gmode());
+            tray.set_cpu_reading(if ui.get_cpu_available() {
+                format!("{:.0}", ui.get_cpu_temp()).into()
+            } else {
+                "–".into()
+            });
         }
     }
 
@@ -652,6 +694,7 @@ impl State {
             }
         }
         self.redraw(ui);
+        self.sync_tray(ui);
         true
     }
 
@@ -922,6 +965,7 @@ fn main() -> Result<(), slint::PlatformError> {
         editor: None,
         selected_point: 0,
         last_charge: None,
+        tray: None,
     }));
     {
         let mut st = state.borrow_mut();
@@ -952,6 +996,54 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     }
 
+    match autostart::enabled() {
+        Ok(on) => ui.set_start_with_system(on),
+        Err(e) => {
+            eprintln!("openg15: startup: {e}");
+            ui.set_startup_error(true);
+        }
+    }
+    connect_callbacks(&ui, &state);
+    let tray = match AppTray::new() {
+        Ok(tray) => {
+            state.borrow_mut().tray = Some(tray.as_weak());
+            state.borrow().sync_tray(&ui);
+            Some(tray)
+        }
+        Err(e) => {
+            eprintln!("openg15: tray: {e}");
+            None
+        }
+    };
+    let hidden_start = Rc::new(Cell::new(
+        tray.is_some() && args.iter().any(|a| a == "--hidden"),
+    ));
+    if let Some(tray) = &tray {
+        let opened = hidden_start.clone();
+        let quitting = hidden_start.clone();
+        connect_tray(
+            tray,
+            &ui,
+            move || opened.set(false),
+            move || {
+                quitting.set(false);
+                if let Err(e) = slint::quit_event_loop() {
+                    eprintln!("openg15: quit: {e}");
+                }
+            },
+        );
+    }
+    let weak = ui.as_weak();
+    ui.window().on_close_requested(move || {
+        if let Some(ui) = weak.upgrade()
+            && !ui.get_keep_in_tray()
+            && let Err(e) = slint::quit_event_loop()
+        {
+            eprintln!("openg15: quit: {e}");
+        }
+        slint::CloseRequestResponse::HideWindow
+    });
+
     let timer = slint::Timer::default();
     let weak = ui.as_weak();
     let st = state.clone();
@@ -980,8 +1072,72 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         },
     );
-    connect_callbacks(&ui, &state);
-    ui.run()
+    if hidden_start.get() {
+        // Slint 1.19 registers the native tray asynchronously and holds a keepalive
+        // only on success. A temporary keepalive lets a failed hidden launch exit
+        // the first loop, so we can fall back to showing the window.
+        let guard = slint::private_unstable_api::ensure_context()?.keep_alive();
+        slint::platform::update_timers_and_animations();
+        slint::Timer::single_shot(Duration::ZERO, move || drop(guard));
+        slint::run_event_loop()?;
+        if hidden_start.get() {
+            ui.run()?;
+        }
+    } else {
+        ui.run()?;
+    }
+    Ok(())
+}
+
+fn connect_tray(
+    tray: &AppTray,
+    ui: &AppWindow,
+    opened: impl Fn() + 'static,
+    quit: impl Fn() + 'static,
+) {
+    let weak = ui.as_weak();
+    tray.on_select_mode(move |mode| {
+        if let Some(ui) = weak.upgrade() {
+            ui.invoke_mode_selected(mode);
+        }
+    });
+    let weak = ui.as_weak();
+    tray.on_toggle_smart(move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_smart(!ui.get_smart());
+            ui.invoke_options_changed();
+        }
+    });
+    let weak = ui.as_weak();
+    tray.on_toggle_gmode(move || {
+        if let Some(ui) = weak.upgrade()
+            && ui.get_cap_gmode()
+        {
+            ui.invoke_feature_command(
+                if ui.get_gmode() {
+                    "gmode off"
+                } else {
+                    "gmode on"
+                }
+                .into(),
+            );
+        }
+    });
+    let weak = ui.as_weak();
+    tray.on_open_window(move || {
+        if let Some(ui) = weak.upgrade() {
+            if let Err(e) = ui.show() {
+                eprintln!("openg15: show window: {e}");
+                return;
+            }
+            opened();
+            ui.window().set_minimized(false);
+            use slint::winit_030::WinitWindowAccessor;
+            ui.window()
+                .with_winit_window(|window| window.focus_window());
+        }
+    });
+    tray.on_quit(quit);
 }
 
 fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
@@ -1034,6 +1190,30 @@ fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     ui.on_theme_changed(move |i| {
         if let Some(ui) = weak.upgrade() {
             st.borrow_mut().change_preference(&ui, false, i);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_keep_in_tray_changed(move |on| {
+        if let Some(ui) = weak.upgrade() {
+            let mut st = st.borrow_mut();
+            st.prefs.keep_in_tray = on;
+            st.save_preferences();
+            ui.set_keep_in_tray(on);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_start_with_system_changed(move |on| {
+        if let Some(ui) = weak.upgrade() {
+            // Headless test windows have no persistent configuration.
+            if !(cfg!(test) && st.borrow().config.is_none())
+                && let Err(e) = autostart::set_enabled(on)
+            {
+                ui.set_startup_error(true);
+                eprintln!("openg15: startup: {e}");
+                return;
+            }
+            ui.set_startup_error(false);
+            ui.set_start_with_system(on);
         }
     });
     let (weak, st) = (ui.as_weak(), state.clone());
@@ -1149,14 +1329,15 @@ fn connect_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(not(windows))]
     use slint::Model;
 
     #[test]
     fn path_is_right_aligned_and_clamped() {
         let q: VecDeque<f32> = [50.0, 120.0].into_iter().collect();
-        let p = path(&q, 299.0, 200.0);
+        let p = path(&q, 299.0, 200.0, 0.0);
         assert!(p.starts_with("M 298.00 100.00 L 299.00 0.00"), "{p}");
+        let p = path(&q, 299.0, 70.0, 30.0);
+        assert_eq!(p, "M 298.00 50.00 L 299.00 0.00 ");
     }
 
     #[test]
@@ -1251,6 +1432,7 @@ mod tests {
             editor: None,
             selected_point: 0,
             last_charge: None,
+            tray: None,
         }));
         state.borrow().apply_preferences(&ui);
         connect_callbacks(&ui, &state);
@@ -1273,10 +1455,23 @@ mod tests {
             Preferences::load(&config),
             Preferences {
                 language: 1,
-                theme: 2
+                theme: 2,
+                ..Preferences::default()
             }
         );
         ui.invoke_theme_changed(1);
+        assert!(!ui.global::<Theme>().get_dark());
+        use slint::private_unstable_api::{ensure_context, re_exports::ColorScheme};
+        ensure_context()
+            .unwrap()
+            .set_color_scheme(ColorScheme::Dark);
+        ui.invoke_theme_changed(0);
+        slint::platform::update_timers_and_animations();
+        assert!(ui.global::<Theme>().get_dark());
+        ensure_context()
+            .unwrap()
+            .set_color_scheme(ColorScheme::Light);
+        slint::platform::update_timers_and_animations();
         assert!(!ui.global::<Theme>().get_dark());
         ui.set_steady(true);
         ui.set_predictive(true);
@@ -1381,8 +1576,14 @@ mod tests {
         let (ui, state, _) = demo_window();
         ui.invoke_feature_command("charge start=50 stop=60".into());
         assert_eq!((ui.get_charge_start(), ui.get_charge_stop()), (50, 60));
+        assert_eq!(ui.get_charge_preset(), 0);
+        ui.set_charge_start(55);
+        assert_eq!(ui.get_charge_preset(), -1);
         ui.invoke_feature_command("charge mode=standard".into());
         assert!(ui.get_standard_charge());
+        assert_eq!(ui.get_charge_preset(), 2);
+        ui.set_charge_adjusted(true);
+        assert_eq!(ui.get_charge_preset(), -1);
         ui.invoke_feature_command("charge start=95 stop=99".into());
         assert!(ui.get_feature_error());
         ui.invoke_feature_command("power preset=silent".into());
@@ -1404,6 +1605,41 @@ mod tests {
         state.borrow_mut().tick(&ui);
         assert_eq!(ui.get_keyboard_level(), 2);
         assert_eq!(ui.get_pl1(), "55");
+    }
+
+    #[test]
+    fn tray_callbacks() {
+        let (ui, state, _) = demo_window();
+        let tray = AppTray::new().unwrap();
+        state.borrow_mut().tray = Some(tray.as_weak());
+        state.borrow().sync_tray(&ui);
+        let quit = Rc::new(Cell::new(false));
+        let flag = quit.clone();
+        connect_tray(&tray, &ui, || {}, move || flag.set(true));
+        tray.invoke_toggle_smart();
+        assert!(!ui.get_smart());
+        assert!(!tray.get_smart());
+        tray.invoke_select_mode(0);
+        assert_eq!(ui.get_chosen_mode(), 0);
+        assert_eq!(tray.get_active_mode(), 0);
+        ui.invoke_open_editor(1, false);
+        ui.invoke_save_mode("Custom mode".into(), "".into());
+        tray.invoke_select_mode(5);
+        assert_eq!(tray.get_active_mode(), 5);
+        assert_eq!(tray.get_mode_labels().row_data(5).unwrap(), "Custom mode");
+        tray.invoke_toggle_gmode();
+        assert!(tray.get_gmode());
+        assert_eq!(tray.get_active_mode(), 2);
+        tray.invoke_toggle_gmode();
+        assert!(!tray.get_gmode());
+        assert_eq!(tray.get_active_mode(), 5);
+        assert!(tray.get_status_text().contains("Custom mode · CPU"));
+        tray.invoke_quit();
+        assert!(quit.get());
+        ui.invoke_keep_in_tray_changed(false);
+        assert!(!ui.get_keep_in_tray());
+        ui.invoke_start_with_system_changed(true);
+        assert!(ui.get_start_with_system());
     }
 
     fn demo_window() -> (
@@ -1442,6 +1678,7 @@ mod tests {
             editor: None,
             selected_point: 0,
             last_charge: None,
+            tray: None,
         }));
         state.borrow().apply_preferences(&ui);
         state.borrow().sync_models(&ui);
@@ -1507,6 +1744,12 @@ mod tests {
                         ui.set_smart(false);
                         ui.invoke_options_changed();
                         save(name, "manual", theme);
+                        let cpu = ui.get_cpu_temp();
+                        ui.set_cpu_temp(95.0);
+                        *state.borrow_mut().cpu.back_mut().unwrap() = 95.0;
+                        save(name, "hot", theme);
+                        ui.set_cpu_temp(cpu);
+                        *state.borrow_mut().cpu.back_mut().unwrap() = cpu;
                     }
                     1 => {
                         ui.invoke_open_editor(1, false);
@@ -1517,6 +1760,9 @@ mod tests {
                         ui.invoke_feature_command("power preset=max".into());
                         save(name, "max", theme);
                         ui.invoke_feature_command("power preset=balanced".into());
+                        ui.invoke_feature_command("gmode on".into());
+                        save(name, "gmode", theme);
+                        ui.invoke_feature_command("gmode off".into());
                     }
                     3 => {
                         ui.invoke_open_rule();
@@ -1529,12 +1775,23 @@ mod tests {
                     4 => {
                         ui.invoke_feature_command("charge start=50 stop=60".into());
                         save(name, "plugged-in", theme);
+                        ui.invoke_feature_command("charge start=65 stop=75".into());
+                        save(name, "custom", theme);
+                        ui.invoke_feature_command("charge mode=standard".into());
+                        save(name, "full", theme);
                         ui.invoke_feature_command("charge start=75 stop=80".into());
                     }
                     5 => {
                         ui.invoke_feature_command("kbd level=2".into());
                         save(name, "high", theme);
                         ui.invoke_feature_command("kbd level=1".into());
+                    }
+                    6 => {
+                        ui.invoke_keep_in_tray_changed(false);
+                        ui.invoke_start_with_system_changed(true);
+                        save(name, "startup", theme);
+                        ui.invoke_keep_in_tray_changed(true);
+                        ui.invoke_start_with_system_changed(false);
                     }
                     _ => {}
                 }

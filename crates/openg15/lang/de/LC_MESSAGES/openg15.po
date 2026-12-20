@@ -507,3 +507,24 @@ msgstr "Unbekannt"
 
 msgid "Uses the firmware's original sustained CPU power limit."
 msgstr "Verwendet die ursprüngliche CPU-Dauerleistungsgrenze der Firmware."
+
+msgid "Plugged in (50–60%)"
+msgstr "Am Netz (50–60 %)"
+
+msgid "Keep running in the tray"
+msgstr "Im Infobereich weiterlaufen"
+
+msgid "Start with the system"
+msgstr "Mit dem System starten"
+
+msgid "Could not change startup settings."
+msgstr "Starteinstellungen konnten nicht geändert werden."
+
+msgid "OpenG15 · {0} · CPU {1} °C"
+msgstr "OpenG15 · {0} · CPU {1} °C"
+
+msgid "Open OpenG15"
+msgstr "OpenG15 öffnen"
+
+msgid "Quit"
+msgstr "Beenden"

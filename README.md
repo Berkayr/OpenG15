@@ -82,12 +82,21 @@ fan control files are root-only; it writes only the thermal profile, the fan boo
 settings file. The window runs as you and talks to the service through a local socket. Details in
 [SECURITY.md](SECURITY.md).
 
+## System tray
+
+Use the tray icon to reopen OpenG15, select a fan mode, toggle Smart or G-Mode, or quit.
+Closing the window keeps the UI in the tray by default. Change this in Settings using
+**Keep running in the tray**. **Start with the system** registers a per-user startup entry
+that launches OpenG15 with `--hidden`. On Linux the tray requires a desktop environment or
+extension supporting StatusNotifierItem. The background hardware service runs independently.
+
 ## Command line
 
 ```sh
 openg15d status                        # sensors, fans, profile (read-only)
 openg15d run --dry-run --seconds 60    # decide but do not write to the hardware
 openg15 --demo                         # UI with made-up readings
+openg15 --hidden                       # start in the system tray
 openg15 --lang de                      # language for this run (en, tr, de, es, pl)
 ```
 

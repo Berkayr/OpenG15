@@ -507,3 +507,24 @@ msgstr "Nieznany"
 
 msgid "Uses the firmware's original sustained CPU power limit."
 msgstr "Używa pierwotnego limitu stałej mocy CPU oprogramowania układowego."
+
+msgid "Plugged in (50–60%)"
+msgstr "Podłączony (50–60%)"
+
+msgid "Keep running in the tray"
+msgstr "Działaj w zasobniku systemowym"
+
+msgid "Start with the system"
+msgstr "Uruchamiaj wraz z systemem"
+
+msgid "Could not change startup settings."
+msgstr "Nie udało się zmienić ustawień uruchamiania."
+
+msgid "OpenG15 · {0} · CPU {1} °C"
+msgstr "OpenG15 · {0} · CPU {1} °C"
+
+msgid "Open OpenG15"
+msgstr "Otwórz OpenG15"
+
+msgid "Quit"
+msgstr "Zakończ"

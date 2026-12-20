@@ -3,10 +3,21 @@ use std::path::{Path, PathBuf};
 pub const LANGUAGES: [&str; 6] = ["auto", "en", "tr", "de", "es", "pl"];
 pub const THEMES: [&str; 3] = ["system", "light", "dark"];
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Preferences {
     pub language: usize,
     pub theme: usize,
+    pub keep_in_tray: bool,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            language: 0,
+            theme: 0,
+            keep_in_tray: true,
+        }
+    }
 }
 
 impl Preferences {
@@ -17,6 +28,7 @@ impl Preferences {
                 match key.trim() {
                     "lang" => prefs.language = index(&LANGUAGES, value.trim()).unwrap_or(0),
                     "theme" => prefs.theme = index(&THEMES, value.trim()).unwrap_or(0),
+                    "tray" => prefs.keep_in_tray = value.trim() != "false",
                     _ => {}
                 }
             }
@@ -36,8 +48,8 @@ impl Preferences {
         std::fs::write(
             &tmp,
             format!(
-                "lang={}\ntheme={}\n",
-                LANGUAGES[self.language], THEMES[self.theme]
+                "lang={}\ntheme={}\ntray={}\n",
+                LANGUAGES[self.language], THEMES[self.theme], self.keep_in_tray
             ),
         )?;
         std::fs::rename(tmp, path)
@@ -131,12 +143,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("openg15-config-test-{}", std::process::id()));
         let path = dir.join("ui.conf");
         assert_eq!(Preferences::load(&path), Preferences::default());
-        let prefs = Preferences::parse("junk\nlang=tr\ntheme=dark\nunknown=x\n");
+        let prefs = Preferences::parse("junk\nlang=tr\ntheme=dark\ntray=false\nunknown=x\n");
         assert_eq!(
             prefs,
             Preferences {
                 language: 2,
-                theme: 2
+                theme: 2,
+                keep_in_tray: false,
             }
         );
         prefs.save(&path).unwrap();

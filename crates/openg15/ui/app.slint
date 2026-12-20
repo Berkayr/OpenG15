@@ -4,7 +4,10 @@ import { Palette, ScrollView, Button, LineEdit, ComboBox, Slider } from "std-wid
 
 export global Theme {
     in property <int> preference;
-    out property <bool> dark: preference == 2 || (preference == 0 && Palette.color-scheme == ColorScheme.dark);
+    // Unknown delegates the scheme to Slint's live system palette.
+    changed preference => { Palette.color-scheme = preference == 2 ? ColorScheme.dark : preference == 1 ? ColorScheme.light : ColorScheme.unknown; }
+    property <color> palette-background: Palette.background;
+    out property <bool> dark: preference == 2 || (preference == 0 && palette-background.to-oklch().lightness < 0.5);
     out property <color> bg: dark ? #16181d : #f6f7f9;
     out property <color> side: dark ? #1c1f25 : #eef0f3;
     out property <color> card: dark ? #20232a : #ffffff;
@@ -196,7 +199,7 @@ component Card inherits Rectangle {
     VerticalLayout {
         padding: 16px;
         spacing: 10px;
-        HorizontalLayout {
+        if root.title != "" || root.note != "": HorizontalLayout {
             spacing: 8px;
             Text {
                 text: title;
@@ -208,7 +211,7 @@ component Card inherits Rectangle {
             Text {
                 text: note;
                 min-width: 0px;
-                overflow: elide;
+                visible: self.width >= self.preferred-width;
                 font-size: 12px;
                 color: Theme.muted;
                 horizontal-alignment: right;
@@ -225,13 +228,14 @@ component Chart inherits Rectangle {
     out property <float> plot-height: (self.height - 22px) / 1px;
     in property <string> cpu-path;
     in property <string> gpu-path;
+    in property <float> plot-min: 30;
     in property <float> cpu-now;
     in property <float> gpu-now;
     in property <bool> cpu-available;
     in property <bool> gpu-available;
-    // Grid at 90, 60 and 30 °C (the plot spans 0–100 °C).
+    // Grid at 90, 60 and 30 °C; extend the domain for cooler readings.
     for deg in [90, 60, 30]: Rectangle {
-        y: (root.height - 22px) * (1 - deg / 100);
+        y: (root.height - 22px) * (100 - deg) / (100 - root.plot-min);
         height: 1px;
         background: Theme.grid;
         Text {
@@ -249,6 +253,7 @@ component Chart inherits Rectangle {
         height: root.height - 22px;
         viewbox-width: root.plot-width;
         viewbox-height: root.plot-height;
+        fit: fill;
         commands: p.c;
         stroke: p.k;
         stroke-width: 2.5px;
@@ -286,6 +291,7 @@ component CurveChart inherits Rectangle {
     in property <bool> show-now;
     property <length> pw: self.width - 34px;
     property <length> ph: self.height - 18px;
+    property <length> marker-x: 34px + root.pw * clamp((root.now-c - 30) / 70, 0, 1);
     for v in [100, 50, 0]: Rectangle {
         x: 34px;
         width: root.pw;
@@ -354,13 +360,19 @@ component CurveChart inherits Rectangle {
         border-radius: 5px;
         background: #ff8a3d;
     }
-    if root.show-now: Text {
-        x: min(34px + root.pw * clamp((root.now-c - 30) / 70, 0, 1) + 6px, root.width - self.preferred-width);
+    if root.show-now: Rectangle {
+        width: min(marker-label.preferred-width + 4px, root.width);
+        height: marker-label.preferred-height;
+        x: max(0px, root.marker-x + 4px + self.width <= root.width ? root.marker-x + 4px : root.marker-x - 4px - self.width);
         y: 0;
-        text: @tr("now {0}° · {1}", round(root.now-c), root.now-boost == 0 ? @tr("fan quiet") : @tr("≈{0} dB", root.now-noise));
-        font-size: 11px;
-        font-weight: 600;
-        color: #ff8a3d;
+        background: Theme.card;
+        marker-label := Text {
+            text: @tr("now {0}° · {1}", round(root.now-c), root.now-boost == 0 ? @tr("fan quiet") : @tr("≈{0} dB", root.now-noise));
+            font-size: 11px;
+            font-weight: 600;
+            color: #ff8a3d;
+            horizontal-alignment: center;
+        }
     }
     Rectangle {
         width: ceiling-label.preferred-width + 8px;
@@ -397,7 +409,7 @@ component Option inherits Rectangle {
                 font-weight: 600;
                 color: Theme.text;
             }
-            Text {
+            if root.detail != "": Text {
                 text: root.detail;
                 font-size: 11px;
                 color: Theme.muted;
@@ -513,6 +525,8 @@ export component AppWindow inherits Window {
     in-out property <int> charge-start: 75;
     in-out property <int> charge-stop: 80;
     in property <bool> standard-charge;
+    in-out property <bool> charge-adjusted;
+    out property <int> charge-preset: root.standard-charge && !root.charge-adjusted ? 2 : root.charge-start == 50 && root.charge-stop == 60 ? 0 : root.charge-start == 75 && root.charge-stop == 80 ? 1 : -1;
     in property <[string]> sensor-lines;
     in property <string> pl1: "–";
     in property <string> pl2: "–";
@@ -587,6 +601,7 @@ export component AppWindow inherits Window {
         : @tr("Computer is cool; Dell's own settings control the fan");
     in-out property <int> page: 0;
     callback mode-selected(int);
+    in property <float> plot-min: 30;
     out property <float> plot-width: chart.plot-width;
     out property <float> plot-height: chart.plot-height;
     in property <float> curve-boost;
@@ -597,6 +612,11 @@ export component AppWindow inherits Window {
     callback language-changed(int);
     callback theme-changed(int);
     callback open-github();
+    in property <bool> keep-in-tray: true;
+    in property <bool> start-with-system;
+    in property <bool> startup-error;
+    callback keep-in-tray-changed(bool);
+    callback start-with-system-changed(bool);
 
     HorizontalLayout {
         Rectangle {
@@ -707,6 +727,7 @@ export component AppWindow inherits Window {
                         note: @tr("CPU and GPU temperatures");
                         chart := Chart {
                             vertical-stretch: 1;
+                            plot-min: root.plot-min;
                             cpu-path: root.cpu-path;
                             gpu-path: root.gpu-path;
                             cpu-now: root.cpu-temp;
@@ -724,12 +745,12 @@ export component AppWindow inherits Window {
                             }
                             Text {
                                 text: @tr("fan speed by temperature");
+                                visible: self.width >= self.preferred-width;
                                 font-size: 12px;
                                 color: Theme.muted;
                                 horizontal-alignment: right;
                                 horizontal-stretch: 1;
                                 min-width: 0px;
-                                overflow: elide;
                             }
                         }
                         CurveChart {
@@ -946,8 +967,8 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         Button { text: @tr("Add point"); enabled: root.edit-can-add; clicked => { root.add-point(); } }
                         Button { text: @tr("Remove point"); enabled: root.edit-can-remove; clicked => { root.remove-point(); } }
-                        Text { text: @tr("Full speed at 95 °C for safety"); color: Theme.muted; vertical-alignment: center; }
                     }
+                    Text { text: @tr("Full speed at 95 °C for safety"); color: Theme.muted; wrap: word-wrap; }
                 }
                 if root.edit-error: Text { text: @tr("Could not save mode. Check the name, curve and service."); color: #d9822b; wrap: word-wrap; }
                 HorizontalLayout {
@@ -1056,7 +1077,7 @@ export component AppWindow inherits Window {
                 if root.cap-gmode: Card {
                     vertical-stretch: 0; title: @tr("G-Mode");
                     Text { text: @tr("Gaming mode with fans at 100%. Turn off to return to your previous mode."); color: Theme.muted; wrap: word-wrap; }
-                    Button { text: root.gmode ? @tr("Turn off G-Mode") : @tr("Turn on G-Mode"); clicked => { root.feature-command(root.gmode ? "gmode off" : "gmode on"); } }
+                    Button { text: root.gmode ? @tr("Turn off G-Mode") : @tr("Turn on G-Mode"); primary: root.gmode; clicked => { root.feature-command(root.gmode ? "gmode off" : "gmode on"); } }
                 }
                 if root.feature-error: Text { text: @tr("Could not change hardware settings."); color: #d9822b; }
                 Rectangle { vertical-stretch: 1; }
@@ -1078,19 +1099,19 @@ export component AppWindow inherits Window {
                 }
                 if root.cap-charge: Card {
                     vertical-stretch: 0; title: @tr("Charge limit");
-                    Button { text: @tr("Plugged in most of the time (50–60%)"); clicked => { root.feature-command("charge start=50 stop=60"); } }
-                    HorizontalLayout {
-                        Button { text: @tr("Balanced (75–80%)"); clicked => { root.feature-command("charge start=75 stop=80"); } }
-                        Button { text: @tr("Full charge (100%)"); clicked => { root.feature-command("charge mode=standard"); } }
+                    Choices {
+                        labels: [@tr("Plugged in (50–60%)"), @tr("Balanced (75–80%)"), @tr("Full charge (100%)")];
+                        selected: root.charge-preset;
+                        changed(i) => { root.feature-command(i == 0 ? "charge start=50 stop=60" : i == 1 ? "charge start=75 stop=80" : "charge mode=standard"); }
                     }
                     Text { text: root.standard-charge ? @tr("Full charge enabled") : @tr("Custom charge limit"); color: Theme.accent; }
                     HorizontalLayout {
                         Text { text: @tr("Start at {0}%", root.charge-start); width: 120px; color: Theme.text; vertical-alignment: center; }
-                        Slider { minimum: 50; maximum: 95; value: root.charge-start; changed(v) => { root.charge-start = round(v); root.charge-stop = max(root.charge-stop, root.charge-start + 5); } }
+                        Slider { minimum: 50; maximum: 95; value: root.charge-start; changed(v) => { root.charge-adjusted = true; root.charge-start = round(v); root.charge-stop = max(root.charge-stop, root.charge-start + 5); } }
                     }
                     HorizontalLayout {
                         Text { text: @tr("Stop at {0}%", root.charge-stop); width: 120px; color: Theme.text; vertical-alignment: center; }
-                        Slider { minimum: 55; maximum: 100; value: root.charge-stop; changed(v) => { root.charge-stop = round(v); root.charge-start = min(root.charge-start, root.charge-stop - 5); } }
+                        Slider { minimum: 55; maximum: 100; value: root.charge-stop; changed(v) => { root.charge-adjusted = true; root.charge-stop = round(v); root.charge-start = min(root.charge-start, root.charge-stop - 5); } }
                     }
                     Button { text: @tr("Apply charge limit"); clicked => { root.feature-command("charge start=" + root.charge-start + " stop=" + root.charge-stop); } }
                 }
@@ -1160,6 +1181,12 @@ export component AppWindow inherits Window {
                 }
                 Card {
                     vertical-stretch: 0;
+                    Option { title: @tr("Keep running in the tray"); on: root.keep-in-tray; toggled => { root.keep-in-tray-changed(!root.keep-in-tray); } }
+                    Option { title: @tr("Start with the system"); on: root.start-with-system; toggled => { root.start-with-system-changed(!root.start-with-system); } }
+                    if root.startup-error: Text { text: @tr("Could not change startup settings."); color: #d9822b; wrap: word-wrap; }
+                }
+                Card {
+                    vertical-stretch: 0;
                     title: @tr("About");
                     Text { text: @tr("OpenG15 {0}", root.version); color: Theme.text; font-size: 16px; font-weight: 650; }
                     Text { text: @tr("MIT License"); color: Theme.muted; }
@@ -1169,5 +1196,50 @@ export component AppWindow inherits Window {
                 Rectangle { vertical-stretch: 1; }
             }
         }
+    }
+}
+
+export component AppTray inherits SystemTrayIcon {
+    icon: @image-url("openg15.svg");
+    title: @tr("OpenG15");
+    in property <[string]> mode-labels;
+    in property <int> active-mode;
+    in property <bool> smart;
+    in property <bool> gmode;
+    in property <bool> cap-gmode;
+    in property <string> cpu-reading;
+    out property <string> status-text: @tr("OpenG15 · {0} · CPU {1} °C", root.mode-labels[root.active-mode], root.cpu-reading);
+    tooltip: root.status-text;
+    callback select-mode(int);
+    callback toggle-smart();
+    callback toggle-gmode();
+    callback open-window();
+    callback quit();
+    clicked => { root.open-window(); }
+    Menu {
+        for label[i] in root.mode-labels: MenuItem {
+            title: label;
+            checkable: true;
+            property <bool> current: i == root.active-mode;
+            checked: current;
+            changed current => { self.checked = self.current; }
+            activated => { root.select-mode(i); self.checked = self.current; }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: @tr("Smart"); checkable: true; checked: root.smart;
+            property <bool> current: root.smart;
+            changed current => { self.checked = self.current; }
+            activated => { root.toggle-smart(); self.checked = root.smart; }
+        }
+        MenuItem {
+            title: @tr("G-Mode"); checkable: true; checked: root.gmode; enabled: root.cap-gmode;
+            property <bool> current: root.gmode;
+            changed current => { self.checked = self.current; }
+            activated => { root.toggle-gmode(); self.checked = root.gmode; }
+        }
+        MenuSeparator { }
+        MenuItem { title: @tr("Open OpenG15"); activated => { root.open-window(); } }
+        MenuItem { title: @tr("Quit"); activated => { root.quit(); } }
     }
 }

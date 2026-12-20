@@ -341,6 +341,11 @@ fn run(
     modes: PathBuf,
     rules: PathBuf,
 ) -> io::Result<()> {
+    #[cfg(windows)]
+    // SAFETY: changes only the process console output encoding.
+    unsafe {
+        let _ = windows::Win32::System::Console::SetConsoleOutputCP(65001);
+    }
     let b = detect(dry)?;
     #[cfg(not(windows))]
     let mut rapl = Rapl::detect(Path::new("/")).ok();
