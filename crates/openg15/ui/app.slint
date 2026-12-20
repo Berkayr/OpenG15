@@ -105,14 +105,16 @@ component ModeCard inherits Rectangle {
     in property <ModeInfo> info;
     in property <bool> active;
     in property <bool> chosen;
+    in property <bool> enabled: true;
+    opacity: root.enabled ? 1 : 0.5;
     callback clicked;
     accessible-role: button;
-    accessible-enabled: true;
+    accessible-enabled: root.enabled;
     accessible-label: root.info.title;
     accessible-description: root.info.desc;
     accessible-checkable: true;
     accessible-checked: root.chosen;
-    accessible-action-default => { root.clicked(); }
+    accessible-action-default => { if root.enabled { root.clicked(); } }
     min-height: 148px;
     clip: true;
     border-radius: 14px;
@@ -144,6 +146,7 @@ component ModeCard inherits Rectangle {
         }
     }
     touch := TouchArea {
+            enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => {
             root.clicked();
@@ -406,14 +409,16 @@ component Option inherits Rectangle {
     in property <string> title;
     in property <string> detail;
     in property <bool> on;
+    in property <bool> enabled: true;
+    opacity: root.enabled ? 1 : 0.5;
     callback toggled();
     accessible-role: switch;
-    accessible-enabled: true;
+    accessible-enabled: root.enabled;
     accessible-label: root.title;
     accessible-description: root.detail;
     accessible-checkable: true;
     accessible-checked: root.on;
-    accessible-action-default => { root.toggled(); }
+    accessible-action-default => { if root.enabled { root.toggled(); } }
     min-height: max(54px, option-body.min-height + 12px);
     vertical-stretch: 0;
     border-radius: 10px;
@@ -457,6 +462,7 @@ component Option inherits Rectangle {
         }
     }
     TouchArea {
+            enabled: root.enabled;
         clicked => {
             root.toggled();
         }
@@ -466,6 +472,8 @@ component Option inherits Rectangle {
 component Choices inherits Rectangle {
     in property <[string]> labels;
     in property <int> selected;
+    in property <bool> enabled: true;
+    opacity: root.enabled ? 1 : 0.5;
     callback changed(int);
     height: 34px;
     border-radius: 10px;
@@ -474,11 +482,11 @@ component Choices inherits Rectangle {
         padding: 3px;
         for label[i] in root.labels: Rectangle {
             accessible-role: button;
-            accessible-enabled: true;
+            accessible-enabled: root.enabled;
             accessible-label: label;
             accessible-checkable: true;
             accessible-checked: i == root.selected;
-            accessible-action-default => { root.changed(i); }
+            accessible-action-default => { if root.enabled { root.changed(i); } }
             border-radius: 8px;
             background: i == root.selected ? (Theme.dark ? #3a3f49 : #ffffff) : transparent;
             Text {
@@ -490,6 +498,7 @@ component Choices inherits Rectangle {
                 color: i == root.selected ? Theme.text : Theme.muted;
             }
             TouchArea {
+            enabled: root.enabled;
                 mouse-cursor: pointer;
                 clicked => { root.changed(i); }
             }
@@ -729,7 +738,25 @@ export component AppWindow inherits Window {
     in property <string> conflict;
     in property <bool> service-custom;
     in property <int> service-boost;
-    property <string> service-note: !root.service-ok ? @tr("OpenG15 service is not running; choices change on screen only")
+    in property <int> unavailable-kind;
+    in property <string> unavailable-detail;
+    in property <bool> windows-platform;
+    out property <string> unavailable-title: root.unavailable-kind == 1 ? @tr("Required hardware interface unavailable")
+        : root.unavailable-kind == 2 ? @tr("OpenG15 service is stopped")
+        : root.unavailable-kind == 3 ? @tr("OpenG15 service is not installed")
+        : root.unavailable-kind == 4 ? @tr("Could not verify OpenG15 service status")
+        : root.unavailable-kind == 5 ? @tr("OpenG15 service is not responding")
+        : @tr("Checking OpenG15 service…");
+    out property <string> unavailable-instructions: root.unavailable-kind == 1 ? @tr("OpenG15 looked for {0}. Report your model if you would like support added.", root.windows-platform ? "root\\WMI:AWCCWmiMethodFunction" : "/sys/class/hwmon (alienware_wmi), /sys/class/platform-profile (alienware-wmi)")
+        : root.unavailable-command != "" ? (root.windows-platform ? @tr("Run this command in an administrator PowerShell:") : @tr("Run this command in a terminal:"))
+        : root.unavailable-kind == 3 ? @tr("Follow the installation instructions to install and start the service.")
+        : "";
+    out property <string> unavailable-command: root.unavailable-kind == 2 ? (root.windows-platform ? "Start-Service OpenG15" : "sudo systemctl start openg15d")
+        : root.unavailable-kind == 5 ? (root.windows-platform ? "Restart-Service OpenG15" : "sudo systemctl restart openg15d")
+        : root.unavailable-kind == 4 ? (root.windows-platform ? "Get-Service OpenG15" : "systemctl status openg15d")
+        : "";
+    callback open-help(bool);
+    property <string> service-note: !root.service-ok ? @tr("Controls unavailable. See Home for help.")
         : root.service-custom ? @tr("OpenG15 controls the fan · fan power {0}%", root.service-boost)
         : @tr("Computer is cool; Dell's own settings control the fan");
     in-out property <int> page: 0;
@@ -809,13 +836,13 @@ export component AppWindow inherits Window {
                             font-weight: 700;
                             color: Theme.text;
                         }
-                        Text {
+                        if root.service-ok || root.driver-found: Text {
                             text: root.subline;
                             wrap: word-wrap;
                             font-size: 13px;
                             color: Theme.muted;
                         }
-                        Text { text: root.behaviour-status; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+                        if root.service-ok: Text { text: root.behaviour-status; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
                         if root.smart && root.reason-kind != 0: Text {
                             text: root.override-status;
                             color: Theme.accent;
@@ -824,6 +851,7 @@ export component AppWindow inherits Window {
                         }
                     }
                     Choices {
+                        enabled: root.service-ok;
                         width: 156px;
                         labels: [@tr("Manual"), @tr("Smart")];
                         selected: root.smart ? 1 : 0;
@@ -833,6 +861,35 @@ export component AppWindow inherits Window {
                     }
                 }
 
+                if !root.service-ok: Card {
+                    vertical-stretch: 0;
+                    title: root.unavailable-title;
+                    wrap-title: true;
+                    Text {
+                        text: root.unavailable-instructions;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+                    if root.unavailable-detail != "" && root.unavailable-kind == 1: Text {
+                        text: root.unavailable-detail;
+                        color: Theme.muted;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                    if root.unavailable-command != "": Text {
+                        text: root.unavailable-command;
+                        color: Theme.accent;
+                        wrap: word-wrap;
+                    }
+                    if root.unavailable-kind == 1: Button {
+                        text: @tr("Report hardware");
+                        clicked => { root.open-help(true); }
+                    }
+                    if root.unavailable-kind == 3: Button {
+                        text: @tr("Installation instructions");
+                        clicked => { root.open-help(false); }
+                    }
+                }
                 if root.conflict != "": Rectangle {
                     min-height: warning.preferred-height + 14px;
                     vertical-stretch: 0;
@@ -863,8 +920,9 @@ export component AppWindow inherits Window {
                             min-width: 0px;
                             horizontal-stretch: 1;
                             info: root.mode-info(i);
-                            active: root.active-mode == i;
-                            chosen: root.chosen-mode == i;
+                            enabled: root.service-ok;
+                            active: root.service-ok && root.active-mode == i;
+                            chosen: root.service-ok && root.chosen-mode == i;
                             clicked => { root.mode-selected(i); }
                         }
                     }
@@ -973,12 +1031,13 @@ export component AppWindow inherits Window {
                         }
                         Text {
                             text: root.service-note;
-                            visible: root.service-note != "";
+                            visible: root.service-ok && root.service-note != "";
                             font-size: 11px;
                             color: root.service-ok ? Theme.muted : #d9822b;
                             wrap: word-wrap;
                         }
                         Option {
+                            enabled: root.service-ok;
                             title: @tr("Keep steady");
                             detail: @tr("Keeps fan speed steady when temperature drops a few degrees; no noise fluctuations.");
                             on: root.steady;
@@ -988,6 +1047,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         Option {
+                            enabled: root.service-ok;
                             title: @tr("Predictive");
                             detail: @tr("Maintains fan speed while CPU and GPU load continues, slows down very gradually afterwards.");
                             on: root.predictive;
@@ -1007,8 +1067,9 @@ export component AppWindow inherits Window {
                 spacing: 12px;
                 HorizontalLayout {
                     Text { text: @tr("Fans"); font-size: 22px; font-weight: 700; color: Theme.text; }
-                    Button { text: @tr("New mode"); width: 160px; enabled: root.mode-count < 13; clicked => { root.open-editor(-1, false); } }
+                    Button { text: @tr("New mode"); width: 160px; enabled: root.service-ok && root.mode-count < 13; clicked => { root.open-editor(-1, false); } }
                 }
+                if !root.service-ok: Text { text: root.service-note; color: #d9822b; wrap: word-wrap; }
                 ScrollView {
                     vertical-stretch: 1;
                     content-width: self.width - 14px;
@@ -1019,19 +1080,20 @@ export component AppWindow inherits Window {
                         for i in root.mode-count: Rectangle {
                             accessible-role: list-item;
                             accessible-label: root.mode-info(i).title;
-                            accessible-enabled: i >= 5 || root.mode-count < 13;
+                            accessible-enabled: root.service-ok && (i >= 5 || root.mode-count < 13);
                             accessible-item-selectable: true;
-                            accessible-item-selected: root.active-mode == i;
+                            accessible-item-selected: root.service-ok && root.active-mode == i;
+                            opacity: root.service-ok ? 1 : 0.5;
                             accessible-action-default => {
-                                if i >= 5 || root.mode-count < 13 { root.open-editor(i, i >= 5); }
+                                if root.service-ok && (i >= 5 || root.mode-count < 13) { root.open-editor(i, i >= 5); }
                             }
                             min-height: root.active-mode == i ? 140px : 116px;
                             border-radius: 14px;
-                            background: root.active-mode == i ? Theme.accent-soft : Theme.card;
-                            border-width: root.active-mode == i ? 2px : 1px;
-                            border-color: root.active-mode == i ? Theme.accent : Theme.line;
+                            background: root.service-ok && root.active-mode == i ? Theme.accent-soft : Theme.card;
+                            border-width: root.service-ok && root.active-mode == i ? 2px : 1px;
+                            border-color: root.service-ok && root.active-mode == i ? Theme.accent : Theme.line;
                             TouchArea {
-                                enabled: i >= 5 || root.mode-count < 13;
+                                enabled: root.service-ok && (i >= 5 || root.mode-count < 13);
                                 mouse-cursor: pointer;
                                 clicked => { root.open-editor(i, i >= 5); }
                             }
@@ -1044,8 +1106,8 @@ export component AppWindow inherits Window {
                                     spacing: 6px;
                                     Text { text: root.mode-info(i).icon + " " + root.mode-info(i).title; font-size: 16px; font-weight: 650; color: Theme.text; wrap: word-wrap; }
                                     Text { text: @tr("Full speed at {0} °C", root.curves[i].full); color: Theme.muted; wrap: word-wrap; }
-                                    if root.active-mode == i: Text { text: @tr("Active"); color: Theme.accent; }
-                                    Button { text: i < 5 ? @tr("Duplicate") : @tr("Edit"); accessible-label: i < 5 ? @tr("Duplicate {0}", root.mode-info(i).title) : @tr("Edit {0}", root.mode-info(i).title); enabled: i >= 5 || root.mode-count < 13; clicked => { root.open-editor(i, i >= 5); } }
+                                    if root.service-ok && root.active-mode == i: Text { text: @tr("Active"); color: Theme.accent; }
+                                    Button { text: i < 5 ? @tr("Duplicate") : @tr("Edit"); accessible-label: i < 5 ? @tr("Duplicate {0}", root.mode-info(i).title) : @tr("Edit {0}", root.mode-info(i).title); enabled: root.service-ok && (i >= 5 || root.mode-count < 13); clicked => { root.open-editor(i, i >= 5); } }
                                 }
                                 CurveChart {
                                     curve-path: root.curves[i].line;
@@ -1135,13 +1197,15 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     Text { text: @tr("Auto switch"); font-size: 22px; font-weight: 700; color: Theme.text; }
                     Choices {
+                        enabled: root.service-ok;
                         width: 156px;
                         labels: [@tr("Manual"), @tr("Smart")];
                         selected: root.smart ? 1 : 0;
                         changed(i) => { root.smart = i == 1; root.options-changed(); }
                     }
                 }
-                Card {
+                if !root.service-ok: Text { text: root.service-note; color: #d9822b; wrap: word-wrap; }
+                if root.service-ok: Card {
                     vertical-stretch: 0;
                     title: root.smart && root.reason-kind != 0 ? @tr("Now: {0}", root.override-status) : @tr("Using your choice: {0}", root.chosen-title);
                     Text { text: root.service-note; color: root.service-ok ? Theme.muted : #d9822b; wrap: word-wrap; }
@@ -1150,11 +1214,11 @@ export component AppWindow inherits Window {
                     vertical-stretch: 0;
                     title: @tr("Automatic switching is off. Turn on Smart to use these rules.");
                     wrap-title: true;
-                    Button { text: @tr("Turn on Smart"); clicked => { root.smart = true; root.options-changed(); } }
+                    Button { text: @tr("Turn on Smart"); enabled: root.service-ok; clicked => { root.smart = true; root.options-changed(); } }
                 }
                 HorizontalLayout {
                     Text { text: @tr("App rules"); color: Theme.text; font-size: 16px; font-weight: 650; }
-                    Button { text: @tr("Add app"); width: 160px; enabled: root.rules.length < 64; clicked => { root.open-rule(); } }
+                    Button { text: @tr("Add app"); width: 160px; enabled: root.service-ok && root.rules.length < 64; clicked => { root.open-rule(); } }
                 }
                 if root.adding-rule: Card {
                     vertical-stretch: 0;
@@ -1178,9 +1242,10 @@ export component AppWindow inherits Window {
                 }
                 if root.rule-error: Text { text: @tr("Could not change rule. Check the process name and service."); color: #d9822b; wrap: word-wrap; }
                 Option {
-                    title: @tr("Switch to Battery when unplugged");
+                    enabled: root.service-ok;
+                            title: @tr("Switch to Battery when unplugged");
                     on: root.battery-rule;
-                    opacity: root.smart ? 1 : 0.55;
+                    opacity: root.smart && root.service-ok ? 1 : 0.55;
                     toggled => { root.battery-changed(!root.battery-rule); }
                 }
                 VerticalLayout {
@@ -1188,7 +1253,7 @@ export component AppWindow inherits Window {
                     spacing: 6px;
                     for rule in root.rules: Rectangle {
                         accessible-role: list-item;
-                        accessible-enabled: true;
+                        accessible-enabled: root.service-ok;
                         accessible-label: rule.app;
                         accessible-value: root.mode-info(rule.mode).title;
                         function edit-rule() {
@@ -1197,17 +1262,17 @@ export component AppWindow inherits Window {
                             root.rule-mode = rule.mode;
                             root.validate-rule(rule.app);
                         }
-                        accessible-action-default => { self.edit-rule(); }
+                        accessible-action-default => { if root.service-ok { self.edit-rule(); } }
                         height: 44px;
-                        opacity: root.smart ? 1 : 0.55;
+                        opacity: root.smart && root.service-ok ? 1 : 0.55;
                         border-radius: 10px;
                         background: Theme.card;
-                        TouchArea { mouse-cursor: pointer; clicked => { parent.edit-rule(); } }
+                        TouchArea { enabled: root.service-ok; mouse-cursor: pointer; clicked => { parent.edit-rule(); } }
                         HorizontalLayout {
                             padding: 8px; spacing: 8px;
                             Text { text: rule.app; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                             Text { text: root.mode-info(rule.mode).title; width: 220px; color: Theme.accent; vertical-alignment: center; overflow: elide; }
-                            Button { text: @tr("Delete"); accessible-label: @tr("Delete {0}", rule.app); width: 110px; clicked => { root.delete-rule(rule.app); } }
+                            Button { text: @tr("Delete"); accessible-label: @tr("Delete {0}", rule.app); width: 110px; enabled: root.service-ok; clicked => { root.delete-rule(rule.app); } }
                         }
                     }
                 }
@@ -1218,13 +1283,14 @@ export component AppWindow inherits Window {
                 visible: root.page == 2;
                 page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 18px;
                 Text { text: @tr("Performance"); font-size: 22px; font-weight: 700; color: Theme.text; }
-                if !root.cap-power: Text {
+                if !root.service-ok: Text { text: root.service-note; color: #d9822b; wrap: word-wrap; }
+                if root.service-ok && !root.cap-power: Text {
                     text: root.power-managed-by-firmware ? @tr("CPU power is managed by the laptop firmware on this system.")
                         : root.power-managed-by-thermald ? @tr("CPU power is managed by thermald on this system.")
                         : @tr("CPU power controls are unavailable on this machine.");
                     color: Theme.muted; wrap: word-wrap;
                 }
-                if root.cap-power: Card {
+                if root.service-ok && root.cap-power: Card {
                     vertical-stretch: 0;
                     title: @tr("CPU power");
                     HorizontalLayout {
@@ -1239,7 +1305,7 @@ export component AppWindow inherits Window {
                     }
                     Text { text: root.power-preset == 0 ? @tr("Limits sustained CPU power to 55 W for quieter operation.") : root.power-preset == 1 ? @tr("Uses the firmware's original sustained CPU power limit.") : @tr("Allows up to 115 W sustained CPU power, within firmware limits."); color: Theme.muted; wrap: word-wrap; }
                 }
-                if root.cap-gmode: Card {
+                if root.service-ok && root.cap-gmode: Card {
                     vertical-stretch: 0; title: @tr("G-Mode");
                     Text { text: @tr("Gaming mode with fans at 100%. Turn off to return to your previous mode."); color: Theme.muted; wrap: word-wrap; }
                     Button { text: root.gmode ? @tr("Turn off G-Mode") : @tr("Turn on G-Mode"); primary: root.gmode; clicked => { root.feature-command(root.gmode ? "gmode off" : "gmode on"); } }
@@ -1251,8 +1317,9 @@ export component AppWindow inherits Window {
                 visible: root.page == 4;
                 page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 14px;
                 Text { text: @tr("Health"); font-size: 22px; font-weight: 700; color: Theme.text; }
-                if !root.cap-health: Text { text: @tr("Battery information is unavailable on this machine."); color: Theme.muted; }
-                if root.cap-health: Card {
+                if !root.service-ok: Text { text: root.service-note; color: #d9822b; wrap: word-wrap; }
+                if root.service-ok && !root.cap-health: Text { text: @tr("Battery information is unavailable on this machine."); color: Theme.muted; }
+                if root.service-ok && root.cap-health: Card {
                     vertical-stretch: 0; title: @tr("Battery");
                     HorizontalLayout {
                         Stat { label: @tr("Battery health"); value: root.battery-health; unit: "%"; fraction: root.battery-health.to-float() / 100; bar: Theme.gpu; }
@@ -1263,7 +1330,7 @@ export component AppWindow inherits Window {
                     Text { text: (!root.on-ac-known ? @tr("Unknown") : root.on-ac ? @tr("AC connected") : @tr("On battery")) + " · " + (root.battery-status == 1 ? @tr("Charging") : root.battery-status == 2 ? @tr("Discharging") : root.battery-status == 3 ? @tr("Full") : root.battery-status == 4 ? @tr("Not charging") : @tr("Unknown")); color: Theme.muted; }
                 }
                 if root.bios-password-set: Text { text: @tr("BIOS settings are locked by a BIOS password."); color: Theme.muted; wrap: word-wrap; }
-                if root.cap-charge: Card {
+                if root.service-ok && root.cap-charge: Card {
                     vertical-stretch: 0; title: @tr("Charge limit");
                     Choices {
                         labels: [@tr("Plugged in (50–60%)"), @tr("Balanced (75–80%)"), @tr("Full charge (100%)")];
@@ -1294,15 +1361,16 @@ export component AppWindow inherits Window {
                 visible: root.page == 5;
                 page-padding: root.width < 1000px ? 16px : 26px; page-spacing: 18px;
                 Text { text: @tr("Keyboard lights"); font-size: 22px; font-weight: 700; color: Theme.text; }
-                if !root.bios-password-set && !root.cap-kbd && !root.cap-timeout && !root.cap-fnlock: Text { text: @tr("Keyboard controls are unavailable on this machine."); color: Theme.muted; }
+                if !root.service-ok: Text { text: root.service-note; color: #d9822b; wrap: word-wrap; }
+                if root.service-ok && !root.bios-password-set && !root.cap-kbd && !root.cap-timeout && !root.cap-fnlock: Text { text: @tr("Keyboard controls are unavailable on this machine."); color: Theme.muted; }
                 if root.bios-password-set: Text { text: @tr("BIOS settings are locked by a BIOS password."); color: Theme.muted; wrap: word-wrap; }
-                if root.cap-kbd: Card {
+                if root.service-ok && root.cap-kbd: Card {
                     vertical-stretch: 0; title: @tr("Brightness");
                     Text { text: @tr("This model has a single white lighting zone."); color: Theme.muted; }
                     Choices { labels: [@tr("Off"), @tr("Low"), @tr("High")]; selected: root.keyboard-level;
                         changed(i) => { root.feature-command("kbd level=" + i); } }
                 }
-                if root.cap-timeout: Card {
+                if root.service-ok && root.cap-timeout: Card {
                     vertical-stretch: 0; title: @tr("Backlight timeout");
                     HorizontalLayout {
                         Text { text: @tr("On AC power"); width: 140px; color: Theme.text; vertical-alignment: center; }
@@ -1313,7 +1381,7 @@ export component AppWindow inherits Window {
                         ChoiceBox { accessible-label: @tr("On battery"); model: root.timeout-batt-options; current-value: root.timeout-batt; selected(i, v) => { root.feature-command("kbd-timeout ac=" + root.timeout-ac + " batt=" + v); } }
                     }
                 }
-                if root.cap-fnlock: Card {
+                if root.service-ok && root.cap-fnlock: Card {
                     vertical-stretch: 0; title: @tr("Function keys");
                     Option { title: @tr("Fn Lock"); detail: @tr("Switch the function keys between F1–F12 and media controls."); on: root.fnlock; toggled => { root.feature-command(root.fnlock ? "fnlock off" : "fnlock on"); } }
                 }
@@ -1326,6 +1394,7 @@ export component AppWindow inherits Window {
                 page-padding: root.width < 1000px ? 16px : 26px;
                 page-spacing: 18px;
                 Text { text: @tr("Settings"); font-size: 22px; font-weight: 700; color: Theme.text; }
+                if !root.service-ok: Text { text: root.service-note; color: #d9822b; wrap: word-wrap; }
                 Card {
                     vertical-stretch: 0;
                     title: @tr("Language");
@@ -1375,8 +1444,9 @@ export component AppTray inherits SystemTrayIcon {
     in property <bool> smart;
     in property <bool> gmode;
     in property <bool> cap-gmode;
+    in property <bool> service-ok;
     in property <string> cpu-reading;
-    out property <string> status-text: @tr("OpenG15 · {0} · CPU {1} °C", root.mode-labels[root.active-mode], root.cpu-reading);
+    out property <string> status-text: root.service-ok ? @tr("OpenG15 · {0} · CPU {1} °C", root.mode-labels[root.active-mode], root.cpu-reading) : @tr("Controls unavailable. See Home for help.");
     tooltip: root.status-text;
     callback select-mode(int);
     callback toggle-smart();
@@ -1387,6 +1457,7 @@ export component AppTray inherits SystemTrayIcon {
     Menu {
         for label[i] in root.mode-labels: MenuItem {
             title: label;
+            enabled: root.service-ok;
             checkable: true;
             property <bool> current: i == root.active-mode;
             checked: current;
@@ -1395,13 +1466,13 @@ export component AppTray inherits SystemTrayIcon {
         }
         MenuSeparator { }
         MenuItem {
-            title: @tr("Smart"); checkable: true; checked: root.smart;
+            title: @tr("Smart"); enabled: root.service-ok; checkable: true; checked: root.smart;
             property <bool> current: root.smart;
             changed current => { self.checked = self.current; }
             activated => { root.toggle-smart(); self.checked = root.smart; }
         }
         MenuItem {
-            title: @tr("G-Mode"); checkable: true; checked: root.gmode; enabled: root.cap-gmode;
+            title: @tr("G-Mode"); checkable: true; checked: root.gmode; enabled: root.service-ok && root.cap-gmode;
             property <bool> current: root.gmode;
             changed current => { self.checked = self.current; }
             activated => { root.toggle-gmode(); self.checked = root.gmode; }

@@ -32,6 +32,23 @@ foreach ($name in @('openg15d.exe', 'openg15.exe')) {
     }
 }
 
+# Capture both stdout and stderr, including the native command's failure reason.
+$previousPreference = $ErrorActionPreference
+try {
+    $ErrorActionPreference = 'Continue'
+    $status = & (Join-Path $source 'openg15d.exe') status 2>&1
+    $statusExit = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $previousPreference
+}
+if ($statusExit -ne 0) {
+    Write-Warning "OpenG15 hardware check failed: $($status -join [Environment]::NewLine)"
+    Write-Warning 'Report your hardware: https://github.com/Berkayr/OpenG15/issues/new?template=hardware_report.yml'
+    if (-not $Force) {
+        throw 'Use -Force to install anyway.'
+    }
+}
+
 $install = Join-Path $env:ProgramFiles 'OpenG15'
 $data = 'C:\ProgramData\OpenG15'
 $service = Get-Service -Name OpenG15 -ErrorAction SilentlyContinue

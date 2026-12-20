@@ -371,6 +371,26 @@ impl Drop for FeatureRestore {
     }
 }
 
+/// Serve only the detection failure, without constructing a controller or feature backend.
+fn unsupported(socket: &Path, limit: Option<f64>, reason: String) -> io::Result<()> {
+    eprintln!("openg15d: hardware unsupported: {reason}");
+    let handle = move |line: &str| transport::serve_unsupported(line, &reason);
+    #[cfg(not(windows))]
+    transport::listen(socket, handle)?;
+    #[cfg(windows)]
+    let mut listener = transport::listen(socket, handle)?;
+    let start = Instant::now();
+    while !STOP.load(Ordering::SeqCst) && !limit.is_some_and(|s| start.elapsed().as_secs_f64() >= s)
+    {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    #[cfg(not(windows))]
+    let _ = std::fs::remove_file(socket);
+    #[cfg(windows)]
+    listener.finish()?;
+    Ok(())
+}
+
 fn run(
     dry: bool,
     limit: Option<f64>,
@@ -385,15 +405,19 @@ fn run(
     unsafe {
         let _ = windows::Win32::System::Console::SetConsoleOutputCP(65001);
     }
-    let b = detect(dry)?;
-    #[cfg(not(windows))]
-    let mut rapl = Rapl::detect(Path::new("/")).ok();
     #[cfg(not(windows))]
     // SAFETY: the handler only stores to an atomic, which is async-signal-safe.
     unsafe {
         signal(SIGINT, on_signal);
         signal(SIGTERM, on_signal);
     }
+    let b = match detect(dry) {
+        Ok(b) => b,
+        Err(e) if dry => return Err(e),
+        Err(e) => return unsupported(socket, limit, e.to_string()),
+    };
+    #[cfg(not(windows))]
+    let mut rapl = Rapl::detect(Path::new("/")).ok();
     let root = Path::new("/");
     let t0 = Instant::now();
     let mut procs = automatic::scan_processes(root);
@@ -434,7 +458,10 @@ fn run(
     #[cfg(not(windows))]
     let _feature_restore = FeatureRestore(shared.clone());
     let _listener = if !cfg!(windows) || !dry {
-        Some(transport::listen(socket, shared.clone())?)
+        let shared = shared.clone();
+        Some(transport::listen(socket, move |line| {
+            transport::serve(line, &shared)
+        })?)
     } else {
         None
     };
@@ -722,7 +749,7 @@ mod tests {
         let (mut client, server) = UnixStream::pair().unwrap();
         client.write_all(request.as_bytes()).unwrap();
         client.shutdown(std::net::Shutdown::Write).unwrap();
-        transport::serve_one(server, shared).unwrap();
+        transport::serve_one(server, |line| transport::serve(line, shared)).unwrap();
         let mut reply = String::new();
         BufReader::new(client).read_line(&mut reply).unwrap();
         reply

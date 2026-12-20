@@ -80,6 +80,8 @@ pub struct Live {
     pub boost: u8,
     /// True while the service drives the fans (`custom` profile).
     pub custom: bool,
+    /// Hardware detection failed; no control operations are available.
+    pub unsupported: bool,
     /// Mode in effect now (see the module docs).
     pub active: u8,
     /// Why `active` differs from the choice; empty when it does not.
@@ -346,6 +348,9 @@ pub fn request_line(socket: &std::path::Path, req: Request) -> std::io::Result<S
 
 /// The `ok …` reply line (without newline).
 pub fn reply(s: Settings, l: &Live) -> String {
+    if l.unsupported {
+        return unsupported_reply(false, &l.why);
+    }
     // `why` must stay one token so the line splits on spaces.
     let mut why: String = l
         .why
@@ -401,6 +406,28 @@ pub fn reply(s: Settings, l: &Live) -> String {
     line
 }
 
+/// Keep the entire escaped reason within the normal IPC reply limit.
+pub fn unsupported_reply(caps: bool, reason: &str) -> String {
+    let mut line = if caps {
+        "ok caps ctl=unsupported why="
+    } else {
+        "ok ctl=unsupported why="
+    }
+    .to_owned();
+    for c in reason.chars() {
+        let token = if c.is_whitespace() || c.is_control() {
+            "%20".to_owned()
+        } else {
+            encode(&c.to_string())
+        };
+        if line.len() + token.len() >= MAX_LINE_BYTES - 1 {
+            break;
+        }
+        line.push_str(&token);
+    }
+    line
+}
+
 /// Parses an `ok …` reply.
 pub fn parse_reply(line: &str) -> Result<(Settings, Live), String> {
     let rest = line
@@ -416,7 +443,10 @@ pub fn parse_reply(line: &str) -> Result<(Settings, Live), String> {
             "steady" => s.steady = flag(v)?,
             "predict" => s.predictive = flag(v)?,
             "boost" => l.boost = v.parse().map_err(|_| format!("bad boost {v}"))?,
-            "ctl" => l.custom = v == "custom",
+            "ctl" => {
+                l.custom = v == "custom";
+                l.unsupported = v == "unsupported";
+            }
             "auto" => s.auto = flag(v)?,
             "active" => l.active = v.parse().map_err(|_| format!("bad active {v}"))?,
             "cpu" => l.cpu = v.parse().ok(),
@@ -429,6 +459,9 @@ pub fn parse_reply(line: &str) -> Result<(Settings, Live), String> {
             "conflict" if v != "-" => l.conflict = v.to_string(),
             _ => {}
         }
+    }
+    if l.unsupported {
+        l.why = decode(&l.why)?;
     }
     Ok((s, l))
 }
@@ -535,6 +568,29 @@ mod tests {
         let idle = Live::default();
         assert_eq!(parse_reply(&reply(s, &idle)).unwrap().1, idle);
         assert_eq!(parse_reply("err bad"), Err("err bad".into()));
+    }
+
+    #[test]
+    fn unsupported_reason_round_trips() {
+        let reason = "AWCC WMI: missing 100% (é)";
+        let live = Live {
+            unsupported: true,
+            why: reason.into(),
+            ..Live::default()
+        };
+        assert_eq!(
+            parse_reply(&reply(Settings::default(), &live)).unwrap().1,
+            live
+        );
+        let caps = unsupported_reply(true, reason);
+        assert!(caps.starts_with("ok caps ctl=unsupported why="));
+        assert_eq!(
+            decode(crate::features::fields(&caps)["why"]).unwrap(),
+            reason
+        );
+        let long = unsupported_reply(false, &"é %".repeat(200));
+        assert!(long.len() < MAX_LINE_BYTES);
+        assert!(parse_reply(&long).unwrap().1.unsupported);
     }
 
     #[test]

@@ -21,6 +21,7 @@ use openg15_core::{FanCurve, ModePolicy, noise_db};
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 mod autostart;
+mod first_run;
 mod preferences;
 use preferences::{LANGUAGES, Preferences, THEMES, format_rpm};
 
@@ -180,6 +181,8 @@ fn show_live(ui: &AppWindow, data: &Configuration, s: Settings, l: &Live) {
     ui.set_reason_kind(kind);
     ui.set_reason_app(app.into());
     ui.set_service_ok(true);
+    ui.set_unavailable_kind(0);
+    ui.set_unavailable_detail("".into());
     ui.set_conflict(l.conflict.clone().into());
     ui.set_service_custom(l.custom);
     ui.set_service_boost(i32::from(l.boost));
@@ -188,16 +191,41 @@ fn show_live(ui: &AppWindow, data: &Configuration, s: Settings, l: &Live) {
 /// Shows the service's answer: its settings win over the screen.
 fn show_service(ui: &AppWindow, data: &Configuration, r: Result<(Settings, Live), String>) {
     match r {
-        Ok((s, l)) => show_live(ui, data, s, &l),
+        Ok((s, l)) if !l.unsupported => {
+            show_live(ui, data, s, &l);
+            return;
+        }
+        Ok((_, l)) => first_run::unsupported(ui, &l.why),
         Err(e) => {
-            eprintln!("openg15: service: {e}");
-            ui.set_service_ok(false);
-            ui.set_conflict("".into());
-            ui.set_active_mode(ui.get_chosen_mode());
-            ui.set_reason_kind(0);
-            ui.set_gmode(false);
+            if ui.get_service_ok() {
+                eprintln!("openg15: service: {e}");
+                ui.set_unavailable_kind(0);
+            }
         }
     }
+    ui.set_service_ok(false);
+    ui.set_conflict("".into());
+    ui.set_chosen_mode(mode_index(data, data.settings.mode));
+    ui.set_active_mode(ui.get_chosen_mode());
+    ui.set_smart(data.settings.auto);
+    ui.set_steady(data.settings.steady);
+    ui.set_predictive(data.settings.predictive);
+    ui.set_reason_kind(0);
+    ui.set_gmode(false);
+    ui.set_editing(false);
+    ui.set_adding_rule(false);
+    ui.set_cap_health(false);
+    ui.set_cap_charge(false);
+    ui.set_cap_power(false);
+    ui.set_cap_kbd(false);
+    ui.set_cap_timeout(false);
+    ui.set_cap_fnlock(false);
+    ui.set_cap_gmode(false);
+    ui.set_pending_reboot(false);
+    ui.set_package_watts("–".into());
+    ui.set_bios_password_set(false);
+    ui.set_power_managed_by_firmware(false);
+    ui.set_power_managed_by_thermald(false);
 }
 
 fn screen_request(ui: &AppWindow, data: &Configuration) -> Request {
@@ -216,6 +244,7 @@ fn temp(s: &Snapshot, label: &str) -> Option<f32> {
 struct State {
     demo: bool,
     demo_gmode: bool,
+    diagnostics: first_run::Diagnostics,
     socket: PathBuf,
     #[cfg(not(windows))]
     backend: Option<LinuxBackend>,
@@ -317,13 +346,24 @@ impl State {
         if self.demo {
             self.show_demo(ui, self.t0.elapsed());
         } else {
-            self.refresh(ui);
             let result = ask(&self.socket, Request::Get);
             if let Ok((settings, live)) = &result {
-                self.data.settings = *settings;
-                service = service_snapshot(live);
+                self.diagnostics.reset();
+                if !live.unsupported {
+                    self.refresh(ui);
+                    self.data.settings = *settings;
+                    service = service_snapshot(live);
+                }
             }
+            let unreachable = result.is_err();
             show_service(ui, &self.data, result);
+            if unreachable {
+                self.diagnostics.update(ui);
+            }
+            if !ui.get_service_ok() {
+                self.last_charge = None;
+                self.editor = None;
+            }
         }
         #[cfg(not(windows))]
         let service = self
@@ -342,7 +382,9 @@ impl State {
             service
         };
         self.update_readings(ui, &s);
-        self.refresh_features(ui);
+        if ui.get_service_ok() {
+            self.refresh_features(ui);
+        }
         self.redraw(ui);
         #[cfg(not(windows))]
         let power = self
@@ -358,6 +400,9 @@ impl State {
         } {
             ui.set_power(format!("{w:.0}").into());
             ui.set_power_frac(w / 157.0);
+        } else {
+            ui.set_power("".into());
+            ui.set_power_frac(0.0);
         }
         self.sync_tray(ui);
     }
@@ -529,6 +574,9 @@ impl State {
     }
 
     fn change_feature(&mut self, ui: &AppWindow, line: &str) {
+        if !ui.get_service_ok() {
+            return;
+        }
         let Ok(command) = Command::parse(line) else {
             ui.set_feature_error(true);
             return;
@@ -590,6 +638,7 @@ impl State {
 
     fn sync_tray(&self, ui: &AppWindow) {
         if let Some(tray) = self.tray.as_ref().and_then(slint::Weak::upgrade) {
+            tray.set_service_ok(ui.get_service_ok());
             tray.set_mode_labels(ui.get_mode_labels());
             tray.set_active_mode(ui.get_active_mode());
             tray.set_smart(ui.get_smart());
@@ -662,6 +711,9 @@ impl State {
     }
 
     fn change(&mut self, ui: &AppWindow, req: Request) -> bool {
+        if !ui.get_service_ok() {
+            return false;
+        }
         if self.demo {
             let edit = !matches!(req, Request::Set { .. });
             if let Err(e) = self.data.execute(req) {
@@ -675,12 +727,17 @@ impl State {
         } else {
             let edit = !matches!(req, Request::Set { .. });
             match ask(&self.socket, req) {
-                Ok((s, l)) => {
+                Ok((s, l)) if !l.unsupported => {
                     self.data.settings = s;
                     if edit {
                         self.refresh(ui);
                     }
                     show_live(ui, &self.data, s, &l);
+                }
+                Ok((s, l)) => {
+                    show_service(ui, &self.data, Ok((s, l)));
+                    self.sync_tray(ui);
+                    return false;
                 }
                 Err(e) => {
                     eprintln!("openg15: {e}");
@@ -696,7 +753,9 @@ impl State {
     fn send(&mut self, ui: &AppWindow) {
         if !self.change(ui, screen_request(ui, &self.data)) {
             let result = ask(&self.socket, Request::Get);
-            if let Ok((settings, _)) = &result {
+            if let Ok((settings, live)) = &result
+                && !live.unsupported
+            {
                 self.data.settings = *settings;
             }
             show_service(ui, &self.data, result);
@@ -996,6 +1055,7 @@ fn main() -> Result<(), slint::PlatformError> {
         return Ok(());
     }
     let ui = AppWindow::new()?;
+    ui.set_windows_platform(cfg!(windows));
     #[cfg(windows)]
     fit_initial_window(&ui);
     ui.set_curves(ModelRc::new(VecModel::from(curves())));
@@ -1028,6 +1088,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let state = Rc::new(RefCell::new(State {
         demo,
         demo_gmode: false,
+        diagnostics: Default::default(),
         socket: socket.into(),
         #[cfg(not(windows))]
         backend: (!demo)
@@ -1264,11 +1325,20 @@ fn connect_callbacks(
         }
     });
 
-    ui.on_open_github(move || open_url("https://github.com/Berkayr/OpenG15"));
+    let open_url = Rc::new(open_url);
+    let github = open_url.clone();
+    ui.on_open_github(move || github("https://github.com/Berkayr/OpenG15"));
+    ui.on_open_help(move |hardware| {
+        open_url(if hardware {
+            first_run::HARDWARE_REPORT
+        } else {
+            first_run::INSTALL
+        })
+    });
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_mode_selected(move |mode| {
         if let Some(ui) = weak.upgrade() {
-            if mode_id(&st.borrow().data, mode).is_none() {
+            if !ui.get_service_ok() || mode_id(&st.borrow().data, mode).is_none() {
                 return;
             }
             ui.set_chosen_mode(mode);
@@ -1277,7 +1347,9 @@ fn connect_callbacks(
     });
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_smart_changed(move |on| {
-        if let Some(ui) = weak.upgrade() {
+        if let Some(ui) = weak.upgrade()
+            && ui.get_service_ok()
+        {
             ui.set_smart(on);
             st.borrow_mut().send(&ui);
         }
@@ -1326,7 +1398,9 @@ fn connect_callbacks(
     });
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_open_editor(move |index, edit| {
-        if let Some(ui) = weak.upgrade() {
+        if let Some(ui) = weak.upgrade()
+            && ui.get_service_ok()
+        {
             st.borrow_mut().open_editor(&ui, index, edit);
         }
     });
@@ -1388,7 +1462,9 @@ fn connect_callbacks(
     });
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_open_rule(move || {
-        if let Some(ui) = weak.upgrade() {
+        if let Some(ui) = weak.upgrade()
+            && ui.get_service_ok()
+        {
             ui.set_running_apps(ModelRc::new(VecModel::from(running_apps(st.borrow().demo))));
             ui.set_rule_app("".into());
             ui.set_rule_valid(false);
@@ -1579,6 +1655,7 @@ mod tests {
         let state = Rc::new(RefCell::new(State {
             demo: false,
             demo_gmode: false,
+            diagnostics: Default::default(),
             socket,
             backend: None,
             rapl: None,
@@ -1595,6 +1672,7 @@ mod tests {
             tray: None,
         }));
         state.borrow().apply_preferences(&ui);
+        ui.set_service_ok(true);
         connect_callbacks(&ui, &state, |_| {});
         ui.invoke_mode_selected(2);
         assert_eq!(ui.get_chosen_mode(), 2);
@@ -2002,6 +2080,7 @@ mod tests {
         let state = Rc::new(RefCell::new(State {
             demo: true,
             demo_gmode: false,
+            diagnostics: Default::default(),
             socket: PathBuf::new(),
             #[cfg(not(windows))]
             backend: None,
@@ -2283,6 +2362,45 @@ mod tests {
             for (page, name) in [(0, "home"), (1, "fans"), (4, "health")] {
                 ui.set_page(page);
                 save(name, lang, "dark");
+            }
+        }
+        // First-run screenshots use empty histories and no simulated readings.
+        ui.invoke_language_changed(1);
+        ui.set_page(0);
+        {
+            let mut st = state.borrow_mut();
+            st.demo = false;
+            st.data = Configuration::default();
+            st.sync_models(&ui);
+            st.cpu.clear();
+            st.gpu.clear();
+            st.update_readings(&ui, &Snapshot::default());
+            show_service(&ui, &st.data, Err("service unavailable".into()));
+        }
+        ui.set_power("".into());
+        ui.set_power_frac(0.0);
+        for (theme, index) in [("dark", 2), ("light", 1)] {
+            ui.invoke_theme_changed(index);
+            for (windows, platform, reason) in [
+                (
+                    false,
+                    "linux",
+                    "/sys/class/hwmon (alienware_wmi): no hwmon device named 'alienware_wmi'",
+                ),
+                (true, "windows", "no AWCC fans detected"),
+            ] {
+                ui.set_windows_platform(windows);
+                use first_run::Unavailable;
+                for (case, name) in [
+                    (Unavailable::Unsupported(reason.into()), "unsupported"),
+                    (Unavailable::Stopped, "stopped"),
+                    (Unavailable::NotInstalled, "not-installed"),
+                    (Unavailable::NotResponding, "not-responding"),
+                    (Unavailable::Unknown, "unknown"),
+                ] {
+                    case.show(&ui);
+                    save("home", &format!("{platform}-{name}"), theme);
+                }
             }
         }
     }

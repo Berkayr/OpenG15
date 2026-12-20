@@ -145,9 +145,6 @@ msgstr "OpenG15"
 msgid "OpenG15 controls the fan · fan power {0}%"
 msgstr "OpenG15 steuert den Lüfter · Leistung {0}%"
 
-msgid "OpenG15 service is not running; choices change on screen only"
-msgstr "OpenG15-Dienst läuft nicht; Auswahl nur auf dem Bildschirm"
-
 msgid "OpenG15 {0}"
 msgstr "OpenG15 {0}"
 
@@ -585,3 +582,42 @@ msgstr "Modus"
 
 msgid "BIOS settings are locked by a BIOS password."
 msgstr "Die BIOS-Einstellungen sind durch ein BIOS-Passwort gesperrt."
+
+msgid "Required hardware interface unavailable"
+msgstr "Erforderliche Hardwareschnittstelle nicht verfügbar"
+
+msgid "OpenG15 service is stopped"
+msgstr "Der OpenG15-Dienst ist angehalten"
+
+msgid "OpenG15 service is not installed"
+msgstr "OpenG15-Dienst ist nicht installiert"
+
+msgid "Could not verify OpenG15 service status"
+msgstr "Der Status des OpenG15-Dienstes konnte nicht ermittelt werden"
+
+msgid "Checking OpenG15 service…"
+msgstr "OpenG15-Dienst wird überprüft…"
+
+msgid "OpenG15 looked for {0}. Report your model if you would like support added."
+msgstr "OpenG15 hat nach {0} gesucht. Melde dein Modell, wenn du Unterstützung dafür wünschst."
+
+msgid "Run this command in an administrator PowerShell:"
+msgstr "Führe diesen Befehl in PowerShell als Administrator aus:"
+
+msgid "Run this command in a terminal:"
+msgstr "Führe diesen Befehl im Terminal aus:"
+
+msgid "Follow the installation instructions to install and start the service."
+msgstr "Folge der Installationsanleitung, um den Dienst zu installieren und zu starten."
+
+msgid "Controls unavailable. See Home for help."
+msgstr "Steuerung nicht verfügbar. Hilfe auf der Startseite."
+
+msgid "Report hardware"
+msgstr "Hardware melden"
+
+msgid "Installation instructions"
+msgstr "Installationsanleitung"
+
+msgid "OpenG15 service is not responding"
+msgstr "Der OpenG15-Dienst antwortet nicht"

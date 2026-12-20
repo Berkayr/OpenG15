@@ -311,10 +311,24 @@ pub struct WindowsBackend {
     trace: bool,
 }
 
+const AWCC_NAMESPACE: &str = "root\\WMI";
+const AWCC_CLASS: &str = "AWCCWmiMethodFunction";
+
+fn connect_awcc() -> io::Result<Wmi> {
+    Wmi::connect(AWCC_NAMESPACE, AWCC_CLASS).map_err(|e| {
+        // WMI returns HRESULTs rather than plain Win32 error codes.
+        let kind = match e.raw_os_error().map(|code| code as u32) {
+            Some(0x80070005 | 0x80041003) => io::ErrorKind::PermissionDenied,
+            _ => e.kind(),
+        };
+        io::Error::new(kind, format!("{AWCC_NAMESPACE}:{AWCC_CLASS}: {e}"))
+    })
+}
+
 impl WindowsBackend {
     pub fn detect(trace: bool) -> io::Result<Self> {
         let mut backend = Self {
-            wmi: Wmi::connect("root\\WMI", "AWCCWmiMethodFunction")?,
+            wmi: connect_awcc()?,
             fans: Vec::new(),
             sensors: Vec::new(),
             balanced: Cell::new(None),

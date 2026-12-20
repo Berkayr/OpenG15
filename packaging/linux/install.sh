@@ -27,6 +27,18 @@ if [ ! -x "$bin_dir/openg15d" ] || [ ! -x "$bin_dir/openg15" ]; then
     exit 1
 fi
 
+if reason=$("$bin_dir/openg15d" status 2>&1); then
+    :
+else
+    echo "OpenG15 hardware check failed:" >&2
+    printf '%s\n' "$reason" >&2
+    echo "Report your hardware: https://github.com/Berkayr/OpenG15/issues/new?template=hardware_report.yml" >&2
+    if [ "$force" = false ]; then
+        echo "Use --force to install anyway." >&2
+        exit 1
+    fi
+fi
+
 active_units=$(systemctl list-units --state=active --no-legend --no-pager --plain)
 conflicts=$(printf '%s\n' "$active_units" | awk '$1 ~ /^(power-profiles-daemon|tuned-ppd|tuned)\.service$/ {print $1}')
 # ubuntu-fan.service is Ubuntu's FAN overlay network, not a fan controller.
@@ -41,6 +53,11 @@ if [ -n "$possible" ]; then
 fi
 if [ -n "$conflicts" ]; then
     echo "Stop these services before installing OpenG15." >&2
+    if printf '%s\n' "$conflicts" | awk '$1 == "power-profiles-daemon.service" { found=1 } END { exit !found }'; then
+        echo "sudo systemctl disable --now power-profiles-daemon" >&2
+        echo "The desktop's own power-mode menu will disappear while OpenG15 is installed." >&2
+        echo "Uninstalling OpenG15 does not automatically re-enable power-profiles-daemon." >&2
+    fi
     exit 1
 fi
 if [ -n "$possible" ] && [ "$force" = false ]; then

@@ -14,10 +14,7 @@ pub use platform::listen;
 pub use platform::serve_one;
 
 pub(super) fn serve(line: &str, shared: &Mutex<Shared>) -> String {
-    if !line.ends_with('\n') || line.len() > ipc::MAX_LINE_BYTES {
-        return "err request must end within 256 bytes\n".into();
-    }
-    let result = Request::parse(line).and_then(|req| {
+    serve_request(line, |req| {
         #[cfg(windows)]
         if let Request::Feature(command) = &req
             && command.bios_write()
@@ -28,7 +25,23 @@ pub(super) fn serve(line: &str, shared: &Mutex<Shared>) -> String {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .request(req)
-    });
+    })
+}
+
+pub(super) fn serve_unsupported(line: &str, reason: &str) -> String {
+    use openg15_core::features::Command;
+    serve_request(line, |req| match req {
+        Request::Get => Ok(ipc::unsupported_reply(false, reason)),
+        Request::Feature(Command::Caps) => Ok(ipc::unsupported_reply(true, reason)),
+        _ => Err("hardware unsupported".into()),
+    })
+}
+
+fn serve_request(line: &str, handle: impl FnOnce(Request) -> Result<String, String>) -> String {
+    if !line.ends_with('\n') || line.len() > ipc::MAX_LINE_BYTES {
+        return "err request must end within 256 bytes\n".into();
+    }
+    let result = Request::parse(line).and_then(handle);
     let answer = result.unwrap_or_else(|e| format!("err {}", e.replace(['\r', '\n'], " ")));
     let limit = if answer.starts_with("ok modes ") || answer.starts_with("ok rules ") {
         ipc::MAX_REPLY_BYTES
@@ -39,4 +52,33 @@ pub(super) fn serve(line: &str, shared: &Mutex<Shared>) -> String {
         return "err response exceeds limit\n".into();
     }
     format!("{answer}\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn unsupported_service_only_reports_detection_failure() {
+        let reason = "Required fan interface missing";
+        let get = serve_unsupported("get\n", reason);
+        let (_, live) = ipc::parse_reply(&get).unwrap();
+        assert!(live.unsupported);
+        assert_eq!(live.why, reason);
+        let caps = serve_unsupported("caps\n", reason);
+        assert_eq!(openg15_core::features::fields(&caps)["ctl"], "unsupported");
+        for request in [
+            "set mode=2\n",
+            "charge start=50 stop=60\n",
+            "fnlock on\n",
+            "modes\n",
+            "rules\n",
+            "info\n",
+        ] {
+            assert_eq!(
+                serve_unsupported(request, reason),
+                "err hardware unsupported\n"
+            );
+        }
+        assert!(serve_unsupported("get", reason).starts_with("err"));
+    }
 }

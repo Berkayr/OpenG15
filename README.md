@@ -153,13 +153,31 @@ firmware reverts a preset, OpenG15 disables power presets and records the result
 `/var/lib/openg15/power-managed`. To allow a new probe, stop the OpenG15 service, delete that file,
 and start the service again. G-Mode remains available.
 
+## Troubleshooting
+
+- **Hardware interface unavailable.** Run the bundled `openg15d status` (Windows: `.\openg15d.exe status` in an administrator PowerShell).
+  OpenG15 needs the `alienware_wmi` hwmon device under `/sys/class/hwmon` and the
+  `alienware-wmi` platform profile under `/sys/class/platform-profile` on Linux, or
+  the `root\WMI:AWCCWmiMethodFunction` WMI interface with supported fans on Windows.
+  The installer prints the failure reason and stops. If you want to test on a new model,
+  [report your hardware](https://github.com/Berkayr/OpenG15/issues/new?template=hardware_report.yml).
+  You can install anyway using `--force` (`-Force` on Windows). If detection fails,
+  the service stays running to report the reason, with hardware controls disabled.
+  Restart the service after resolving the detection problem.
+- **Service installed, but not reachable.** Run `sudo systemctl start openg15d` on Linux
+  or `Start-Service OpenG15` in an administrator PowerShell on Windows.
+- **Service not installed.** Follow the installation instructions for [Linux](#install-linux)
+  or [Windows](#install-windows-1011). OpenG15 enables controls once the service is reachable.
+- **power-profiles-daemon conflict (Linux).** Both services write the thermal profile.
+  To use OpenG15, run `sudo systemctl disable --now power-profiles-daemon` before installing.
+  The desktop's own power-mode menu will disappear while OpenG15 is installed.
+  Uninstalling OpenG15 does not automatically re-enable power-profiles-daemon.
+  To restore it after uninstalling, run `sudo systemctl enable --now power-profiles-daemon`.
+
 ## FAQ
 
 **Will it damage my laptop?** It cannot set anything the firmware does not already offer; it only
 chooses between the firmware's profiles and fan boost levels. Emergency full speed is always on.
-
-**Does it work with power-profiles-daemon?** Not at the same time: both write the thermal profile.
-Stop it before installing.
 
 **Why Slint and Rust?** A small native binary that starts fast and uses little memory.
 

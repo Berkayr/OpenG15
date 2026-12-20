@@ -145,9 +145,6 @@ msgstr "OpenG15"
 msgid "OpenG15 controls the fan · fan power {0}%"
 msgstr "OpenG15 fanı yönetiyor · fan gücü %{0}"
 
-msgid "OpenG15 service is not running; choices change on screen only"
-msgstr "OpenG15 servisi çalışmıyor; seçimler yalnız ekranda değişir"
-
 msgid "OpenG15 {0}"
 msgstr "OpenG15 {0}"
 
@@ -585,3 +582,42 @@ msgstr "Mod"
 
 msgid "BIOS settings are locked by a BIOS password."
 msgstr "BIOS ayarları bir BIOS parolasıyla kilitlenmiş."
+
+msgid "Required hardware interface unavailable"
+msgstr "Gerekli donanım arayüzü kullanılamıyor"
+
+msgid "OpenG15 service is stopped"
+msgstr "OpenG15 servisi durdurulmuş"
+
+msgid "OpenG15 service is not installed"
+msgstr "OpenG15 servisi kurulu değil"
+
+msgid "Could not verify OpenG15 service status"
+msgstr "OpenG15 servisinin durumu doğrulanamadı"
+
+msgid "Checking OpenG15 service…"
+msgstr "OpenG15 servisi kontrol ediliyor…"
+
+msgid "OpenG15 looked for {0}. Report your model if you would like support added."
+msgstr "OpenG15 şu arayüzü aradı: {0}. Modelinize destek eklenmesini istiyorsanız donanımınızı bildirin."
+
+msgid "Run this command in an administrator PowerShell:"
+msgstr "Bu komutu yönetici olarak açılmış PowerShell'de çalıştırın:"
+
+msgid "Run this command in a terminal:"
+msgstr "Bu komutu terminalde çalıştırın:"
+
+msgid "Follow the installation instructions to install and start the service."
+msgstr "Servisi kurup başlatmak için kurulum talimatlarını izleyin."
+
+msgid "Controls unavailable. See Home for help."
+msgstr "Kontroller kullanılamıyor. Yardım için Ana Sayfa'ya bakın."
+
+msgid "Report hardware"
+msgstr "Donanımı bildir"
+
+msgid "Installation instructions"
+msgstr "Kurulum talimatları"
+
+msgid "OpenG15 service is not responding"
+msgstr "OpenG15 servisi yanıt vermiyor"

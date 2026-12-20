@@ -1,10 +1,10 @@
 use std::io;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use crate::{STOP, Shared};
+use crate::STOP;
 use openg15_core::pipe::Server;
 
 pub struct Listener {
@@ -30,14 +30,17 @@ impl Drop for Listener {
     }
 }
 
-pub fn listen(path: &Path, shared: Arc<Mutex<Shared>>) -> io::Result<Listener> {
+pub fn listen(
+    path: &Path,
+    handle: impl Fn(&str) -> String + Send + std::panic::RefUnwindSafe + 'static,
+) -> io::Result<Listener> {
     let server = Server::create(path)?;
     let stop = Arc::new(AtomicBool::new(false));
     let stopping = stop.clone();
     let worker = std::thread::Builder::new().spawn(move || {
         let result = std::panic::catch_unwind(|| {
             while !stopping.load(Ordering::SeqCst) {
-                if let Err(e) = server.serve(|line| super::serve(line, &shared))
+                if let Err(e) = server.serve(&handle)
                     && e.kind() != io::ErrorKind::TimedOut
                 {
                     eprintln!("openg15d: pipe client: {e}");

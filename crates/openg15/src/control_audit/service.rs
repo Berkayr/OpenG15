@@ -19,6 +19,7 @@ struct FakeService {
     windows: bool,
     pending: bool,
     password: bool,
+    unsupported: bool,
 }
 
 impl Default for FakeService {
@@ -45,6 +46,7 @@ impl Default for FakeService {
             windows: false,
             pending: false,
             password: false,
+            unsupported: false,
         }
     }
 }
@@ -56,6 +58,19 @@ impl FakeService {
             Ok(req) => req,
             Err(e) => return format!("err {e}\n"),
         };
+        if self.unsupported {
+            return match req {
+                Request::Get => format!(
+                    "{}\n",
+                    ipc::unsupported_reply(false, "Missing Alienware driver")
+                ),
+                Request::Feature(Command::Caps) => format!(
+                    "{}\n",
+                    ipc::unsupported_reply(true, "Missing Alienware driver")
+                ),
+                _ => "err hardware unsupported\n".into(),
+            };
+        }
         if let Some(reply) = self.data.list_reply(&req) {
             return format!("{reply}\n");
         }
@@ -211,6 +226,10 @@ impl Connection {
         service.fnlock = fnlock;
         service.windows = windows;
         *self.service.lock().unwrap() = service;
+    }
+
+    pub(super) fn set_unsupported(&self) {
+        self.service.lock().unwrap().unsupported = true;
     }
 
     pub(super) fn lock_bios(&self) {

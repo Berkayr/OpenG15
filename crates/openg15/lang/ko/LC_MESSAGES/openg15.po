@@ -325,9 +325,6 @@ msgstr "OpenG15"
 msgid "OpenG15 controls the fan · fan power {0}%"
 msgstr "OpenG15가 팬을 제어 중 · 팬 출력 {0}%"
 
-msgid "OpenG15 service is not running; choices change on screen only"
-msgstr "OpenG15 서비스가 실행 중이 아님 · 화면에서만 변경됩니다"
-
 msgid "OpenG15 {0}"
 msgstr "OpenG15 {0}"
 
@@ -582,3 +579,42 @@ msgstr "모드"
 
 msgid "BIOS settings are locked by a BIOS password."
 msgstr "BIOS 설정이 BIOS 암호로 잠겨 있습니다."
+
+msgid "Required hardware interface unavailable"
+msgstr "필요한 하드웨어 인터페이스를 사용할 수 없습니다"
+
+msgid "OpenG15 service is stopped"
+msgstr "OpenG15 서비스가 중지되었습니다"
+
+msgid "OpenG15 service is not installed"
+msgstr "OpenG15 서비스가 설치되어 있지 않습니다"
+
+msgid "Could not verify OpenG15 service status"
+msgstr "OpenG15 서비스 상태를 확인하지 못했습니다"
+
+msgid "Checking OpenG15 service…"
+msgstr "OpenG15 서비스 확인 중…"
+
+msgid "OpenG15 looked for {0}. Report your model if you would like support added."
+msgstr "OpenG15가 {0}을(를) 찾았습니다. 모델 지원을 원하시면 사용 중인 모델을 보고해 주세요."
+
+msgid "Run this command in an administrator PowerShell:"
+msgstr "관리자 권한으로 실행한 PowerShell에서 다음 명령을 실행하세요:"
+
+msgid "Run this command in a terminal:"
+msgstr "터미널에서 다음 명령을 실행하세요:"
+
+msgid "Follow the installation instructions to install and start the service."
+msgstr "설치 안내에 따라 서비스를 설치하고 시작하세요."
+
+msgid "Controls unavailable. See Home for help."
+msgstr "제어 기능을 사용할 수 없습니다. 홈에서 도움말을 확인하세요."
+
+msgid "Report hardware"
+msgstr "하드웨어 보고"
+
+msgid "Installation instructions"
+msgstr "설치 안내"
+
+msgid "OpenG15 service is not responding"
+msgstr "OpenG15 서비스가 응답하지 않습니다"

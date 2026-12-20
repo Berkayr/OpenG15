@@ -325,9 +325,6 @@ msgstr "OpenG15"
 msgid "OpenG15 controls the fan · fan power {0}%"
 msgstr "OpenG15 керує вентилятором · потужність {0}%"
 
-msgid "OpenG15 service is not running; choices change on screen only"
-msgstr "Служба OpenG15 не запущена; вибір змінюється лише на екрані"
-
 msgid "OpenG15 {0}"
 msgstr "OpenG15 {0}"
 
@@ -582,3 +579,42 @@ msgstr "Режим"
 
 msgid "BIOS settings are locked by a BIOS password."
 msgstr "Налаштування BIOS заблоковано паролем BIOS."
+
+msgid "Required hardware interface unavailable"
+msgstr "Необхідний апаратний інтерфейс недоступний"
+
+msgid "OpenG15 service is stopped"
+msgstr "Службу OpenG15 зупинено"
+
+msgid "OpenG15 service is not installed"
+msgstr "Службу OpenG15 не встановлено"
+
+msgid "Could not verify OpenG15 service status"
+msgstr "Не вдалося перевірити стан служби OpenG15"
+
+msgid "Checking OpenG15 service…"
+msgstr "Перевірка служби OpenG15…"
+
+msgid "OpenG15 looked for {0}. Report your model if you would like support added."
+msgstr "OpenG15 шукав {0}. Повідомте свою модель, якщо хочете, щоб було додано її підтримку."
+
+msgid "Run this command in an administrator PowerShell:"
+msgstr "Виконайте цю команду в PowerShell від імені адміністратора:"
+
+msgid "Run this command in a terminal:"
+msgstr "Виконайте цю команду в терміналі:"
+
+msgid "Follow the installation instructions to install and start the service."
+msgstr "Дотримуйтеся інструкцій зі встановлення, щоб встановити й запустити службу."
+
+msgid "Controls unavailable. See Home for help."
+msgstr "Керування недоступне. Довідка на головній сторінці."
+
+msgid "Report hardware"
+msgstr "Повідомити про обладнання"
+
+msgid "Installation instructions"
+msgstr "Інструкції зі встановлення"
+
+msgid "OpenG15 service is not responding"
+msgstr "Служба OpenG15 не відповідає"

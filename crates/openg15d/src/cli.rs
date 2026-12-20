@@ -17,6 +17,9 @@ fn format_status(
     modes: &CustomModes,
     info: Option<&str>,
 ) -> String {
+    if live.unsupported {
+        return format!("Hardware unsupported: {}\n", live.why);
+    }
     let reading = |value: Option<u32>, unit: &str| {
         value.map_or("unavailable".into(), |v| format!("{v} {unit}"))
     };

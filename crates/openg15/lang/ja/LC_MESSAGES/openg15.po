@@ -325,9 +325,6 @@ msgstr "OpenG15"
 msgid "OpenG15 controls the fan · fan power {0}%"
 msgstr "OpenG15 がファンを制御中 · 出力 {0}%"
 
-msgid "OpenG15 service is not running; choices change on screen only"
-msgstr "OpenG15 サービス停止中。選択は画面上でのみ変わります"
-
 msgid "OpenG15 {0}"
 msgstr "OpenG15 {0}"
 
@@ -582,3 +579,42 @@ msgstr "モード"
 
 msgid "BIOS settings are locked by a BIOS password."
 msgstr "BIOS の設定は BIOS パスワードでロックされています。"
+
+msgid "Required hardware interface unavailable"
+msgstr "必要なハードウェアインターフェースを利用できません"
+
+msgid "OpenG15 service is stopped"
+msgstr "OpenG15 サービスは停止しています"
+
+msgid "OpenG15 service is not installed"
+msgstr "OpenG15 サービスがインストールされていません"
+
+msgid "Could not verify OpenG15 service status"
+msgstr "OpenG15 サービスの状態を確認できませんでした"
+
+msgid "Checking OpenG15 service…"
+msgstr "OpenG15 サービスを確認中…"
+
+msgid "OpenG15 looked for {0}. Report your model if you would like support added."
+msgstr "OpenG15 は {0} を探しました。対応を希望する場合は、お使いのモデルを報告してください。"
+
+msgid "Run this command in an administrator PowerShell:"
+msgstr "管理者権限の PowerShell で次のコマンドを実行してください："
+
+msgid "Run this command in a terminal:"
+msgstr "端末で次のコマンドを実行してください："
+
+msgid "Follow the installation instructions to install and start the service."
+msgstr "インストール手順に従ってサービスをインストールし、起動してください。"
+
+msgid "Controls unavailable. See Home for help."
+msgstr "操作できません。ホームで対処方法を確認してください。"
+
+msgid "Report hardware"
+msgstr "ハードウェアを報告"
+
+msgid "Installation instructions"
+msgstr "インストール手順"
+
+msgid "OpenG15 service is not responding"
+msgstr "OpenG15 サービスが応答しません"

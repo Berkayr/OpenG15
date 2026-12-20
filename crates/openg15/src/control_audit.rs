@@ -73,6 +73,7 @@ impl Fixture {
         let state = Rc::new(RefCell::new(State {
             demo: true,
             demo_gmode: false,
+            diagnostics: Default::default(),
             socket: connection.path.clone(),
             #[cfg(not(windows))]
             backend: None,
@@ -644,6 +645,146 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
     }
 }
 
+fn audit_unavailable(connection: &Connection) {
+    let fixture = Fixture::new(connection, View::Home);
+    let ui = &fixture.ui;
+    connection.set_unsupported();
+    fixture.state.borrow_mut().tick(ui);
+    assert_eq!(connection.take_lines(), ["get\n"]);
+    assert!(!ui.get_service_ok());
+    assert_eq!(ui.get_unavailable_detail(), "Missing Alienware driver");
+    for (page, disabled) in [
+        (
+            0,
+            &[
+                "Silent",
+                "Balanced",
+                "Gaming",
+                "Render / 3D",
+                "Battery",
+                "Audit mode",
+                "Manual",
+                "Smart",
+                "Keep steady",
+                "Predictive",
+            ][..],
+        ),
+        (1, &["New mode", "Duplicate Silent", "Edit Audit mode"][..]),
+        (
+            3,
+            &[
+                "Smart",
+                "Manual",
+                "Add app",
+                "Switch to Battery when unplugged",
+            ][..],
+        ),
+    ] {
+        ui.set_page(page);
+        slint::platform::update_timers_and_animations();
+        let before = fixture.observable();
+        for label in disabled {
+            let elements = ui
+                .root_element()
+                .query_descendants()
+                .match_predicate(|e| {
+                    matches!(
+                        e.accessible_role(),
+                        Some(Role::Button | Role::Switch | Role::ListItem)
+                    ) && e.accessible_label().is_some_and(|v| v == *label)
+                })
+                .find_all();
+            assert!(!elements.is_empty(), "Missing disabled control {label}");
+            assert!(
+                elements
+                    .iter()
+                    .all(|element| element.accessible_enabled() == Some(false)),
+                "Enabled control {label}"
+            );
+            for element in elements {
+                element.invoke_accessible_default_action();
+            }
+        }
+        assert_eq!(before, fixture.observable());
+        assert!(connection.take_lines().is_empty());
+    }
+    for page in [0, 1, 2, 3, 4, 5] {
+        ui.set_page(page);
+        slint::platform::update_timers_and_animations();
+        let enabled = controls(ui);
+        assert!(
+            enabled
+                .iter()
+                .all(|(key, _)| key.role == Role::Tab || key.label == "Report hardware"),
+            "{page}: {enabled:?}",
+            enabled = enabled.iter().map(|(key, _)| key).collect::<Vec<_>>()
+        );
+    }
+    ui.set_page(0);
+    slint::platform::update_timers_and_animations();
+    find(
+        ui,
+        &Control {
+            role: Role::Button,
+            label: "Report hardware".into(),
+        },
+    )
+    .invoke_accessible_default_action();
+    assert_eq!(
+        fixture.urls.borrow().as_slice(),
+        [first_run::HARDWARE_REPORT]
+    );
+    first_run::Unavailable::NotInstalled.show(ui);
+    slint::platform::update_timers_and_animations();
+    find(
+        ui,
+        &Control {
+            role: Role::Button,
+            label: "Installation instructions".into(),
+        },
+    )
+    .invoke_accessible_default_action();
+    assert_eq!(
+        fixture.urls.borrow().as_slice(),
+        [first_run::HARDWARE_REPORT, first_run::INSTALL]
+    );
+    for windows in [false, true] {
+        ui.set_windows_platform(windows);
+        use first_run::Unavailable;
+        for (case, link) in [
+            (
+                Unavailable::Unsupported("Missing driver".into()),
+                Some("Report hardware"),
+            ),
+            (Unavailable::NotInstalled, Some("Installation instructions")),
+            (Unavailable::Stopped, None),
+            (Unavailable::NotResponding, None),
+            (Unavailable::Unknown, None),
+        ] {
+            case.show(ui);
+            slint::platform::update_timers_and_animations();
+            let enabled = controls(ui);
+            let actions: Vec<_> = enabled
+                .iter()
+                .filter(|(key, _)| key.role != Role::Tab)
+                .map(|(key, _)| key.label.as_str())
+                .collect();
+            assert_eq!(
+                actions,
+                link.into_iter().collect::<Vec<_>>(),
+                "{windows}: {case:?}"
+            );
+            assert_eq!(ui.get_unavailable_command().is_empty(), link.is_some());
+        }
+    }
+    ui.set_windows_platform(cfg!(windows));
+    connection.reset(true, false, false, true, false);
+    fixture.state.borrow_mut().tick(ui);
+    assert!(ui.get_service_ok() && ui.get_cap_charge());
+    slint::platform::update_timers_and_animations();
+    assert!(controls(ui).iter().any(|(key, _)| key.label == "Gaming"));
+}
+
 #[test]
 fn every_control_has_an_effect() {
     i_slint_backend_testing::init_no_event_loop();
@@ -765,6 +906,7 @@ fn every_control_has_an_effect() {
             );
         }
     }
+    audit_unavailable(&connection);
     let fixture = Fixture::new(&connection, View::EditMode);
     let point = find(
         &fixture.ui,

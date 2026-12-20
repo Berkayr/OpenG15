@@ -119,7 +119,7 @@ pub fn find_hwmon(root: &Path, name: &str) -> io::Result<PathBuf> {
     entries
         .into_iter()
         .find(|h| read_trim(&h.join("name")).is_ok_and(|n| n == name))
-        .ok_or_else(|| not_found(&format!("hwmon '{name}'")))
+        .ok_or_else(|| not_found(&format!("no hwmon device named '{name}'")))
 }
 
 /// Finds the `platform_profile` handler called `name` (e.g. `alienware-wmi`).
@@ -130,7 +130,7 @@ pub fn find_profile(root: &Path, name: &str) -> io::Result<PathBuf> {
         .map(|e| e.path())
         .find(|p| read_trim(&p.join("name")).is_ok_and(|n| n == name))
         .map(|p| p.join("profile"))
-        .ok_or_else(|| not_found(&format!("platform profile '{name}'")))
+        .ok_or_else(|| not_found(&format!("no platform profile handler named '{name}'")))
 }
 
 /// Reads `<kind>N_input` with its `<kind>N_label`, sorted by index.
@@ -176,8 +176,21 @@ impl LinuxBackend {
     pub fn detect(root: &Path) -> io::Result<Self> {
         Ok(Self {
             root: root.to_owned(),
-            hwmon: find_hwmon(root, "alienware_wmi")?,
-            profile_file: find_profile(root, "alienware-wmi")?,
+            hwmon: find_hwmon(root, "alienware_wmi").map_err(|e| {
+                io::Error::new(e.kind(), format!("/sys/class/hwmon (alienware_wmi): {e}"))
+            })?,
+            profile_file: {
+                let profile = find_profile(root, "alienware-wmi").and_then(|path| {
+                    fs::metadata(&path)?;
+                    Ok(path)
+                });
+                profile.map_err(|e| {
+                    io::Error::new(
+                        e.kind(),
+                        format!("/sys/class/platform-profile (alienware-wmi): {e}"),
+                    )
+                })?
+            },
         })
     }
 
@@ -328,8 +341,25 @@ mod tests {
 
     #[test]
     fn missing_driver_is_an_error() {
-        let root = std::env::temp_dir().join("openg15-test-empty-does-not-exist");
-        assert!(LinuxBackend::detect(&root).is_err());
+        let root = fake_root();
+        let profile = root.join("sys/class/platform-profile/platform-profile-0/profile");
+        fs::remove_file(profile).unwrap();
+        let error = LinuxBackend::detect(&root).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(
+            error
+                .to_string()
+                .contains("/sys/class/platform-profile (alienware-wmi)")
+        );
+        fs::remove_dir_all(root.join("sys/class/hwmon/hwmon5")).unwrap();
+        let error = LinuxBackend::detect(&root).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert!(
+            error
+                .to_string()
+                .contains("/sys/class/hwmon (alienware_wmi)")
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

@@ -325,9 +325,6 @@ msgstr "OpenG15"
 msgid "OpenG15 controls the fan · fan power {0}%"
 msgstr "OpenG15 正在控制风扇 · 风扇功率 {0}%"
 
-msgid "OpenG15 service is not running; choices change on screen only"
-msgstr "OpenG15 服务未运行；更改仅显示在屏幕上"
-
 msgid "OpenG15 {0}"
 msgstr "OpenG15 {0}"
 
@@ -582,3 +579,42 @@ msgstr "模式"
 
 msgid "BIOS settings are locked by a BIOS password."
 msgstr "BIOS 设置已被 BIOS 密码锁定。"
+
+msgid "Required hardware interface unavailable"
+msgstr "所需的硬件接口不可用"
+
+msgid "OpenG15 service is stopped"
+msgstr "OpenG15 服务已停止"
+
+msgid "OpenG15 service is not installed"
+msgstr "尚未安装 OpenG15 服务"
+
+msgid "Could not verify OpenG15 service status"
+msgstr "无法确认 OpenG15 服务状态"
+
+msgid "Checking OpenG15 service…"
+msgstr "正在检查 OpenG15 服务…"
+
+msgid "OpenG15 looked for {0}. Report your model if you would like support added."
+msgstr "OpenG15 查找了 {0}。如果希望添加对您的机型的支持，请报告您的机型。"
+
+msgid "Run this command in an administrator PowerShell:"
+msgstr "请在以管理员身份运行的 PowerShell 中执行此命令："
+
+msgid "Run this command in a terminal:"
+msgstr "请在终端中执行此命令："
+
+msgid "Follow the installation instructions to install and start the service."
+msgstr "请按照安装说明安装并启动服务。"
+
+msgid "Controls unavailable. See Home for help."
+msgstr "控制功能不可用。请在主页查看帮助。"
+
+msgid "Report hardware"
+msgstr "报告硬件"
+
+msgid "Installation instructions"
+msgstr "安装说明"
+
+msgid "OpenG15 service is not responding"
+msgstr "OpenG15 服务无响应"
