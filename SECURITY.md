@@ -19,6 +19,9 @@ GitHub, not in public issues.
   filesystem paths.
 - The service reads `/proc/*/comm` (and `cmdline` of Steam's launcher) to switch modes by app, and
   `/sys/class/power_supply` for the power source. Nothing leaves the computer; there is no network code.
+- The service never starts a shell. The only program it runs is `systemctl` with fixed arguments
+  (`list-units --type=service --state=active` to warn about other fan controllers and
+  `is-active thermald.service`); no part of a request reaches a command line.
 - On stop or error the firmware `balanced` profile, fan boost 0 and initial RAPL limits are restored.
 - On Windows, the service runs as LocalSystem and controls fans through the Dell AWCC WMI
   interface. The local-only named pipe `\\.\pipe\openg15d` grants authenticated users equivalent

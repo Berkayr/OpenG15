@@ -79,6 +79,10 @@ are Linux-only for now and are hidden on Windows.
   health is shown on Windows too.
 - **Keyboard light and Fn Lock (Linux).** Brightness, separate timeouts on AC and on battery, Fn Lock.
 - **G-Mode.** One click (or the tray) for full fan speed; turn it off to return to your mode.
+- **Honest readings.** A sleeping NVIDIA GPU is shown as *asleep*, not as the 30 °C placeholder the
+  firmware reports, and OpenG15 never wakes it just to read a number.
+- **Stays in charge.** If AWCC, tcc-g15 or NBFC is also running, the home screen says so. If the
+  firmware resets the fan profile (after sleep, or when the display turns off), OpenG15 sets it again.
 - **Safe by design.** On Linux it uses only the kernel's `alienware-wmi` interface. If the service stops or
   crashes, the firmware's own balanced profile is restored. 95 °C always means full speed.
 - **Light.** The service uses about 3 MB of RAM; the window opens only when you want it.

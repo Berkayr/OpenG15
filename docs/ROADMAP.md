@@ -11,7 +11,9 @@ Nothing here is promised; order may change.
   speed at 95 °C.
 - Automatic switching by running app (Blender, DaVinci Resolve, Steam games, …) and by power source;
   app rules editable in the app.
-- Live sensors and a 10-minute history; G-Mode.
+- Live sensors and a 10-minute history (a sleeping NVIDIA GPU is shown as asleep, never woken); G-Mode.
+- Warning when another fan controller (AWCC, tcc-g15, NBFC, …) is running; settings the firmware resets
+  (sleep, display off) are re-applied.
 - Linux: battery health, charge limit, keyboard light and timeouts, Fn Lock, CPU power presets (where
   neither thermald nor the firmware owns the limits).
 - Windows 10/11: AWCC WMI backend (no driver), Windows service, battery health.
@@ -23,7 +25,6 @@ Nothing here is promised; order may change.
 |---|---|---|---|
 | G key | Toggle G-Mode with the laptop's G key | Dell WMI hotkey event | AWCC |
 | Plug/unplug actions | Change mode, keyboard light, display refresh rate on AC change | sysfs + desktop session | `ChangeDisplaySettingsEx` |
-| Conflict warning | Tell when another fan controller is running | process/unit check | process/service check |
 | GPU readings | GPU power, clocks, VRAM without waking a sleeping GPU | NVML | NVML |
 | Charge limit on Windows | Same presets as Linux | — | Dell BIOS attributes (WMI) |
 
