@@ -9,6 +9,7 @@ pub enum Command {
     Standard,
     Power(u8),
     Keyboard(u8),
+    KeyboardUnplug(bool),
     Timeout(String, String),
     FnLock(bool),
     GMode(bool),
@@ -54,6 +55,7 @@ impl Command {
                 n @ 0..=2 => Ok(Self::Keyboard(n)),
                 _ => Err(invalid()),
             },
+            ["kbd-unplug", value] => Ok(Self::KeyboardUnplug(boolean(value)?)),
             ["kbd-timeout", ac, batt] => {
                 let ac = ac.strip_prefix("ac=").ok_or_else(invalid)?;
                 let batt = batt.strip_prefix("batt=").ok_or_else(invalid)?;
@@ -88,6 +90,7 @@ impl Command {
             Self::Charge(..) | Self::Standard => "charge",
             Self::Power(_) => "power",
             Self::Keyboard(_) => "kbd",
+            Self::KeyboardUnplug(_) => "kbd-unplug",
             Self::Timeout(..) => "kbd-timeout",
             Self::FnLock(_) => "fnlock",
             Self::GMode(_) => "gmode",
@@ -105,6 +108,7 @@ impl fmt::Display for Command {
             Self::Standard => write!(f, "charge mode=standard"),
             Self::Power(n) => write!(f, "power preset={}", PRESETS[*n as usize]),
             Self::Keyboard(n) => write!(f, "kbd level={n}"),
+            Self::KeyboardUnplug(b) => write!(f, "kbd-unplug {}", on(*b)),
             Self::Timeout(a, b) => write!(f, "kbd-timeout ac={a} batt={b}"),
             Self::FnLock(b) => write!(f, "fnlock {}", on(*b)),
             Self::GMode(b) => write!(f, "gmode {}", on(*b)),
@@ -266,6 +270,8 @@ mod tests {
             "fnlock off",
             "gmode on",
             "gmode off",
+            "kbd-unplug on",
+            "kbd-unplug off",
             "dboost on",
             "dboost off",
         ] {
@@ -282,6 +288,7 @@ mod tests {
             "kbd-timeout ac=../x batt=5s",
             "fnlock 1",
             "gmode on off",
+            "kbd-unplug 0",
             "dboost on extra",
             "dboost other.service",
         ] {

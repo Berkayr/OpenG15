@@ -750,3 +750,9 @@ msgstr "Натисніть клавішу G, щоб перемкнути G-Mode.
 
 msgid "The G key is used by another app"
 msgstr "Клавіша G використовується іншою програмою"
+
+msgid "Turn off on battery"
+msgstr "Вимикати під час роботи від батареї"
+
+msgid "The light comes back when you plug in the charger."
+msgstr "Підсвічування повернеться, коли ви під'єднаєте зарядний пристрій."

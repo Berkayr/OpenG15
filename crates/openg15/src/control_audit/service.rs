@@ -19,6 +19,7 @@ struct FakeService {
     gmode: bool,
     dboost_available: bool,
     dboost_on: bool,
+    kbd_unplug: bool,
     windows: bool,
     pending: bool,
     password: bool,
@@ -49,6 +50,7 @@ impl Default for FakeService {
             gmode: false,
             dboost_available: true,
             dboost_on: false,
+            kbd_unplug: false,
             windows: false,
             pending: false,
             password: false,
@@ -126,7 +128,7 @@ impl FakeService {
                         "pl1=85000000 pl2=191000000 watts=38".into()
                     };
                     return format!(
-                        "ok info health=94 cycles=126 capacity=78 ac={} start={} stop={} standard={} {power} preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={} gmode={}\n",
+                        "ok info health=94 cycles=126 capacity=78 ac={} start={} stop={} standard={} {power} preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={} gmode={}{}\n",
                         self.on_ac.map_or("-", |on| if on { "1" } else { "0" }),
                         self.charge.0,
                         self.charge.1,
@@ -137,7 +139,12 @@ impl FakeService {
                         self.batt,
                         if self.fnlock { "Enabled" } else { "Disabled" },
                         u8::from(self.pending),
-                        u8::from(self.gmode)
+                        u8::from(self.gmode),
+                        if self.windows {
+                            String::new()
+                        } else {
+                            format!(" kbdunplug={}", u8::from(self.kbd_unplug))
+                        }
                     );
                 }
                 command if self.password && command.bios_write() => {
@@ -147,6 +154,12 @@ impl FakeService {
                 Command::Standard => self.charge.2 = true,
                 Command::Power(n) => self.preset = n,
                 Command::Keyboard(n) => self.level = n,
+                Command::KeyboardUnplug(on) => {
+                    if self.windows {
+                        return "err feature unavailable\n".into();
+                    }
+                    self.kbd_unplug = on;
+                }
                 Command::Timeout(ac, batt) => {
                     self.ac = ac;
                     self.batt = batt;

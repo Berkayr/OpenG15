@@ -107,6 +107,21 @@ impl Features {
     fn attr_supported(&self, name: &str) -> bool {
         writable(&self.attr(name, "current_value")) && !self.options(name).is_empty()
     }
+    /// Current keyboard light level, if this machine can also set it.
+    pub fn keyboard(&self) -> Option<u8> {
+        let supported = writable(&self.path(LED, "brightness"))
+            && number(&self.path(LED, "max_brightness")) == Some(2);
+        supported
+            .then(|| number(&self.path(LED, "brightness")))
+            .flatten()
+            .and_then(|level| u8::try_from(level).ok())
+            .filter(|level| *level <= 2)
+    }
+
+    pub fn on_ac(&self) -> Option<bool> {
+        crate::linux::on_ac(&self.root)
+    }
+
     pub fn caps(&self) -> String {
         let charge = [
             "charge_control_start_threshold",

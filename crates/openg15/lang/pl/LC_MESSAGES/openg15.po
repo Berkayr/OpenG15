@@ -753,3 +753,9 @@ msgstr "Naciśnij klawisz G, aby przełączyć G-Mode."
 
 msgid "The G key is used by another app"
 msgstr "Klawisz G jest używany przez inną aplikację"
+
+msgid "Turn off on battery"
+msgstr "Wyłącz na baterii"
+
+msgid "The light comes back when you plug in the charger."
+msgstr "Podświetlenie wraca po podłączeniu ładowarki."

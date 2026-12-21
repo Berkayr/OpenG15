@@ -750,3 +750,9 @@ msgstr "按 G 键切换 G-Mode。"
 
 msgid "The G key is used by another app"
 msgstr "G 键正被其他应用使用"
+
+msgid "Turn off on battery"
+msgstr "使用电池时关闭"
+
+msgid "The light comes back when you plug in the charger."
+msgstr "接通充电器后灯光会恢复。"

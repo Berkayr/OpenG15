@@ -5,7 +5,7 @@ Linux and Windows feature matrix. Future work is exploratory.
 
 ## Next
 
-- Configurable plug/unplug actions for the keyboard light and other settings, and
+- Turning the keyboard light off on battery on Windows, more plug/unplug actions, and
   optional refresh-rate switching on additional Linux desktops.
 
 ## Later

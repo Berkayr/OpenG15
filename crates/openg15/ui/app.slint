@@ -702,6 +702,8 @@ export component AppWindow inherits Window {
     in property <bool> power-managed-by-thermald;
     in property <bool> power-managed-by-firmware;
     in property <bool> cap-kbd;
+    in property <bool> cap-kbd-unplug;
+    in property <bool> kbd-unplug;
     in property <bool> cap-timeout;
     in property <bool> cap-fnlock;
     in property <bool> cap-gmode;
@@ -1533,6 +1535,7 @@ export component AppWindow inherits Window {
                     Text { text: @tr("This model has a single white lighting zone."); color: Theme.muted; }
                     Choices { labels: [@tr("Off"), @tr("Low"), @tr("High")]; selected: root.keyboard-level;
                         changed(i) => { root.feature-command("kbd level=" + i); } }
+                    if root.cap-kbd-unplug: Option { title: @tr("Turn off on battery"); detail: @tr("The light comes back when you plug in the charger."); on: root.kbd-unplug; toggled => { root.feature-command(root.kbd-unplug ? "kbd-unplug off" : "kbd-unplug on"); } }
                 }
                 if root.service-ok && root.cap-timeout: Card {
                     vertical-stretch: 0; title: @tr("Backlight timeout");

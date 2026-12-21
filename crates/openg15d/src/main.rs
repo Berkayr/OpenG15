@@ -191,6 +191,9 @@ struct Shared {
     windows_features: features_windows::Features,
     #[cfg(not(windows))]
     features: Option<openg15_core::feature_linux::Features>,
+    /// Power source at the last keyboard light check; `None` before the first one.
+    #[cfg(not(windows))]
+    keyboard_ac: Option<bool>,
 }
 
 fn save(path: &Path, text: &str) -> std::io::Result<()> {
@@ -225,11 +228,94 @@ impl Shared {
     fn reapply_features(&self) {
         if let Some(features) = &self.features {
             for command in &self.feature_choices {
+                // Only `follow_keyboard` acts on this one.
+                if matches!(command, Command::KeyboardUnplug(_)) {
+                    continue;
+                }
                 if let Err(e) = features.apply(command) {
                     eprintln!("openg15d: reapply {command}: {e}");
                 }
             }
         }
+    }
+
+    #[cfg(not(windows))]
+    fn keyboard_unplug(&self) -> bool {
+        self.feature_choices
+            .contains(&Command::KeyboardUnplug(true))
+    }
+
+    /// Replace the saved choice of the same kind, on disk first.
+    #[cfg(not(windows))]
+    fn save_feature(&mut self, command: Command) -> Result<(), String> {
+        let mut next = self.feature_choices.clone();
+        next.retain(|c| c.key() != command.key());
+        next.push(command);
+        save(&self.state, &settings_text(self.data.settings, &next)).map_err(|e| e.to_string())?;
+        self.feature_choices = next;
+        Ok(())
+    }
+
+    /// The saved keyboard level is the one for AC power, so it survives a service restart on battery.
+    #[cfg(not(windows))]
+    fn restore_keyboard(&self) -> Result<(), String> {
+        let saved = self
+            .feature_choices
+            .iter()
+            .find(|c| matches!(c, Command::Keyboard(_)));
+        match (&self.features, saved) {
+            (Some(features), Some(level)) => features.apply(level).map_err(|e| e.to_string()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Turn the keyboard light off when AC goes away and restore it when AC returns.
+    #[cfg(not(windows))]
+    fn follow_keyboard(&mut self) -> Result<(), String> {
+        let Some(features) = self.features.as_ref().filter(|_| self.keyboard_unplug()) else {
+            self.keyboard_ac = None;
+            return Ok(());
+        };
+        let Some(ac) = features.on_ac() else {
+            return Ok(());
+        };
+        let Some(level) = features.keyboard() else {
+            return Ok(());
+        };
+        let before = self.keyboard_ac.replace(ac);
+        if before == Some(ac) || (before.is_none() && ac) {
+            return Ok(());
+        }
+        if ac {
+            return self.restore_keyboard();
+        }
+        // The Fn key may have changed the level since the last saved choice.
+        let choice = Command::Keyboard(level);
+        if !self.feature_choices.contains(&choice) {
+            self.save_feature(choice)?;
+        }
+        match &self.features {
+            Some(features) => features
+                .apply(&Command::Keyboard(0))
+                .map_err(|e| e.to_string()),
+            None => Ok(()),
+        }
+    }
+
+    #[cfg(not(windows))]
+    fn set_keyboard_unplug(&mut self, on: bool) -> Result<String, String> {
+        if self.features.as_ref().and_then(|f| f.keyboard()).is_none() {
+            return Err("feature unavailable".into());
+        }
+        if on != self.keyboard_unplug() {
+            self.save_feature(Command::KeyboardUnplug(on))?;
+            if on {
+                self.follow_keyboard()?;
+            } else if self.keyboard_ac.take() == Some(false) {
+                self.restore_keyboard()?;
+            }
+        }
+        Ok(ipc::reply(self.data.settings, &self.live))
     }
 
     fn set_gmode(&mut self, on: bool) -> String {
@@ -259,13 +345,22 @@ impl Shared {
             return Err("feature unavailable".into());
         }
         #[cfg(not(windows))]
+        if let Command::KeyboardUnplug(on) = command {
+            return self.set_keyboard_unplug(on);
+        }
+        #[cfg(not(windows))]
         if let Some(hardware) = &self.features {
             match command {
                 Command::Caps => return Ok(hardware.caps()),
                 Command::Info => {
                     return Ok(format!(
-                        "{} preset={} watts={} gmode={}",
+                        "{}{} preset={} watts={} gmode={}",
                         hardware.info(),
+                        if hardware.keyboard().is_some() {
+                            format!(" kbdunplug={}", u8::from(self.keyboard_unplug()))
+                        } else {
+                            String::new()
+                        },
                         self.feature_choices
                             .iter()
                             .find_map(|c| if let Command::Power(n) = c {
@@ -476,6 +571,8 @@ fn run(
         windows_features: Default::default(),
         #[cfg(not(windows))]
         features,
+        #[cfg(not(windows))]
+        keyboard_ac: None,
         state,
         modes,
         rules,
@@ -644,6 +741,10 @@ fn run(
             {
                 eprintln!("openg15d: update CPU frequency caps: {e}");
             }
+            #[cfg(not(windows))]
+            if let Err(e) = sh.follow_keyboard() {
+                eprintln!("openg15d: keyboard light: {e}");
+            }
             if !sh.changed && sh.gmode == gmode {
                 sh.live = Live {
                     boost: if native_gmode {
@@ -724,9 +825,16 @@ fn run(
     {
         apply(&b, Controller::release(), dry)?;
         restore.armed = false;
-        if let Some(features) = &shared.lock().unwrap_or_else(|e| e.into_inner()).features {
+        let sh = shared.lock().unwrap_or_else(|e| e.into_inner());
+        if sh.keyboard_ac == Some(false)
+            && let Err(e) = sh.restore_keyboard()
+        {
+            eprintln!("openg15d: restore keyboard light: {e}");
+        }
+        if let Some(features) = &sh.features {
             features.restore_power()?;
         }
+        drop(sh);
         let _ = std::fs::remove_file(socket);
     }
     #[cfg(windows)]
@@ -956,6 +1064,8 @@ mod tests {
             windows_features: Default::default(),
             #[cfg(not(windows))]
             features: None,
+            #[cfg(not(windows))]
+            keyboard_ac: None,
             state: root.join("settings"),
             modes: root.join("modes"),
             rules: root.join("rules"),
@@ -1074,6 +1184,7 @@ mod tests {
                 &root,
                 &root.join("settings"),
             )),
+            keyboard_ac: None,
         });
         let send = |line| exchange(&shared, line);
         assert!(send("caps\n").contains("charge=1"));
@@ -1138,6 +1249,7 @@ mod tests {
                 #[cfg(windows)]
                 windows_features: Default::default(),
                 features: Some(Features::new(&root, &state)),
+                keyboard_ac: None,
                 state: state.clone(),
                 modes: root.join("modes"),
                 rules: root.join("rules"),
@@ -1159,6 +1271,101 @@ mod tests {
             drop(restarted);
             assert_eq!(std::fs::read_to_string(&limit).unwrap(), "4500000");
         }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn keyboard_light_goes_off_on_battery_and_returns_on_ac() {
+        use openg15_core::feature_linux::Features;
+        let root = std::env::temp_dir().join(format!("openg15-kbd-service-{}", std::process::id()));
+        let led = root.join("sys/class/leds/dell::kbd_backlight");
+        let ac = root.join("sys/class/power_supply/AC");
+        for dir in [&led, &ac] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(led.join("max_brightness"), "2").unwrap();
+        std::fs::write(ac.join("type"), "Mains").unwrap();
+        let plug = |on: bool| std::fs::write(ac.join("online"), u8::from(on).to_string()).unwrap();
+        let press_fn = |level: &str| std::fs::write(led.join("brightness"), level).unwrap();
+        let level = || std::fs::read_to_string(led.join("brightness")).unwrap();
+        let state = root.join("state/settings");
+        let open = || {
+            let shared = Shared {
+                data: Configuration::default(),
+                live: Live::default(),
+                changed: false,
+                feature_choices: saved_features(&state),
+                gmode: false,
+                gmode_previous: None,
+                package_w: None,
+                features: Some(Features::new(&root, &state)),
+                keyboard_ac: None,
+                state: state.clone(),
+                modes: root.join("modes"),
+                rules: root.join("rules"),
+            };
+            shared.reapply_features();
+            shared
+        };
+        let send = |shared: &mut Shared, line: &str| {
+            shared.request(Request::Feature(Command::parse(line).unwrap()))
+        };
+        plug(true);
+        press_fn("2");
+        let mut shared = open();
+        // Off by default: unplugging changes nothing.
+        plug(false);
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "2");
+        assert!(send(&mut shared, "info").unwrap().contains("kbdunplug=0"));
+        plug(true);
+        send(&mut shared, "kbd-unplug on").unwrap();
+        assert!(send(&mut shared, "info").unwrap().contains("kbdunplug=1"));
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "2");
+        // The level at unplug time comes back, and a change on battery is left alone until then.
+        press_fn("1");
+        plug(false);
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "0");
+        press_fn("2");
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "2");
+        plug(true);
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "1");
+        // A restart on battery keeps the AC level.
+        plug(false);
+        shared.follow_keyboard().unwrap();
+        drop(shared);
+        let mut shared = open();
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "0");
+        // An explicit level chosen on battery applies now and stays after plugging in.
+        send(&mut shared, "kbd level=2").unwrap();
+        assert_eq!(level(), "2");
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "2");
+        plug(true);
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "2");
+        // Turning the option off or on while on battery takes effect at once.
+        plug(false);
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "0");
+        send(&mut shared, "kbd-unplug off").unwrap();
+        assert_eq!(level(), "2");
+        send(&mut shared, "kbd-unplug on").unwrap();
+        assert_eq!(level(), "0");
+        // An unreadable adapter is not treated as unplugged or plugged in.
+        std::fs::remove_file(ac.join("online")).unwrap();
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "0");
+        std::fs::remove_file(led.join("max_brightness")).unwrap();
+        assert!(!send(&mut shared, "info").unwrap().contains("kbdunplug"));
+        assert!(send(&mut shared, "kbd-unplug off").is_err());
+        drop(shared);
         std::fs::remove_dir_all(root).unwrap();
     }
 

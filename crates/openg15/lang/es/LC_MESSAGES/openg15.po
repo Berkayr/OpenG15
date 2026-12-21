@@ -753,3 +753,9 @@ msgstr "Pulsa la tecla G para alternar G-Mode."
 
 msgid "The G key is used by another app"
 msgstr "Otra aplicación está usando la tecla G"
+
+msgid "Turn off on battery"
+msgstr "Apagar con batería"
+
+msgid "The light comes back when you plug in the charger."
+msgstr "La luz vuelve al conectar el cargador."

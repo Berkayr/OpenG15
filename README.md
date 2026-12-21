@@ -83,6 +83,7 @@ Uninstall stops the installed UI and removes its startup entry for the invoking 
 | Tray mode switching, Smart/G-Mode toggle, start at login, system/light/dark theme | Yes | Yes |
 | Battery health, cycles, charge limits (50–60%, 75–80%, custom or full) | Firmware-dependent | Firmware-dependent |
 | Keyboard brightness (off/low/high), separate AC/battery backlight timeouts and Fn Lock | Firmware-dependent | Firmware-dependent |
+| Turn the keyboard light off on battery and back on when plugged in | Firmware-dependent | — |
 | CPU power presets (Silent, Balanced, Max) | Per-CPU frequency cap: up to 3000 MHz, original caps, hardware maximum | Frequency cap (AC/DC): 3000 MHz, original caps, unlimited |
 | NVIDIA GPU activity, power, clock, VRAM, utilisation, app names and power-limit warning | NVML, while GPU is awake | — |
 | Dynamic Boost on AC | When `nvidia-powerd.service` is available | — |

@@ -750,3 +750,9 @@ msgstr "Druk op de G-toets om G-Mode in of uit te schakelen."
 
 msgid "The G key is used by another app"
 msgstr "De G-toets wordt door een andere app gebruikt"
+
+msgid "Turn off on battery"
+msgstr "Uitschakelen op accu"
+
+msgid "The light comes back when you plug in the charger."
+msgstr "Het licht komt terug wanneer je de oplader aansluit."

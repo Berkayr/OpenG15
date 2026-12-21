@@ -750,3 +750,9 @@ msgstr "G キーを押すと G-Mode を切り替えられます。"
 
 msgid "The G key is used by another app"
 msgstr "G キーは別のアプリで使用されています"
+
+msgid "Turn off on battery"
+msgstr "バッテリー使用時は消灯"
+
+msgid "The light comes back when you plug in the charger."
+msgstr "充電器を接続するとライトが戻ります。"

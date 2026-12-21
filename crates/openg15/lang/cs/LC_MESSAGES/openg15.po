@@ -750,3 +750,9 @@ msgstr "Stisknutím klávesy G přepnete G-Mode."
 
 msgid "The G key is used by another app"
 msgstr "Klávesu G používá jiná aplikace"
+
+msgid "Turn off on battery"
+msgstr "Vypnout při napájení z baterie"
+
+msgid "The light comes back when you plug in the charger."
+msgstr "Podsvícení se vrátí po připojení nabíječky."

@@ -753,3 +753,9 @@ msgstr "G-Mode'u açıp kapatmak için G tuşuna basın."
 
 msgid "The G key is used by another app"
 msgstr "G tuşu başka bir uygulama tarafından kullanılıyor"
+
+msgid "Turn off on battery"
+msgstr "Pilde kapat"
+
+msgid "The light comes back when you plug in the charger."
+msgstr "Şarj aletini takınca ışık geri gelir."

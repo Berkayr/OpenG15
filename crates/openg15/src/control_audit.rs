@@ -419,6 +419,12 @@ fn expected(
             )
         }
         "Dynamic Boost on AC" => format!("dboost {}", if u.get_dboost_on() { "off" } else { "on" }),
+        "Turn off on battery" => {
+            format!(
+                "kbd-unplug {}",
+                if u.get_kbd_unplug() { "off" } else { "on" }
+            )
+        }
         "Fn Lock" => format!("fnlock {}", if u.get_fnlock() { "off" } else { "on" }),
         "Turn on G-Mode" => "gmode on".into(),
         "Turn off G-Mode" => "gmode off".into(),
@@ -657,9 +663,15 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
             "Stop at 80%",
             "Apply charge limit",
         ],
-        View::Keyboard | View::FnLock => {
-            &["Off", "Low", "High", "On AC power", "On battery", "Fn Lock"]
-        }
+        View::Keyboard | View::FnLock => &[
+            "Off",
+            "Low",
+            "High",
+            "Turn off on battery",
+            "On AC power",
+            "On battery",
+            "Fn Lock",
+        ],
         View::WindowsKeyboard | View::WindowsFnLock => {
             &["Off", "Low", "High", "On AC power", "On battery", "Fn Lock"]
         }
