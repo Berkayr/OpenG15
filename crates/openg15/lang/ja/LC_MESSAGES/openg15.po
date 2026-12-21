@@ -768,3 +768,9 @@ msgstr "バッテリー駆動時は静音"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "充電器を接続すると選択したプリセットに戻ります。"
+
+msgid "Notify when the mode changes"
+msgstr "モードが変わったら通知する"
+
+msgid "Shows the new mode after the G key or Smart changes it."
+msgstr "G キーまたはスマートがモードを変更したときに、新しいモードを表示します。"

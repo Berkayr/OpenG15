@@ -768,3 +768,9 @@ msgstr "배터리 사용 시 저소음"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "충전기를 연결하면 선택한 프리셋으로 돌아갑니다."
+
+msgid "Notify when the mode changes"
+msgstr "모드가 바뀌면 알림"
+
+msgid "Shows the new mode after the G key or Smart changes it."
+msgstr "G 키나 스마트가 모드를 바꾸면 새 모드를 표시합니다."

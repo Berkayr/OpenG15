@@ -768,3 +768,9 @@ msgstr "Tichý na baterii"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Vaše předvolba se vrátí po připojení nabíječky."
+
+msgid "Notify when the mode changes"
+msgstr "Upozornit na změnu režimu"
+
+msgid "Shows the new mode after the G key or Smart changes it."
+msgstr "Zobrazí nový režim, když ho změní klávesa G nebo chytrý režim."

@@ -101,6 +101,7 @@ impl Fixture {
             selected_point: 0,
             last_charge: None,
             tray: None,
+            seen: Default::default(),
         }));
         state.borrow().apply_preferences(&ui);
         state.borrow().sync_models(&ui);
@@ -159,7 +160,7 @@ impl Fixture {
                     u.get_page(),
                     u.get_theme_index(),
                     u.get_language_index(),
-                    u.get_keep_in_tray(),
+                    (u.get_keep_in_tray(), u.get_notify_changes()),
                     u.get_start_with_system(),
                     u.get_lower_refresh(),
                     self.state.borrow().prefs.lower_refresh
@@ -713,6 +714,7 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
     let extra: &[&str] = match view {
         View::Manual => &["Turn on Smart"],
         View::EditMode => &["Delete", "None"],
+        View::Settings => &["Notify when the mode changes"],
         View::WindowsSettings => &["Lower refresh rate on battery"],
         _ => &[],
     };

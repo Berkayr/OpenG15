@@ -771,3 +771,9 @@ msgstr "Leise im Akkubetrieb"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Deine Voreinstellung gilt wieder, wenn du das Ladegerät anschließt."
+
+msgid "Notify when the mode changes"
+msgstr "Bei Moduswechsel benachrichtigen"
+
+msgid "Shows the new mode after the G key or Smart changes it."
+msgstr "Zeigt den neuen Modus, wenn die G-Taste oder Smart ihn ändert."

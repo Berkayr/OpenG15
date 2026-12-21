@@ -768,3 +768,9 @@ msgstr "Тихий від батареї"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Ваш режим повернеться, коли ви під'єднаєте зарядний пристрій."
+
+msgid "Notify when the mode changes"
+msgstr "Сповіщати про зміну режиму"
+
+msgid "Shows the new mode after the G key or Smart changes it."
+msgstr "Показує новий режим, коли його змінює клавіша G або розумний режим."

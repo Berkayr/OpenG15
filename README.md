@@ -85,6 +85,7 @@ Uninstall stops the installed UI and removes its startup entry for the invoking 
 | Charge to 100% once, then return to the charge limit when unplugged | Firmware-dependent | — |
 | Keyboard brightness (off/low/high), separate AC/battery backlight timeouts and Fn Lock | Firmware-dependent | Firmware-dependent |
 | Turn the keyboard light off on battery and back on when plugged in | Firmware-dependent | — |
+| Notification when the G key or Smart changes the mode | Yes (`notify-send`) | — |
 | CPU power presets (Silent, Balanced, Max) | Per-CPU frequency cap: up to 3000 MHz, original caps, hardware maximum | Frequency cap (AC/DC): 3000 MHz, original caps, unlimited |
 | Silent CPU preset on battery, back to your preset when plugged in | Yes, with writable cpufreq policies | — |
 | NVIDIA GPU activity, power, clock, VRAM, utilisation, app names and power-limit warning | NVML, while GPU is awake | — |

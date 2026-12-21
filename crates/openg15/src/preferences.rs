@@ -11,6 +11,7 @@ pub struct Preferences {
     pub language: usize,
     pub theme: usize,
     pub keep_in_tray: bool,
+    pub notify_changes: bool,
     pub lower_refresh: bool,
     pub refresh_change: Option<crate::display::Change>,
     pub refresh_paused: bool,
@@ -22,6 +23,7 @@ impl Default for Preferences {
             language: 0,
             theme: 0,
             keep_in_tray: true,
+            notify_changes: true,
             lower_refresh: false,
             refresh_change: None,
             refresh_paused: false,
@@ -38,6 +40,7 @@ impl Preferences {
                     "lang" => prefs.language = index(&LANGUAGES, value.trim()).unwrap_or(0),
                     "theme" => prefs.theme = index(&THEMES, value.trim()).unwrap_or(0),
                     "tray" => prefs.keep_in_tray = value.trim() != "false",
+                    "notify" => prefs.notify_changes = value.trim() != "false",
                     "lower-refresh" => prefs.lower_refresh = value.trim() == "true",
                     "refresh-paused" => prefs.refresh_paused = value.trim() == "true",
                     "refresh-change" => {
@@ -63,7 +66,10 @@ impl Preferences {
             "lang={}\ntheme={}\ntray={}\nlower-refresh={}\n",
             LANGUAGES[self.language], THEMES[self.theme], self.keep_in_tray, self.lower_refresh
         );
-        let text = format!("{text}refresh-paused={}\n", self.refresh_paused);
+        let text = format!(
+            "{text}notify={}\nrefresh-paused={}\n",
+            self.notify_changes, self.refresh_paused
+        );
         let text = if let Some(change) = &self.refresh_change {
             format!("{text}refresh-change={}\n", change.encode())
         } else {
@@ -203,7 +209,7 @@ mod tests {
         let path = dir.join("ui.conf");
         assert_eq!(Preferences::load(&path), Preferences::default());
         let prefs = Preferences::parse(
-            "junk\nlang=tr\ntheme=dark\ntray=false\nlower-refresh=true\nunknown=x\n",
+            "junk\nlang=tr\ntheme=dark\ntray=false\nnotify=false\nlower-refresh=true\nunknown=x\n",
         );
         assert_eq!(
             prefs,
@@ -211,6 +217,7 @@ mod tests {
                 language: 2,
                 theme: 2,
                 keep_in_tray: false,
+                notify_changes: false,
                 lower_refresh: true,
                 ..Preferences::default()
             }

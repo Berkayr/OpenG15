@@ -771,3 +771,9 @@ msgstr "Pilde sessiz"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Şarj aletini takınca seçtiğin ayar geri gelir."
+
+msgid "Notify when the mode changes"
+msgstr "Mod değişince bildir"
+
+msgid "Shows the new mode after the G key or Smart changes it."
+msgstr "G tuşu ya da Akıllı modu değiştirince yeni modu gösterir."

@@ -771,3 +771,9 @@ msgstr "Cichy na baterii"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Twoje ustawienie wraca po podłączeniu ładowarki."
+
+msgid "Notify when the mode changes"
+msgstr "Powiadamiaj o zmianie trybu"
+
+msgid "Shows the new mode after the G key or Smart changes it."
+msgstr "Pokazuje nowy tryb, gdy zmieni go klawisz G lub tryb inteligentny."

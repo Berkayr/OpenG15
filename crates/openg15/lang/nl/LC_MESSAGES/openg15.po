@@ -768,3 +768,9 @@ msgstr "Stil op accu"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Je voorinstelling keert terug wanneer je de oplader aansluit."
+
+msgid "Notify when the mode changes"
+msgstr "Melden wanneer de modus verandert"
+
+msgid "Shows the new mode after the G key or Smart changes it."
+msgstr "Toont de nieuwe modus wanneer de G-toets of Slim die wijzigt."

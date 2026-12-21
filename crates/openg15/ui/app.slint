@@ -847,6 +847,7 @@ export component AppWindow inherits Window {
     callback theme-changed(int);
     callback open-github();
     in property <bool> keep-in-tray: true;
+    in property <bool> notify-changes: true;
     in property <bool> start-with-system;
     in property <bool> lower-refresh;
     in property <bool> refresh-supported;
@@ -858,6 +859,7 @@ export component AppWindow inherits Window {
     callback lower-refresh-changed(bool);
     in property <bool> startup-error;
     callback keep-in-tray-changed(bool);
+    callback notify-changes-changed(bool);
     callback start-with-system-changed(bool);
 
     HorizontalLayout {
@@ -1592,6 +1594,12 @@ export component AppWindow inherits Window {
                 Card {
                     vertical-stretch: 0;
                     Option { title: @tr("Keep running in the tray"); on: root.keep-in-tray; toggled => { root.keep-in-tray-changed(!root.keep-in-tray); } }
+                    if !root.windows-platform: Option {
+                        title: @tr("Notify when the mode changes");
+                        detail: @tr("Shows the new mode after the G key or Smart changes it.");
+                        on: root.notify-changes;
+                        toggled => { root.notify-changes-changed(!root.notify-changes); }
+                    }
                     Option { title: @tr("Start with the system"); on: root.start-with-system; toggled => { root.start-with-system-changed(!root.start-with-system); } }
                     if root.startup-error: Text { text: @tr("Could not change startup settings."); color: #d9822b; wrap: word-wrap; }
                 }

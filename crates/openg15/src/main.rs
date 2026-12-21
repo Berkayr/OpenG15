@@ -347,6 +347,8 @@ struct State {
     selected_point: usize,
     last_charge: Option<(i32, i32, bool)>,
     tray: Option<slint::Weak<AppTray>>,
+    /// The running mode and G-Mode state last shown to the user.
+    seen: Cell<Option<(u8, bool)>>,
 }
 
 impl State {
@@ -398,6 +400,7 @@ impl State {
         ui.set_language_index(prefs.language as i32);
         ui.set_theme_index(self.prefs.theme as i32);
         ui.set_keep_in_tray(self.prefs.keep_in_tray);
+        ui.set_notify_changes(self.prefs.notify_changes);
         ui.set_lower_refresh(self.prefs.lower_refresh);
         ui.set_rpm_text(format_rpm(ui.get_fan_rpm().round() as i32, lang).into());
     }
@@ -513,7 +516,30 @@ impl State {
             ui.set_power("".into());
             ui.set_power_frac(0.0);
         }
+        if let Some(text) = self.change_notice(ui) {
+            notify(text);
+        }
         self.sync_tray(ui);
+    }
+
+    fn running(&self, ui: &AppWindow) -> Option<(u8, bool)> {
+        if self.demo || !ui.get_service_ok() {
+            return None;
+        }
+        Some((mode_id(&self.data, ui.get_active_mode())?, ui.get_gmode()))
+    }
+
+    /// Text for a mode change that did not start in this window or its tray menu.
+    fn change_notice(&self, ui: &AppWindow) -> Option<String> {
+        let (before, now) = (self.seen.get()?, self.running(ui)?);
+        if before == now || !self.prefs.notify_changes {
+            return None;
+        }
+        Some(if now.1 {
+            "G-Mode".into()
+        } else {
+            ui.get_override_status().into()
+        })
     }
 
     fn refresh_gpu(&self, ui: &AppWindow) {
@@ -791,6 +817,7 @@ impl State {
     }
 
     fn sync_tray(&self, ui: &AppWindow) {
+        self.seen.set(self.running(ui));
         if let Some(tray) = self.tray.as_ref().and_then(slint::Weak::upgrade) {
             tray.set_service_ok(ui.get_service_ok());
             tray.set_mode_labels(ui.get_mode_labels());
@@ -1203,19 +1230,16 @@ fn main() -> Result<(), slint::PlatformError> {
     if args.get(1).is_some_and(|a| a == "--toggle-gmode") {
         match ipc::toggle_gmode(&socket) {
             Ok(on) => {
-                if cfg!(target_os = "linux") {
-                    let _ = std::process::Command::new("notify-send")
-                        .args([
-                            "-a",
-                            "OpenG15",
-                            "-t",
-                            "2000",
-                            if on { "G-Mode on" } else { "G-Mode off" },
-                        ])
-                        .stdin(std::process::Stdio::null())
-                        .stdout(std::process::Stdio::null())
-                        .stderr(std::process::Stdio::null())
-                        .spawn();
+                #[cfg(not(target_os = "linux"))]
+                let _ = on;
+                #[cfg(target_os = "linux")]
+                {
+                    let prefs = preferences::config_path()
+                        .map(|path| Preferences::load(&path))
+                        .unwrap_or_default();
+                    if !tray_app_notifies(Path::new("/proc"), std::process::id(), &prefs) {
+                        send_notification(if on { "G-Mode on" } else { "G-Mode off" });
+                    }
                 }
             }
             Err(e) => {
@@ -1329,6 +1353,7 @@ fn main() -> Result<(), slint::PlatformError> {
         selected_point: 0,
         last_charge: None,
         tray: None,
+        seen: Default::default(),
     }));
     {
         let mut st = state.borrow_mut();
@@ -1508,6 +1533,45 @@ fn connect_tray(
     tray.on_quit(quit);
 }
 
+/// Linux only: the tray library has no notifications of its own.
+fn notify(text: String) {
+    if cfg!(all(target_os = "linux", not(test))) {
+        std::thread::spawn(move || send_notification(&text));
+    }
+}
+
+fn send_notification(text: &str) {
+    let _ = std::process::Command::new("notify-send")
+        .args(["-a", "OpenG15", "-i", "openg15", "-t", "2000", "--", text])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
+}
+
+/// Whether the tray app is running, so `--toggle-gmode` does not notify twice.
+#[cfg(target_os = "linux")]
+fn tray_app_notifies(proc: &Path, own_pid: u32, prefs: &Preferences) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(own) = std::fs::metadata(proc.join(own_pid.to_string())) else {
+        return false;
+    };
+    prefs.notify_changes
+        && std::fs::read_dir(proc).is_ok_and(|entries| {
+            entries.flatten().any(|entry| {
+                entry.file_name() != *own_pid.to_string()
+                    && std::fs::read_to_string(entry.path().join("comm"))
+                        .is_ok_and(|comm| comm.trim_end() == "openg15")
+                    && std::fs::read(entry.path().join("cmdline")).is_ok_and(|line| {
+                        !line
+                            .split(|&b| b == 0)
+                            .any(|arg| arg == b"--toggle-gmode" || arg == b"--demo")
+                    })
+                    && entry.metadata().is_ok_and(|m| m.uid() == own.uid())
+            })
+        })
+}
+
 fn open_url(url: &str) {
     let url = url.to_owned();
     std::thread::spawn(move || {
@@ -1599,6 +1663,15 @@ fn connect_callbacks(
     ui.on_theme_changed(move |i| {
         if let Some(ui) = weak.upgrade() {
             st.borrow_mut().change_preference(&ui, false, i);
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_notify_changes_changed(move |on| {
+        if let Some(ui) = weak.upgrade() {
+            let mut st = st.borrow_mut();
+            st.prefs.notify_changes = on;
+            st.save_preferences();
+            ui.set_notify_changes(on);
         }
     });
     let (weak, st) = (ui.as_weak(), state.clone());
@@ -2018,6 +2091,7 @@ mod tests {
             selected_point: 0,
             last_charge: None,
             tray: None,
+            seen: Default::default(),
         }));
         state.borrow().apply_preferences(&ui);
         ui.set_service_ok(true);
@@ -2277,6 +2351,83 @@ mod tests {
         assert!(ui.get_start_with_system());
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn shortcut_notifies_only_without_the_tray_app() {
+        let proc = std::env::temp_dir().join(format!("openg15-proc-{}", std::process::id()));
+        let add = |pid: u32, comm: &str, cmdline: &str| {
+            let dir = proc.join(pid.to_string());
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("comm"), format!("{comm}\n")).unwrap();
+            std::fs::write(dir.join("cmdline"), cmdline).unwrap();
+        };
+        let mut prefs = Preferences::default();
+        assert!(!tray_app_notifies(&proc, 1, &prefs));
+        add(1, "openg15", "openg15\0--toggle-gmode\0");
+        add(2, "openg15d", "openg15d\0run\0");
+        add(3, "openg15", "openg15\0--demo\0");
+        assert!(!tray_app_notifies(&proc, 1, &prefs));
+        add(4, "openg15", "openg15\0--hidden\0");
+        assert!(tray_app_notifies(&proc, 1, &prefs));
+        prefs.notify_changes = false;
+        assert!(!tray_app_notifies(&proc, 1, &prefs));
+        std::fs::remove_dir_all(proc).unwrap();
+    }
+
+    #[test]
+    fn only_changes_made_elsewhere_are_announced() {
+        let (ui, state, _) = demo_window();
+        let state = &mut *state.borrow_mut();
+        let elsewhere = |state: &State, auto, active, why: &str| {
+            let settings = Settings {
+                mode: 1,
+                auto,
+                ..Settings::default()
+            };
+            show_live(
+                &ui,
+                &state.data,
+                settings,
+                &Live {
+                    active,
+                    why: why.into(),
+                    ..Live::default()
+                },
+            );
+            let notice = state.change_notice(&ui);
+            state.sync_tray(&ui);
+            notice
+        };
+        assert_eq!(elsewhere(state, true, 1, ""), None, "demo mode is quiet");
+        state.demo = false;
+        assert_eq!(elsewhere(state, true, 1, ""), None, "first reading");
+        assert_eq!(elsewhere(state, true, 1, ""), None, "nothing changed");
+        assert_eq!(
+            elsewhere(state, true, 3, "app:blender").as_deref(),
+            Some("Render / 3D because Blender is running")
+        );
+        assert_eq!(
+            elsewhere(state, true, 2, "gmode").as_deref(),
+            Some("G-Mode")
+        );
+        assert_eq!(elsewhere(state, true, 1, "").as_deref(), Some("Balanced"));
+        // The screen already shows what the user just picked here.
+        ui.set_active_mode(0);
+        state.sync_tray(&ui);
+        assert_eq!(state.change_notice(&ui), None);
+        state.prefs.notify_changes = false;
+        assert_eq!(elsewhere(state, true, 3, "app:blender"), None);
+        state.prefs.notify_changes = true;
+        ui.set_service_ok(false);
+        assert_eq!(state.change_notice(&ui), None);
+        state.sync_tray(&ui);
+        assert_eq!(
+            elsewhere(state, true, 1, ""),
+            None,
+            "a restarted service is not a mode change"
+        );
+    }
+
     #[test]
     fn all_bundled_languages_selectable() {
         let (ui, state, _) = demo_window();
@@ -2447,6 +2598,7 @@ mod tests {
             selected_point: 0,
             last_charge: None,
             tray: None,
+            seen: Default::default(),
         }));
         state.borrow().apply_preferences(&ui);
         state.borrow().sync_models(&ui);

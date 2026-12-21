@@ -768,3 +768,9 @@ msgstr "使用电池时静音"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "接通充电器后恢复您选择的预设。"
+
+msgid "Notify when the mode changes"
+msgstr "模式变化时通知"
+
+msgid "Shows the new mode after the G key or Smart changes it."
+msgstr "G 键或智能更改模式后显示新模式。"
