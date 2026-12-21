@@ -23,11 +23,12 @@
 
 Download `openg15-v<version>-linux-x86_64.tar.gz` from [Releases](https://github.com/Berkayr/OpenG15/releases).
 
+<!-- x-release-please-start-version -->
 ```sh
-tar xzf openg15-*-linux-x86_64.tar.gz
-cd openg15-*-linux-x86_64
-sudo ./install.sh
+dir=openg15-v0.1.0-linux-x86_64   # the version you downloaded
+tar xzf "$dir.tar.gz" && cd "$dir" && sudo ./install.sh
 ```
+<!-- x-release-please-end -->
 
 The installer puts the binaries in `/usr/local/bin`, adds a desktop entry and starts the
 `openg15d` systemd service. Stop conflicting services (`power-profiles-daemon`, `tuned-ppd`,
