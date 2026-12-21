@@ -759,3 +759,9 @@ msgstr "Pilde kapat"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "Şarj aletini takınca ışık geri gelir."
+
+msgid "Charge to 100% once"
+msgstr "Bir kez %100 şarj et"
+
+msgid "Your limit returns when you unplug the charger."
+msgstr "Şarj aletini çekince sınırın geri gelir."

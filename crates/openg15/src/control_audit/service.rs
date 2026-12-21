@@ -20,6 +20,7 @@ struct FakeService {
     dboost_available: bool,
     dboost_on: bool,
     kbd_unplug: bool,
+    charge_once: bool,
     windows: bool,
     pending: bool,
     password: bool,
@@ -51,6 +52,7 @@ impl Default for FakeService {
             dboost_available: true,
             dboost_on: false,
             kbd_unplug: false,
+            charge_once: false,
             windows: false,
             pending: false,
             password: false,
@@ -143,7 +145,15 @@ impl FakeService {
                         if self.windows {
                             String::new()
                         } else {
-                            format!(" kbdunplug={}", u8::from(self.kbd_unplug))
+                            format!(
+                                " kbdunplug={}{}",
+                                u8::from(self.kbd_unplug),
+                                if self.charge_once || !self.charge.2 {
+                                    format!(" chargeonce={}", u8::from(self.charge_once))
+                                } else {
+                                    String::new()
+                                }
+                            )
                         }
                     );
                 }
@@ -154,6 +164,12 @@ impl FakeService {
                 Command::Standard => self.charge.2 = true,
                 Command::Power(n) => self.preset = n,
                 Command::Keyboard(n) => self.level = n,
+                Command::ChargeOnce(on) => {
+                    if self.windows {
+                        return "err feature unavailable\n".into();
+                    }
+                    self.charge_once = on;
+                }
                 Command::KeyboardUnplug(on) => {
                     if self.windows {
                         return "err feature unavailable\n".into();

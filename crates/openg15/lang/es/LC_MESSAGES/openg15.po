@@ -759,3 +759,9 @@ msgstr "Apagar con batería"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "La luz vuelve al conectar el cargador."
+
+msgid "Charge to 100% once"
+msgstr "Cargar al 100 % una vez"
+
+msgid "Your limit returns when you unplug the charger."
+msgstr "Tu límite vuelve al desconectar el cargador."

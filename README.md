@@ -82,6 +82,7 @@ Uninstall stops the installed UI and removes its startup entry for the invoking 
 | Smart switching by running app or power source, editable rules, conflict warnings and first-run help | Yes | Yes |
 | Tray mode switching, Smart/G-Mode toggle, start at login, system/light/dark theme | Yes | Yes |
 | Battery health, cycles, charge limits (50–60%, 75–80%, custom or full) | Firmware-dependent | Firmware-dependent |
+| Charge to 100% once, then return to the charge limit when unplugged | Firmware-dependent | — |
 | Keyboard brightness (off/low/high), separate AC/battery backlight timeouts and Fn Lock | Firmware-dependent | Firmware-dependent |
 | Turn the keyboard light off on battery and back on when plugged in | Firmware-dependent | — |
 | CPU power presets (Silent, Balanced, Max) | Per-CPU frequency cap: up to 3000 MHz, original caps, hardware maximum | Frequency cap (AC/DC): 3000 MHz, original caps, unlimited |

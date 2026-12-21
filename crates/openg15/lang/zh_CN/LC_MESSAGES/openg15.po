@@ -756,3 +756,9 @@ msgstr "使用电池时关闭"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "接通充电器后灯光会恢复。"
+
+msgid "Charge to 100% once"
+msgstr "充满一次至 100%"
+
+msgid "Your limit returns when you unplug the charger."
+msgstr "拔下充电器后恢复您的限制。"

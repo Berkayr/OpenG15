@@ -756,3 +756,9 @@ msgstr "Выключать при работе от батареи"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "Подсветка вернётся, когда вы подключите зарядное устройство."
+
+msgid "Charge to 100% once"
+msgstr "Один раз зарядить до 100 %"
+
+msgid "Your limit returns when you unplug the charger."
+msgstr "Ваш лимит вернётся, когда вы отключите зарядное устройство."

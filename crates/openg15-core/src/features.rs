@@ -7,6 +7,7 @@ pub enum Command {
     Info,
     Charge(u8, u8),
     Standard,
+    ChargeOnce(bool),
     Power(u8),
     Keyboard(u8),
     KeyboardUnplug(bool),
@@ -46,6 +47,7 @@ impl Command {
                     Err(invalid())
                 }
             }
+            ["charge-once", value] => Ok(Self::ChargeOnce(boolean(value)?)),
             ["power", preset] => PRESETS
                 .iter()
                 .position(|p| preset.strip_prefix("preset=") == Some(*p))
@@ -77,6 +79,7 @@ impl Command {
             self,
             Self::Charge(..)
                 | Self::Standard
+                | Self::ChargeOnce(_)
                 | Self::Timeout(..)
                 | Self::FnLock(_)
                 | Self::Keyboard(_)
@@ -88,6 +91,7 @@ impl Command {
             Self::Caps => "caps",
             Self::Info => "info",
             Self::Charge(..) | Self::Standard => "charge",
+            Self::ChargeOnce(_) => "charge-once",
             Self::Power(_) => "power",
             Self::Keyboard(_) => "kbd",
             Self::KeyboardUnplug(_) => "kbd-unplug",
@@ -106,6 +110,7 @@ impl fmt::Display for Command {
             Self::Caps | Self::Info => write!(f, "{}", self.key()),
             Self::Charge(a, b) => write!(f, "charge start={a} stop={b}"),
             Self::Standard => write!(f, "charge mode=standard"),
+            Self::ChargeOnce(b) => write!(f, "charge-once {}", on(*b)),
             Self::Power(n) => write!(f, "power preset={}", PRESETS[*n as usize]),
             Self::Keyboard(n) => write!(f, "kbd level={n}"),
             Self::KeyboardUnplug(b) => write!(f, "kbd-unplug {}", on(*b)),
@@ -270,6 +275,8 @@ mod tests {
             "fnlock off",
             "gmode on",
             "gmode off",
+            "charge-once on",
+            "charge-once off",
             "kbd-unplug on",
             "kbd-unplug off",
             "dboost on",
@@ -288,6 +295,7 @@ mod tests {
             "kbd-timeout ac=../x batt=5s",
             "fnlock 1",
             "gmode on off",
+            "charge-once",
             "kbd-unplug 0",
             "dboost on extra",
             "dboost other.service",

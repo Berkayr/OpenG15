@@ -419,6 +419,12 @@ fn expected(
             )
         }
         "Dynamic Boost on AC" => format!("dboost {}", if u.get_dboost_on() { "off" } else { "on" }),
+        "Charge to 100% once" => {
+            format!(
+                "charge-once {}",
+                if u.get_charge_once() { "off" } else { "on" }
+            )
+        }
         "Turn off on battery" => {
             format!(
                 "kbd-unplug {}",
@@ -652,7 +658,19 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
         ],
         View::WindowsPerformance => &["Silent", "Balanced", "Max", "Turn on G-Mode"],
         View::WindowsGMode => &["Silent", "Balanced", "Max", "Turn off G-Mode"],
-        View::Health | View::WindowsHealth => &[
+        View::Health => &[
+            "24 h",
+            "7 d",
+            "30 d",
+            "Plugged in (50–60%)",
+            "Balanced (75–80%)",
+            "Full charge (100%)",
+            "Start at 75%",
+            "Stop at 80%",
+            "Apply charge limit",
+            "Charge to 100% once",
+        ],
+        View::WindowsHealth => &[
             "24 h",
             "7 d",
             "30 d",

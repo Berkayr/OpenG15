@@ -759,3 +759,9 @@ msgstr "Wyłącz na baterii"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "Podświetlenie wraca po podłączeniu ładowarki."
+
+msgid "Charge to 100% once"
+msgstr "Naładuj raz do 100%"
+
+msgid "Your limit returns when you unplug the charger."
+msgstr "Twój limit wraca po odłączeniu ładowarki."

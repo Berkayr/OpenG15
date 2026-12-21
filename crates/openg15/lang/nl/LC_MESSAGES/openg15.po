@@ -756,3 +756,9 @@ msgstr "Uitschakelen op accu"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "Het licht komt terug wanneer je de oplader aansluit."
+
+msgid "Charge to 100% once"
+msgstr "Eenmalig opladen tot 100%"
+
+msgid "Your limit returns when you unplug the charger."
+msgstr "Je limiet keert terug wanneer je de oplader loskoppelt."

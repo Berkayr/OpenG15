@@ -221,6 +221,7 @@ fn show_service(ui: &AppWindow, data: &Configuration, r: Result<(Settings, Live)
     ui.set_on_ac_known(false);
     ui.set_cap_health(false);
     ui.set_cap_charge(false);
+    ui.set_cap_charge_once(false);
     ui.set_cap_power(false);
     ui.set_cap_kbd(false);
     ui.set_cap_kbd_unplug(false);
@@ -601,6 +602,7 @@ impl State {
             if !ui.get_cap_health() {
                 ui.set_cap_health(true);
                 ui.set_cap_charge(true);
+                ui.set_cap_charge_once(!ui.get_windows_platform() && !ui.get_standard_charge());
                 ui.set_cap_power(true);
                 ui.set_cap_kbd(true);
                 ui.set_cap_kbd_unplug(!ui.get_windows_platform());
@@ -674,7 +676,11 @@ impl State {
             ui.set_charge_stop(charge.1);
             ui.set_charge_adjusted(false);
         }
-        ui.set_standard_charge(charge.2);
+        let once = value("chargeonce") == "1";
+        ui.set_cap_charge_once(info.contains_key("chargeonce"));
+        ui.set_charge_once(once);
+        // The limit stays selected while a one-time charge lifts it.
+        ui.set_standard_charge(charge.2 && !once);
         let watts = |key| {
             value(key).parse::<f64>().map_or("–".into(), |v| {
                 SharedString::from(format!("{:.0}", v / 1e6))
@@ -727,6 +733,7 @@ impl State {
                 Command::Standard => {
                     ui.set_standard_charge(true);
                 }
+                Command::ChargeOnce(on) => ui.set_charge_once(on),
                 Command::Power(n) => {
                     ui.set_power_preset(n.into());
                     ui.set_pl1(["55", "85", "115"][n as usize].into());

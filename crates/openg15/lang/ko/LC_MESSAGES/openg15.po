@@ -756,3 +756,9 @@ msgstr "배터리 사용 시 끄기"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "충전기를 연결하면 조명이 다시 켜집니다."
+
+msgid "Charge to 100% once"
+msgstr "한 번만 100%까지 충전"
+
+msgid "Your limit returns when you unplug the charger."
+msgstr "충전기를 분리하면 설정한 제한으로 돌아갑니다."

@@ -194,6 +194,9 @@ struct Shared {
     /// Power source at the last keyboard light check; `None` before the first one.
     #[cfg(not(windows))]
     keyboard_ac: Option<bool>,
+    /// Power source at the last one-time charge check; `None` before the first one.
+    #[cfg(not(windows))]
+    charge_ac: Option<bool>,
 }
 
 fn save(path: &Path, text: &str) -> std::io::Result<()> {
@@ -228,10 +231,14 @@ impl Shared {
     fn reapply_features(&self) {
         if let Some(features) = &self.features {
             for command in &self.feature_choices {
-                // Only `follow_keyboard` acts on this one.
-                if matches!(command, Command::KeyboardUnplug(_)) {
-                    continue;
-                }
+                let command = match command {
+                    // Only `follow_keyboard` acts on this one.
+                    Command::KeyboardUnplug(_) => continue,
+                    // The saved limit waits until the one-time charge ends.
+                    Command::Charge(..) if self.charge_once() => continue,
+                    Command::ChargeOnce(_) => &Command::Standard,
+                    command => command,
+                };
                 if let Err(e) = features.apply(command) {
                     eprintln!("openg15d: reapply {command}: {e}");
                 }
@@ -251,9 +258,81 @@ impl Shared {
         let mut next = self.feature_choices.clone();
         next.retain(|c| c.key() != command.key());
         next.push(command);
+        self.save_features(next)
+    }
+
+    #[cfg(not(windows))]
+    fn save_features(&mut self, next: Vec<Command>) -> Result<(), String> {
         save(&self.state, &settings_text(self.data.settings, &next)).map_err(|e| e.to_string())?;
         self.feature_choices = next;
         Ok(())
+    }
+
+    #[cfg(not(windows))]
+    fn charge_once(&self) -> bool {
+        self.feature_choices.contains(&Command::ChargeOnce(true))
+    }
+
+    #[cfg(not(windows))]
+    fn set_charge_once(&mut self, on: bool) -> Result<String, String> {
+        let Some(features) = &self.features else {
+            return Err("feature unavailable".into());
+        };
+        if !on {
+            self.end_charge_once()?;
+        } else if !self.charge_once() {
+            // The BIOS may hold a newer limit than the last saved choice.
+            let Some(limit @ Command::Charge(..)) = features.charge() else {
+                return Err("no charge limit to return to".into());
+            };
+            // Plugging in after this starts the charge; without this, battery power would end it.
+            let on_battery = features.on_ac() == Some(false);
+            let before = self.feature_choices.clone();
+            let mut next = before.clone();
+            next.retain(|c| c.key() != "charge");
+            next.extend([limit, Command::ChargeOnce(true)]);
+            self.save_features(next)?;
+            if let Some(features) = &self.features
+                && let Err(e) = features.apply(&Command::Standard)
+            {
+                self.save_features(before)?;
+                return Err(e.to_string());
+            }
+            self.charge_ac = on_battery.then_some(false);
+        }
+        Ok(ipc::reply(self.data.settings, &self.live))
+    }
+
+    /// Put the saved limit back, then forget the one-time charge.
+    #[cfg(not(windows))]
+    fn end_charge_once(&mut self) -> Result<(), String> {
+        if !self.charge_once() {
+            return Ok(());
+        }
+        let limit = self.feature_choices.iter().find(|c| c.key() == "charge");
+        if let (Some(features), Some(limit)) = (&self.features, limit) {
+            features.apply(limit).map_err(|e| e.to_string())?;
+        }
+        let mut next = self.feature_choices.clone();
+        next.retain(|c| c.key() != "charge-once");
+        self.save_features(next)
+    }
+
+    /// End a one-time charge when the charger is unplugged, also while the service was stopped.
+    #[cfg(not(windows))]
+    fn follow_charge(&mut self) -> Result<(), String> {
+        if !self.charge_once() {
+            return Ok(());
+        }
+        let Some(ac) = self.features.as_ref().and_then(|f| f.on_ac()) else {
+            return Ok(());
+        };
+        if ac || self.charge_ac == Some(false) {
+            self.charge_ac = Some(ac);
+            return Ok(());
+        }
+        // Keep the old state until the limit is back, so that a failed write is tried again.
+        self.end_charge_once()
     }
 
     /// The saved keyboard level is the one for AC power, so it survives a service restart on battery.
@@ -349,13 +428,24 @@ impl Shared {
             return self.set_keyboard_unplug(on);
         }
         #[cfg(not(windows))]
+        if let Command::ChargeOnce(on) = command {
+            return self.set_charge_once(on);
+        }
+        #[cfg(not(windows))]
         if let Some(hardware) = &self.features {
             match command {
                 Command::Caps => return Ok(hardware.caps()),
                 Command::Info => {
                     return Ok(format!(
-                        "{}{} preset={} watts={} gmode={}",
+                        "{}{}{} preset={} watts={} gmode={}",
                         hardware.info(),
+                        if self.charge_once() {
+                            " chargeonce=1"
+                        } else if matches!(hardware.charge(), Some(Command::Charge(..))) {
+                            " chargeonce=0"
+                        } else {
+                            ""
+                        },
                         if hardware.keyboard().is_some() {
                             format!(" kbdunplug={}", u8::from(self.keyboard_unplug()))
                         } else {
@@ -378,6 +468,9 @@ impl Shared {
             }
             let mut next = self.feature_choices.clone();
             next.retain(|c| c.key() != command.key());
+            if command.key() == "charge" {
+                next.retain(|c| c.key() != "charge-once"); // A new limit replaces the one-time charge.
+            }
             next.push(command.clone());
             save(&self.state, &settings_text(self.data.settings, &next))
                 .map_err(|e| e.to_string())?;
@@ -573,6 +666,8 @@ fn run(
         features,
         #[cfg(not(windows))]
         keyboard_ac: None,
+        #[cfg(not(windows))]
+        charge_ac: None,
         state,
         modes,
         rules,
@@ -744,6 +839,10 @@ fn run(
             #[cfg(not(windows))]
             if let Err(e) = sh.follow_keyboard() {
                 eprintln!("openg15d: keyboard light: {e}");
+            }
+            #[cfg(not(windows))]
+            if let Err(e) = sh.follow_charge() {
+                eprintln!("openg15d: restore charge limit: {e}");
             }
             if !sh.changed && sh.gmode == gmode {
                 sh.live = Live {
@@ -1066,6 +1165,8 @@ mod tests {
             features: None,
             #[cfg(not(windows))]
             keyboard_ac: None,
+            #[cfg(not(windows))]
+            charge_ac: None,
             state: root.join("settings"),
             modes: root.join("modes"),
             rules: root.join("rules"),
@@ -1185,6 +1286,7 @@ mod tests {
                 &root.join("settings"),
             )),
             keyboard_ac: None,
+            charge_ac: None,
         });
         let send = |line| exchange(&shared, line);
         assert!(send("caps\n").contains("charge=1"));
@@ -1250,6 +1352,7 @@ mod tests {
                 windows_features: Default::default(),
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
+                charge_ac: None,
                 state: state.clone(),
                 modes: root.join("modes"),
                 rules: root.join("rules"),
@@ -1271,6 +1374,99 @@ mod tests {
             drop(restarted);
             assert_eq!(std::fs::read_to_string(&limit).unwrap(), "4500000");
         }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn one_time_full_charge_returns_to_the_limit_after_unplugging() {
+        use openg15_core::feature_linux::Features;
+        let root =
+            std::env::temp_dir().join(format!("openg15-once-service-{}", std::process::id()));
+        let battery = root.join("sys/class/power_supply/BAT0");
+        let ac = root.join("sys/class/power_supply/AC");
+        for dir in [&battery, &ac] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let write = |name: &str, value: &str| std::fs::write(battery.join(name), value).unwrap();
+        let mode = || std::fs::read_to_string(battery.join("charge_types")).unwrap();
+        let stop =
+            || std::fs::read_to_string(battery.join("charge_control_end_threshold")).unwrap();
+        let plug = |on: bool| std::fs::write(ac.join("online"), u8::from(on).to_string()).unwrap();
+        std::fs::write(ac.join("type"), "Mains").unwrap();
+        write("charge_control_start_threshold", "75");
+        write("charge_control_end_threshold", "80");
+        write("charge_types", "Trickle Fast [Standard] Adaptive Custom");
+        let state = root.join("state/settings");
+        let open = || {
+            let shared = Shared {
+                data: Configuration::default(),
+                live: Live::default(),
+                changed: false,
+                feature_choices: saved_features(&state),
+                gmode: false,
+                gmode_previous: None,
+                package_w: None,
+                features: Some(Features::new(&root, &state)),
+                keyboard_ac: None,
+                charge_ac: None,
+                state: state.clone(),
+                modes: root.join("modes"),
+                rules: root.join("rules"),
+            };
+            shared.reapply_features();
+            shared
+        };
+        let send = |shared: &mut Shared, line: &str| {
+            shared.request(Request::Feature(Command::parse(line).unwrap()))
+        };
+        plug(true);
+        let mut shared = open();
+        // Without a limit there is nothing to lift.
+        assert!(!send(&mut shared, "info").unwrap().contains("chargeonce"));
+        assert!(send(&mut shared, "charge-once on").is_err());
+        // The limit set in the BIOS counts even if it was never saved here.
+        write("charge_types", "Trickle Fast Standard Adaptive [Custom]");
+        assert!(send(&mut shared, "info").unwrap().contains("chargeonce=0"));
+        send(&mut shared, "charge-once on").unwrap();
+        assert_eq!(mode(), "Standard");
+        assert!(send(&mut shared, "info").unwrap().contains("chargeonce=1"));
+        shared.follow_charge().unwrap();
+        assert_eq!(mode(), "Standard");
+        // A restart while plugged in keeps charging; unplugging puts the limit back.
+        drop(shared);
+        let mut shared = open();
+        assert_eq!(mode(), "Standard");
+        shared.follow_charge().unwrap();
+        plug(false);
+        shared.follow_charge().unwrap();
+        assert_eq!((mode().as_str(), stop().as_str()), ("Custom", "80"));
+        assert_eq!(shared.feature_choices, vec![Command::Charge(75, 80)]);
+        // Chosen on battery, it waits for the charger.
+        send(&mut shared, "charge-once on").unwrap();
+        shared.follow_charge().unwrap();
+        assert_eq!(mode(), "Standard");
+        plug(true);
+        shared.follow_charge().unwrap();
+        // Shut down while charging, started again on battery.
+        drop(shared);
+        plug(false);
+        let mut shared = open();
+        shared.follow_charge().unwrap();
+        assert_eq!(mode(), "Custom");
+        plug(true);
+        // Turning it off and choosing another limit both end it.
+        send(&mut shared, "charge-once on").unwrap();
+        send(&mut shared, "charge-once off").unwrap();
+        assert_eq!(mode(), "Custom");
+        send(&mut shared, "charge-once on").unwrap();
+        send(&mut shared, "charge start=50 stop=60").unwrap();
+        assert_eq!((mode().as_str(), stop().as_str()), ("Custom", "60"));
+        assert_eq!(saved_features(&state), vec![Command::Charge(50, 60)]);
+        send(&mut shared, "charge-once on").unwrap();
+        send(&mut shared, "charge mode=standard").unwrap();
+        assert_eq!(saved_features(&state), vec![Command::Standard]);
+        drop(shared);
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -1301,6 +1497,7 @@ mod tests {
                 package_w: None,
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
+                charge_ac: None,
                 state: state.clone(),
                 modes: root.join("modes"),
                 rules: root.join("rules"),

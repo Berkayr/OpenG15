@@ -756,3 +756,9 @@ msgstr "Vypnout při napájení z baterie"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "Podsvícení se vrátí po připojení nabíječky."
+
+msgid "Charge to 100% once"
+msgstr "Jednou nabít na 100 %"
+
+msgid "Your limit returns when you unplug the charger."
+msgstr "Po odpojení nabíječky se vrátí váš limit."

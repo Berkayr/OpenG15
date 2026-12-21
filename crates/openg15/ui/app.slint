@@ -697,6 +697,8 @@ export component AppWindow inherits Window {
     in property <int> history-cooling: -1;
     in property <bool> cap-health;
     in property <bool> cap-charge;
+    in property <bool> cap-charge-once;
+    in property <bool> charge-once;
     in property <bool> bios-password-set;
     in property <bool> cap-power;
     in property <bool> power-managed-by-thermald;
@@ -1503,7 +1505,7 @@ export component AppWindow inherits Window {
                         selected: root.charge-preset;
                         changed(i) => { root.feature-command(i == 0 ? "charge start=50 stop=60" : i == 1 ? "charge start=75 stop=80" : "charge mode=standard"); }
                     }
-                    Text { text: root.standard-charge ? @tr("Full charge enabled") : @tr("Custom charge limit"); color: Theme.accent; }
+                    Text { text: root.standard-charge || root.charge-once ? @tr("Full charge enabled") : @tr("Custom charge limit"); color: Theme.accent; }
                     HorizontalLayout {
                         Text { text: @tr("Start at {0}%", root.charge-start); width: 190px; color: Theme.text; vertical-alignment: center; wrap: word-wrap; }
                         Slider { accessible-label: @tr("Start at {0}%", root.charge-start); accessible-action-default => { self.accessible-action-increment(); } minimum: 50; maximum: 95; value: root.charge-start; changed(v) => { root.charge-adjusted = true; root.charge-start = round(v); root.charge-stop = max(root.charge-stop, root.charge-start + 5); } }
@@ -1513,6 +1515,7 @@ export component AppWindow inherits Window {
                         Slider { accessible-label: @tr("Stop at {0}%", root.charge-stop); accessible-action-default => { self.accessible-action-increment(); } minimum: 55; maximum: 100; value: root.charge-stop; changed(v) => { root.charge-adjusted = true; root.charge-stop = round(v); root.charge-start = min(root.charge-start, root.charge-stop - 5); } }
                     }
                     Button { text: @tr("Apply charge limit"); clicked => { root.feature-command("charge start=" + root.charge-start + " stop=" + root.charge-stop); } }
+                    if root.cap-charge-once: Option { title: @tr("Charge to 100% once"); detail: @tr("Your limit returns when you unplug the charger."); on: root.charge-once; toggled => { root.feature-command(root.charge-once ? "charge-once off" : "charge-once on"); } }
                 }
                 Card {
                     vertical-stretch: 0;

@@ -756,3 +756,9 @@ msgstr "バッテリー使用時は消灯"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "充電器を接続するとライトが戻ります。"
+
+msgid "Charge to 100% once"
+msgstr "一度だけ100%まで充電"
+
+msgid "Your limit returns when you unplug the charger."
+msgstr "充電器を外すと設定した上限に戻ります。"

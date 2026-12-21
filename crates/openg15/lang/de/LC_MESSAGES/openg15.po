@@ -759,3 +759,9 @@ msgstr "Im Akkubetrieb ausschalten"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "Das Licht geht wieder an, wenn du das Ladegerät anschließt."
+
+msgid "Charge to 100% once"
+msgstr "Einmal auf 100 % laden"
+
+msgid "Your limit returns when you unplug the charger."
+msgstr "Deine Grenze gilt wieder, wenn du das Ladegerät trennst."

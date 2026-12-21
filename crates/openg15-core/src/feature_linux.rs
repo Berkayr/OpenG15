@@ -118,6 +118,26 @@ impl Features {
             .filter(|level| *level <= 2)
     }
 
+    /// Active charge limit, if this machine can also set it.
+    pub fn charge(&self) -> Option<Command> {
+        if crate::features::fields(&self.caps()).get("charge") != Some(&"1") {
+            return None;
+        }
+        let threshold = |name| u8::try_from(number(&self.path(BAT, name))?).ok();
+        if self.standard_charge() {
+            return Some(Command::Standard);
+        }
+        Some(Command::Charge(
+            threshold("charge_control_start_threshold")?,
+            threshold("charge_control_end_threshold")?,
+        ))
+    }
+
+    fn standard_charge(&self) -> bool {
+        read(&self.path(BAT, "charge_types"))
+            .is_some_and(|s| s.contains("[Standard]") || s == "Standard")
+    }
+
     pub fn on_ac(&self) -> Option<bool> {
         crate::linux::on_ac(&self.root)
     }
@@ -177,8 +197,7 @@ impl Features {
         let status = read(&self.path(BAT, "status"))
             .unwrap_or_default()
             .replace(' ', "_");
-        let standard = read(&self.path(BAT, "charge_types"))
-            .is_some_and(|s| s.contains("[Standard]") || s == "Standard");
+        let standard = self.standard_charge();
         let attr = |name| read(&self.attr(name, "current_value")).unwrap_or_else(|| "-".into());
 
         let ac = crate::linux::on_ac(&self.root).unwrap_or(false);
