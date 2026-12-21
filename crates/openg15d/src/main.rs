@@ -197,6 +197,12 @@ struct Shared {
     /// Power source at the last one-time charge check; `None` before the first one.
     #[cfg(not(windows))]
     charge_ac: Option<bool>,
+    /// Power source at the last battery preset check; `None` before the first one.
+    #[cfg(not(windows))]
+    power_ac: Option<bool>,
+    /// The silent preset runs because of battery power, not because it was chosen.
+    #[cfg(not(windows))]
+    power_silenced: bool,
 }
 
 fn save(path: &Path, text: &str) -> std::io::Result<()> {
@@ -232,8 +238,8 @@ impl Shared {
         if let Some(features) = &self.features {
             for command in &self.feature_choices {
                 let command = match command {
-                    // Only `follow_keyboard` acts on this one.
-                    Command::KeyboardUnplug(_) => continue,
+                    // Only `follow_keyboard` and `follow_battery_power` act on these.
+                    Command::KeyboardUnplug(_) | Command::PowerUnplug(_) => continue,
                     // The saved limit waits until the one-time charge ends.
                     Command::Charge(..) if self.charge_once() => continue,
                     Command::ChargeOnce(_) => &Command::Standard,
@@ -397,6 +403,72 @@ impl Shared {
         Ok(ipc::reply(self.data.settings, &self.live))
     }
 
+    #[cfg(not(windows))]
+    fn power_unplug(&self) -> bool {
+        self.feature_choices.contains(&Command::PowerUnplug(true))
+    }
+
+    /// The chosen CPU preset; balanced keeps the original caps.
+    #[cfg(not(windows))]
+    fn power_choice(&self) -> u8 {
+        self.feature_choices
+            .iter()
+            .find_map(|c| match c {
+                Command::Power(n) => Some(*n),
+                _ => None,
+            })
+            .unwrap_or(1)
+    }
+
+    #[cfg(not(windows))]
+    fn silence_power(&mut self, on: bool) -> Result<(), String> {
+        if on != self.power_silenced
+            && let Some(features) = &self.features
+        {
+            let preset = if on { 0 } else { self.power_choice() };
+            features
+                .apply(&Command::Power(preset))
+                .map_err(|e| e.to_string())?;
+            self.power_silenced = on;
+        }
+        Ok(())
+    }
+
+    /// Run the silent preset when AC goes away and the chosen one when AC returns.
+    #[cfg(not(windows))]
+    fn follow_battery_power(&mut self) -> Result<(), String> {
+        let Some(features) = self.features.as_ref().filter(|_| self.power_unplug()) else {
+            self.power_ac = None;
+            return Ok(());
+        };
+        let Some(ac) = features.on_ac().filter(|_| features.power()) else {
+            return Ok(());
+        };
+        if self.power_ac != Some(ac) {
+            // Keep the old state on failure, so that the change is tried again.
+            self.silence_power(!ac)?;
+            self.power_ac = Some(ac);
+        }
+        Ok(())
+    }
+
+    #[cfg(not(windows))]
+    fn set_power_unplug(&mut self, on: bool) -> Result<String, String> {
+        if !self.features.as_ref().is_some_and(|f| f.power()) {
+            return Err("feature unavailable".into());
+        }
+        if on != self.power_unplug() {
+            self.save_feature(Command::PowerUnplug(on))?;
+            if on {
+                self.follow_battery_power()?;
+            } else {
+                self.power_ac = None;
+                self.silence_power(false)?;
+            }
+        }
+        Ok(ipc::reply(self.data.settings, &self.live))
+    }
+
     fn set_gmode(&mut self, on: bool) -> String {
         if on && !self.gmode {
             self.gmode_previous = Some((self.live.active, self.live.why.clone()));
@@ -428,6 +500,10 @@ impl Shared {
             return self.set_keyboard_unplug(on);
         }
         #[cfg(not(windows))]
+        if let Command::PowerUnplug(on) = command {
+            return self.set_power_unplug(on);
+        }
+        #[cfg(not(windows))]
         if let Command::ChargeOnce(on) = command {
             return self.set_charge_once(on);
         }
@@ -437,7 +513,7 @@ impl Shared {
                 Command::Caps => return Ok(hardware.caps()),
                 Command::Info => {
                     return Ok(format!(
-                        "{}{}{} preset={} watts={} gmode={}",
+                        "{}{}{}{} preset={} watts={} gmode={}",
                         hardware.info(),
                         if self.charge_once() {
                             " chargeonce=1"
@@ -451,14 +527,16 @@ impl Shared {
                         } else {
                             String::new()
                         },
-                        self.feature_choices
-                            .iter()
-                            .find_map(|c| if let Command::Power(n) = c {
-                                Some(*n)
-                            } else {
-                                None
-                            })
-                            .unwrap_or(1),
+                        if hardware.power() {
+                            format!(" powerunplug={}", u8::from(self.power_unplug()))
+                        } else {
+                            String::new()
+                        },
+                        if self.power_silenced {
+                            0
+                        } else {
+                            self.power_choice()
+                        },
                         self.package_w.map_or("-".into(), |w| format!("{w:.1}")),
                         u8::from(self.gmode)
                     ));
@@ -484,6 +562,9 @@ impl Shared {
                 return Err(e.to_string());
             }
             self.feature_choices = next;
+            if command.key() == "power" {
+                self.power_silenced = false; // A preset chosen on battery replaces the silent one.
+            }
             return Ok(ipc::reply(self.data.settings, &self.live));
         }
         #[cfg(windows)]
@@ -668,6 +749,10 @@ fn run(
         keyboard_ac: None,
         #[cfg(not(windows))]
         charge_ac: None,
+        #[cfg(not(windows))]
+        power_ac: None,
+        #[cfg(not(windows))]
+        power_silenced: false,
         state,
         modes,
         rules,
@@ -843,6 +928,10 @@ fn run(
             #[cfg(not(windows))]
             if let Err(e) = sh.follow_charge() {
                 eprintln!("openg15d: restore charge limit: {e}");
+            }
+            #[cfg(not(windows))]
+            if let Err(e) = sh.follow_battery_power() {
+                eprintln!("openg15d: battery CPU preset: {e}");
             }
             if !sh.changed && sh.gmode == gmode {
                 sh.live = Live {
@@ -1167,6 +1256,10 @@ mod tests {
             keyboard_ac: None,
             #[cfg(not(windows))]
             charge_ac: None,
+            #[cfg(not(windows))]
+            power_ac: None,
+            #[cfg(not(windows))]
+            power_silenced: false,
             state: root.join("settings"),
             modes: root.join("modes"),
             rules: root.join("rules"),
@@ -1287,6 +1380,10 @@ mod tests {
             )),
             keyboard_ac: None,
             charge_ac: None,
+            #[cfg(not(windows))]
+            power_ac: None,
+            #[cfg(not(windows))]
+            power_silenced: false,
         });
         let send = |line| exchange(&shared, line);
         assert!(send("caps\n").contains("charge=1"));
@@ -1353,6 +1450,10 @@ mod tests {
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
                 charge_ac: None,
+                #[cfg(not(windows))]
+                power_ac: None,
+                #[cfg(not(windows))]
+                power_silenced: false,
                 state: state.clone(),
                 modes: root.join("modes"),
                 rules: root.join("rules"),
@@ -1410,6 +1511,10 @@ mod tests {
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
                 charge_ac: None,
+                #[cfg(not(windows))]
+                power_ac: None,
+                #[cfg(not(windows))]
+                power_silenced: false,
                 state: state.clone(),
                 modes: root.join("modes"),
                 rules: root.join("rules"),
@@ -1498,6 +1603,10 @@ mod tests {
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
                 charge_ac: None,
+                #[cfg(not(windows))]
+                power_ac: None,
+                #[cfg(not(windows))]
+                power_silenced: false,
                 state: state.clone(),
                 modes: root.join("modes"),
                 rules: root.join("rules"),
@@ -1562,6 +1671,124 @@ mod tests {
         std::fs::remove_file(led.join("max_brightness")).unwrap();
         assert!(!send(&mut shared, "info").unwrap().contains("kbdunplug"));
         assert!(send(&mut shared, "kbd-unplug off").is_err());
+        drop(shared);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn silent_on_battery_returns_to_the_preset_on_ac() {
+        use openg15_core::feature_linux::Features;
+        let root = std::env::temp_dir().join(format!("openg15-silent-{}", std::process::id()));
+        let cpu = root.join("sys/devices/system/cpu/cpu0/cpufreq");
+        let ac = root.join("sys/class/power_supply/AC");
+        for dir in [&cpu, &ac] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(cpu.join("scaling_max_freq"), "4500000").unwrap();
+        std::fs::write(cpu.join("cpuinfo_max_freq"), "5200000").unwrap();
+        std::fs::write(ac.join("type"), "Mains").unwrap();
+        let plug = |on: bool| std::fs::write(ac.join("online"), u8::from(on).to_string()).unwrap();
+        let cap = || std::fs::read_to_string(cpu.join("scaling_max_freq")).unwrap();
+        let state = root.join("state/settings");
+        let open = || {
+            let shared = Shared {
+                data: Configuration::default(),
+                live: Live::default(),
+                changed: false,
+                feature_choices: saved_features(&state),
+                gmode: false,
+                gmode_previous: None,
+                package_w: None,
+                features: Some(Features::new(&root, &state)),
+                keyboard_ac: None,
+                charge_ac: None,
+                power_ac: None,
+                power_silenced: false,
+                state: state.clone(),
+                modes: root.join("modes"),
+                rules: root.join("rules"),
+            };
+            shared.reapply_features();
+            shared
+        };
+        let send = |shared: &mut Shared, line: &str| {
+            shared.request(Request::Feature(Command::parse(line).unwrap()))
+        };
+        let preset = |shared: &mut Shared| {
+            let info = send(shared, "info").unwrap();
+            openg15_core::features::fields(&info)["preset"].to_owned()
+        };
+        plug(true);
+        let mut shared = open();
+        send(&mut shared, "power preset=max").unwrap();
+        // Off by default: unplugging changes nothing.
+        plug(false);
+        shared.follow_battery_power().unwrap();
+        assert_eq!(cap(), "5200000");
+        assert!(send(&mut shared, "info").unwrap().contains("powerunplug=0"));
+        plug(true);
+        send(&mut shared, "power-unplug on").unwrap();
+        assert!(send(&mut shared, "info").unwrap().contains("powerunplug=1"));
+        shared.follow_battery_power().unwrap();
+        assert_eq!(cap(), "5200000");
+        plug(false);
+        shared.follow_battery_power().unwrap();
+        assert_eq!(
+            (cap().as_str(), preset(&mut shared).as_str()),
+            ("3000000", "0")
+        );
+        plug(true);
+        shared.follow_battery_power().unwrap();
+        assert_eq!(
+            (cap().as_str(), preset(&mut shared).as_str()),
+            ("5200000", "2")
+        );
+        // A restart on battery is silent again and still knows the preset for AC.
+        plug(false);
+        shared.follow_battery_power().unwrap();
+        drop(shared);
+        let mut shared = open();
+        shared.follow_battery_power().unwrap();
+        assert_eq!(cap(), "3000000");
+        // A preset chosen on battery applies now and stays after plugging in.
+        send(&mut shared, "power preset=balanced").unwrap();
+        shared.follow_battery_power().unwrap();
+        assert_eq!(
+            (cap().as_str(), preset(&mut shared).as_str()),
+            ("4500000", "1")
+        );
+        plug(true);
+        shared.follow_battery_power().unwrap();
+        assert_eq!(cap(), "4500000");
+        // Turning the option off or on while on battery takes effect at once.
+        send(&mut shared, "power preset=max").unwrap();
+        plug(false);
+        shared.follow_battery_power().unwrap();
+        assert_eq!(cap(), "3000000");
+        send(&mut shared, "power-unplug off").unwrap();
+        assert_eq!(
+            (cap().as_str(), preset(&mut shared).as_str()),
+            ("5200000", "2")
+        );
+        send(&mut shared, "power-unplug on").unwrap();
+        assert_eq!(cap(), "3000000");
+        // An unreadable adapter is not treated as plugged in.
+        std::fs::remove_file(ac.join("online")).unwrap();
+        shared.follow_battery_power().unwrap();
+        assert_eq!(cap(), "3000000");
+        drop(shared);
+        // Without a preset ever chosen, AC means the original caps.
+        std::fs::remove_file(&state).unwrap();
+        plug(true);
+        let mut shared = open();
+        send(&mut shared, "power-unplug on").unwrap();
+        plug(false);
+        shared.follow_battery_power().unwrap();
+        assert_eq!(cap(), "3000000");
+        plug(true);
+        shared.follow_battery_power().unwrap();
+        assert_eq!(cap(), "4500000");
         drop(shared);
         std::fs::remove_dir_all(root).unwrap();
     }

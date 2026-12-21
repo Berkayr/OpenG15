@@ -223,6 +223,7 @@ fn show_service(ui: &AppWindow, data: &Configuration, r: Result<(Settings, Live)
     ui.set_cap_charge(false);
     ui.set_cap_charge_once(false);
     ui.set_cap_power(false);
+    ui.set_cap_power_unplug(false);
     ui.set_cap_kbd(false);
     ui.set_cap_kbd_unplug(false);
     ui.set_cap_timeout(false);
@@ -604,6 +605,7 @@ impl State {
                 ui.set_cap_charge(true);
                 ui.set_cap_charge_once(!ui.get_windows_platform() && !ui.get_standard_charge());
                 ui.set_cap_power(true);
+                ui.set_cap_power_unplug(!ui.get_windows_platform());
                 ui.set_cap_kbd(true);
                 ui.set_cap_kbd_unplug(!ui.get_windows_platform());
                 ui.set_cap_timeout(true);
@@ -692,6 +694,8 @@ impl State {
         ui.set_pl2(watts("pl2"));
         ui.set_package_watts(display("watts"));
         ui.set_power_preset(value("preset").parse().unwrap_or(1));
+        ui.set_cap_power_unplug(info.contains_key("powerunplug"));
+        ui.set_power_unplug(value("powerunplug") == "1");
         ui.set_keyboard_level(int("level"));
         ui.set_cap_kbd_unplug(info.contains_key("kbdunplug"));
         ui.set_kbd_unplug(value("kbdunplug") == "1");
@@ -741,6 +745,7 @@ impl State {
                     ui.set_freq_ac(frequency.into());
                     ui.set_freq_dc(frequency.into());
                 }
+                Command::PowerUnplug(on) => ui.set_power_unplug(on),
                 Command::Keyboard(n) => ui.set_keyboard_level(n.into()),
                 Command::KeyboardUnplug(on) => ui.set_kbd_unplug(on),
                 Command::Timeout(a, b) => {

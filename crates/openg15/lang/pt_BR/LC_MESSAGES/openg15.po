@@ -762,3 +762,9 @@ msgstr "Carregar até 100% uma vez"
 
 msgid "Your limit returns when you unplug the charger."
 msgstr "Seu limite volta quando você desconecta o carregador."
+
+msgid "Silent on battery"
+msgstr "Silencioso na bateria"
+
+msgid "Your preset returns when you plug in the charger."
+msgstr "Sua predefinição volta quando você conecta o carregador."

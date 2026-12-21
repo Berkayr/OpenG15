@@ -762,3 +762,9 @@ msgstr "Jednou nabít na 100 %"
 
 msgid "Your limit returns when you unplug the charger."
 msgstr "Po odpojení nabíječky se vrátí váš limit."
+
+msgid "Silent on battery"
+msgstr "Tichý na baterii"
+
+msgid "Your preset returns when you plug in the charger."
+msgstr "Vaše předvolba se vrátí po připojení nabíječky."

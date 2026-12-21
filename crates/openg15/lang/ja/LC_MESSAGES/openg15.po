@@ -762,3 +762,9 @@ msgstr "一度だけ100%まで充電"
 
 msgid "Your limit returns when you unplug the charger."
 msgstr "充電器を外すと設定した上限に戻ります。"
+
+msgid "Silent on battery"
+msgstr "バッテリー駆動時は静音"
+
+msgid "Your preset returns when you plug in the charger."
+msgstr "充電器を接続すると選択したプリセットに戻ります。"

@@ -765,3 +765,9 @@ msgstr "Bir kez %100 şarj et"
 
 msgid "Your limit returns when you unplug the charger."
 msgstr "Şarj aletini çekince sınırın geri gelir."
+
+msgid "Silent on battery"
+msgstr "Pilde sessiz"
+
+msgid "Your preset returns when you plug in the charger."
+msgstr "Şarj aletini takınca seçtiğin ayar geri gelir."

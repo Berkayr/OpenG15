@@ -138,6 +138,14 @@ impl Features {
             .is_some_and(|s| s.contains("[Standard]") || s == "Standard")
     }
 
+    /// Whether this machine lets the service cap the CPU frequency.
+    pub fn power(&self) -> bool {
+        self.frequency
+            .borrow()
+            .as_ref()
+            .is_ok_and(|f| f.available())
+    }
+
     pub fn on_ac(&self) -> Option<bool> {
         crate::linux::on_ac(&self.root)
     }
@@ -165,12 +173,7 @@ impl Features {
             "ok caps health={} charge={} power={} kbd={} timeout={} fnlock={} gmode=1 acopts={} battopts={}",
             u8::from(self.path(BAT, "capacity").exists()),
             u8::from(charge),
-            u8::from(
-                self.frequency
-                    .borrow()
-                    .as_ref()
-                    .is_ok_and(|f| f.available())
-            ),
+            u8::from(self.power()),
             u8::from(
                 writable(&self.path(LED, "brightness"))
                     && number(&self.path(LED, "max_brightness")) == Some(2)

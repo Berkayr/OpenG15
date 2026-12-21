@@ -762,3 +762,9 @@ msgstr "Один раз зарядить до 100 %"
 
 msgid "Your limit returns when you unplug the charger."
 msgstr "Ваш лимит вернётся, когда вы отключите зарядное устройство."
+
+msgid "Silent on battery"
+msgstr "Тихий от батареи"
+
+msgid "Your preset returns when you plug in the charger."
+msgstr "Ваш режим вернётся, когда вы подключите зарядное устройство."

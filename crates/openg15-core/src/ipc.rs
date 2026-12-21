@@ -39,6 +39,8 @@
 //! - `charge start=N stop=N` or `charge mode=standard`; `power preset=silent|balanced|max`.
 //! - `charge-once on|off` charges to 100% and returns to the current limit at the next unplug
 //!   (Linux only); `info` reports it as `chargeonce=0|1` while there is a limit to return to.
+//! - `power-unplug on|off` runs the silent preset on battery and the chosen one on AC (Linux only);
+//!   `info` reports it as `powerunplug=0|1` and the preset running now as `preset`.
 //! - `kbd level=0|1|2`; `kbd-timeout ac=V batt=V`; `fnlock on|off`; `gmode on|off`.
 //! - `kbd-unplug on|off` turns the keyboard light off on battery and back on with AC (Linux only);
 //!   `info` reports it as `kbdunplug=0|1` where the light can be controlled.

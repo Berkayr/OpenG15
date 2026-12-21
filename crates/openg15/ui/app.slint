@@ -701,6 +701,8 @@ export component AppWindow inherits Window {
     in property <bool> charge-once;
     in property <bool> bios-password-set;
     in property <bool> cap-power;
+    in property <bool> cap-power-unplug;
+    in property <bool> power-unplug;
     in property <bool> power-managed-by-thermald;
     in property <bool> power-managed-by-firmware;
     in property <bool> cap-kbd;
@@ -1389,6 +1391,7 @@ export component AppWindow inherits Window {
                     }
                     if root.windows-platform: Text { text: @tr("Silent caps the CPU at 3000 MHz. Balanced restores the original caps. Max removes the caps."); color: Theme.muted; wrap: word-wrap; }
                     if !root.windows-platform: Text { text: @tr("Silent caps each CPU at 3000 MHz. Balanced restores the original caps. Max uses each CPU's maximum frequency."); color: Theme.muted; wrap: word-wrap; }
+                    if root.cap-power-unplug: Option { title: @tr("Silent on battery"); detail: @tr("Your preset returns when you plug in the charger."); on: root.power-unplug; toggled => { root.feature-command(root.power-unplug ? "power-unplug off" : "power-unplug on"); } }
                 }
                 if root.service-ok && !root.windows-platform && root.cap-dboost: Card {
                     vertical-stretch: 0;

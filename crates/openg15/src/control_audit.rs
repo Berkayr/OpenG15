@@ -419,6 +419,12 @@ fn expected(
             )
         }
         "Dynamic Boost on AC" => format!("dboost {}", if u.get_dboost_on() { "off" } else { "on" }),
+        "Silent on battery" => {
+            format!(
+                "power-unplug {}",
+                if u.get_power_unplug() { "off" } else { "on" }
+            )
+        }
         "Charge to 100% once" => {
             format!(
                 "charge-once {}",
@@ -649,6 +655,7 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
             "Silent",
             "Balanced",
             "Max",
+            "Silent on battery",
             "Dynamic Boost on AC",
             if view == View::GMode {
                 "Turn off G-Mode"

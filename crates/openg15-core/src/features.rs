@@ -9,6 +9,7 @@ pub enum Command {
     Standard,
     ChargeOnce(bool),
     Power(u8),
+    PowerUnplug(bool),
     Keyboard(u8),
     KeyboardUnplug(bool),
     Timeout(String, String),
@@ -53,6 +54,7 @@ impl Command {
                 .position(|p| preset.strip_prefix("preset=") == Some(*p))
                 .map(|i| Self::Power(i as u8))
                 .ok_or_else(invalid),
+            ["power-unplug", value] => Ok(Self::PowerUnplug(boolean(value)?)),
             ["kbd", level] => match number(level, "level=")? {
                 n @ 0..=2 => Ok(Self::Keyboard(n)),
                 _ => Err(invalid()),
@@ -93,6 +95,7 @@ impl Command {
             Self::Charge(..) | Self::Standard => "charge",
             Self::ChargeOnce(_) => "charge-once",
             Self::Power(_) => "power",
+            Self::PowerUnplug(_) => "power-unplug",
             Self::Keyboard(_) => "kbd",
             Self::KeyboardUnplug(_) => "kbd-unplug",
             Self::Timeout(..) => "kbd-timeout",
@@ -112,6 +115,7 @@ impl fmt::Display for Command {
             Self::Standard => write!(f, "charge mode=standard"),
             Self::ChargeOnce(b) => write!(f, "charge-once {}", on(*b)),
             Self::Power(n) => write!(f, "power preset={}", PRESETS[*n as usize]),
+            Self::PowerUnplug(b) => write!(f, "power-unplug {}", on(*b)),
             Self::Keyboard(n) => write!(f, "kbd level={n}"),
             Self::KeyboardUnplug(b) => write!(f, "kbd-unplug {}", on(*b)),
             Self::Timeout(a, b) => write!(f, "kbd-timeout ac={a} batt={b}"),
@@ -277,6 +281,8 @@ mod tests {
             "gmode off",
             "charge-once on",
             "charge-once off",
+            "power-unplug on",
+            "power-unplug off",
             "kbd-unplug on",
             "kbd-unplug off",
             "dboost on",
@@ -296,6 +302,7 @@ mod tests {
             "fnlock 1",
             "gmode on off",
             "charge-once",
+            "power-unplug silent",
             "kbd-unplug 0",
             "dboost on extra",
             "dboost other.service",
