@@ -28,7 +28,8 @@ the next time you open it. Closing the window can leave the old UI running.
 
 <!-- x-release-please-start-version -->
 ```sh
-dir=openg15-v0.1.0-linux-x86_64   # the version you downloaded
+version=0.1.0   # the version you downloaded
+dir=openg15-v$version-linux-x86_64
 tar xzf "$dir.tar.gz" && cd "$dir" && sudo ./install.sh
 ```
 <!-- x-release-please-end -->
