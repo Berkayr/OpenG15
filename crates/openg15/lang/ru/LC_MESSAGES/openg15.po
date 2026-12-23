@@ -774,3 +774,6 @@ msgstr "Уведомлять о смене режима"
 
 msgid "Shows the new mode after the G key or Smart changes it."
 msgstr "Показывает новый режим, когда его меняет клавиша G или умный режим."
+
+msgid "Recorded peak · CPU {0} · GPU {1}"
+msgstr "Максимальная зарегистрированная температура · ЦП {0} · ГП {1}"

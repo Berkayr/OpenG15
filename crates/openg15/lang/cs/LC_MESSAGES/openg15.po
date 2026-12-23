@@ -774,3 +774,6 @@ msgstr "Upozornit na změnu režimu"
 
 msgid "Shows the new mode after the G key or Smart changes it."
 msgstr "Zobrazí nový režim, když ho změní klávesa G nebo chytrý režim."
+
+msgid "Recorded peak · CPU {0} · GPU {1}"
+msgstr "Nejvyšší zaznamenaná teplota · CPU {0} · GPU {1}"

@@ -774,3 +774,6 @@ msgstr "Melden wanneer de modus verandert"
 
 msgid "Shows the new mode after the G key or Smart changes it."
 msgstr "Toont de nieuwe modus wanneer de G-toets of Slim die wijzigt."
+
+msgid "Recorded peak · CPU {0} · GPU {1}"
+msgstr "Hoogste gemeten temperatuur · CPU {0} · GPU {1}"

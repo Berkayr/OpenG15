@@ -86,6 +86,17 @@ fn show(ui: &AppWindow, reply: &HistoryReply) {
     ui.set_history_gpu_band(gpu_band.into());
     ui.set_history_gpu_line(gpu_line.into());
     ui.set_history_status(if reply.points.is_empty() { 1 } else { 2 });
+    let peak = |temperature: fn(&HistoryPoint) -> Option<[u16; 3]>| {
+        reply
+            .points
+            .iter()
+            .filter_map(temperature)
+            .map(|band| band[2])
+            .max()
+            .map_or("–".into(), |value| format!("{value} °C").into())
+    };
+    ui.set_history_cpu_peak(peak(|p| p.cpu));
+    ui.set_history_gpu_peak(peak(|p| p.gpu));
     ui.set_history_power(reply.watts10.map_or("–".into(), |w| {
         format!("{:.1}", f32::from(w) / 10.0).into()
     }));
@@ -131,6 +142,39 @@ pub fn demo(range: HistoryRange) -> HistoryReply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_peaks_use_recorded_maxima_and_clear_missing_readings() {
+        let (ui, _, _) = crate::tests::demo_window();
+        let mut reply = HistoryReply {
+            points: vec![
+                HistoryPoint {
+                    cpu: Some([30, 50, 92]),
+                    gpu: Some([30, 40, 65]),
+                    ..Default::default()
+                },
+                HistoryPoint {
+                    index: 2,
+                    cpu: Some([45, 65, 80]),
+                    asleep_percent: 100,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        show(&ui, &reply);
+        assert_eq!(ui.get_history_cpu_peak(), "92 °C");
+        assert_eq!(ui.get_history_gpu_peak(), "65 °C");
+
+        reply.points.remove(0);
+        show(&ui, &reply);
+        assert_eq!(ui.get_history_cpu_peak(), "80 °C");
+        assert_eq!(ui.get_history_gpu_peak(), "–");
+
+        show(&ui, &HistoryReply::default());
+        assert_eq!(ui.get_history_cpu_peak(), "–");
+        assert_eq!(ui.get_history_gpu_peak(), "–");
+    }
     #[cfg(not(windows))]
     #[test]
     fn polls_only_visible_health_and_refreshes_on_range_or_minute() {

@@ -201,9 +201,44 @@ fn local_time(seconds: u64) -> Option<String> {
     ))
 }
 
-pub fn history(socket: &Path, range: ipc::HistoryRange) -> io::Result<()> {
+fn history_csv(reply: &ipc::HistoryReply) -> String {
+    let mut out = String::from(
+        "bucket_start_unix_s,bucket_duration_s,cpu_min_c,cpu_avg_c,cpu_max_c,gpu_min_c,gpu_avg_c,gpu_max_c,gpu_asleep_percent,cpu_w,fan_rpm\n",
+    );
+    let start = reply.end.saturating_sub(reply.range.seconds());
+    let duration = reply.range.bucket_seconds();
+    let temperatures = |band: Option<[u16; 3]>| {
+        band.map_or_else(
+            || ",,".into(),
+            |[min, avg, max]| format!("{min},{avg},{max}"),
+        )
+    };
+    for p in &reply.points {
+        let watts = p
+            .watts10
+            .map_or_else(String::new, |w| format!("{:.1}", f32::from(w) / 10.0));
+        let rpm = p.rpm.map_or_else(String::new, |rpm| rpm.to_string());
+        let _ = writeln!(
+            out,
+            "{},{duration},{},{},{},{watts},{rpm}",
+            start + u64::from(p.index) * duration,
+            temperatures(p.cpu),
+            temperatures(p.gpu),
+            p.asleep_percent,
+        );
+    }
+    out
+}
+
+pub fn history(socket: &Path, range: ipc::HistoryRange, csv: bool) -> io::Result<()> {
     let line = ipc::request_line(socket, Request::History(range))?;
     let reply = ipc::HistoryReply::parse(&line).map_err(io::Error::other)?;
+    if reply.range != range {
+        return Err(io::Error::other("unexpected history range"));
+    }
+    if csv {
+        return write_stdout(&history_csv(&reply));
+    }
     let mut out = String::new();
     let _ = writeln!(
         out,

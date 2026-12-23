@@ -1,7 +1,7 @@
 //! OpenG15 service.
 //!
 //! - `openg15d status`: one read-only snapshot.
-//! - `openg15d history 24h|7d|30d`: read-only local history table.
+//! - `openg15d history 24h|7d|30d [--csv]`: read-only local history.
 //! - `openg15d gmode toggle`: toggle G-Mode through the running service.
 //! - `openg15d run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict]
 //!   [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]`: the fan controller loop. With `--dry-run`
@@ -1098,6 +1098,7 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
         return cli::history(
             Path::new(&value("--socket").unwrap_or_else(|| ipc::SOCKET.into())),
             range,
+            flag("--csv"),
         );
     }
     if args.first().is_some_and(|arg| arg == "gmode") {
@@ -1205,7 +1206,7 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
         }
         _ => {
             eprintln!(
-                "usage: openg15d status | get [--socket PATH] | history 24h|7d|30d [--socket PATH] | gmode toggle [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
+                "usage: openg15d status | get [--socket PATH] | history 24h|7d|30d [--csv] [--socket PATH] | gmode toggle [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
             );
             std::process::exit(2);
         }

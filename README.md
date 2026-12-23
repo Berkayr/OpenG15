@@ -125,10 +125,11 @@ rate on AC for the internal display at its current resolution. On Linux, this re
 Keep the UI running (the tray is sufficient). A manual display-mode change pauses automation
 until you toggle the option off and on.
 
-**History.** Health shows 24-hour, 7-day and 30-day temperature ranges and average CPU package
-power and fan speed. The service records one sample per minute in a local ring of up to
-1,036,800 bytes (about 1 MB). Missing readings and sleeping GPUs form gaps. The cooling trend
-compares the first 14 days of retained history with up to 14 recent, non-overlapping days,
+**History.** Health shows 24-hour, 7-day and 30-day temperature ranges, the highest recorded
+CPU and GPU temperatures, and average CPU package power and fan speed. The peak is the highest
+available one-minute sample in the selected range. The service records one sample per minute in
+a local ring of up to 1,036,800 bytes (about 1 MB). Missing readings and sleeping GPUs form gaps.
+The cooling trend compares the first 14 days of retained history with up to 14 recent, non-overlapping days,
 using comparable AC loads in the same fan mode. Each window needs at least 60 loaded minutes
 (≥35 W in runs of at least three samples) and 15 idle minutes (≤15 W). It estimates the change
 in temperature above idle at 35 W and flags a rise of at least 5 °C. Workload, airflow and
@@ -205,6 +206,7 @@ openg15d status                       # hardware detection and current sensors
 openg15d get                          # status and available GPU details from the service
 openg15d gmode toggle                 # toggle G-Mode and print its new state
 openg15d history 24h                  # history in local date/time (24h, 7d, 30d)
+openg15d history 7d --csv > history.csv # export the selected history range
 sudo openg15d keys --seconds 20       # Linux: Dell/Alienware hotkeys and KEY_PERFORMANCE, read-only
 openg15 --demo                        # UI with simulated readings
 openg15 --hidden                      # start in the tray
@@ -224,6 +226,12 @@ openg15d run --dry-run --seconds 60 --socket "$demo_dir/service.sock" --state "$
 The controller also accepts `--mode N` (0–4 built-in modes, 5–12 existing custom modes),
 `--steady` and `--predict`. Windows foreground dry runs omit IPC and hardware writes.
 The UI, `get`, `history` and `gmode toggle` accept `--socket PATH` to connect to an alternate local service.
+History CSV output uses the same aggregated buckets as the Health chart (6, 42 or 180 minutes
+for 24h, 7d or 30d). Columns include the bucket start as Unix seconds (UTC), duration,
+CPU and GPU min/average/max temperatures, GPU sleep percentage as reported by the service,
+average CPU watts and fan RPM. Missing readings are empty cells, empty time buckets are omitted,
+and a range with no history returns only the header. The read-only command writes to standard
+output. GPU sleep reporting requires a supported Linux GPU.
 `openg15 --display-modes` reports internal-display modes on Windows and KDE Plasma.
 `openg15 --restore-display` restores an owned mode in the same user's desktop session.
 Windows also provides the administrator-only `openg15d restore-power` command used by the

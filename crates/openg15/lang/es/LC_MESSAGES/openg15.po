@@ -777,3 +777,6 @@ msgstr "Avisar cuando cambie el modo"
 
 msgid "Shows the new mode after the G key or Smart changes it."
 msgstr "Muestra el nuevo modo cuando lo cambia la tecla G o Inteligente."
+
+msgid "Recorded peak · CPU {0} · GPU {1}"
+msgstr "Temperatura máxima registrada · CPU {0} · GPU {1}"

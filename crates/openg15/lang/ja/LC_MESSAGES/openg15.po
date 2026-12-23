@@ -774,3 +774,6 @@ msgstr "モードが変わったら通知する"
 
 msgid "Shows the new mode after the G key or Smart changes it."
 msgstr "G キーまたはスマートがモードを変更したときに、新しいモードを表示します。"
+
+msgid "Recorded peak · CPU {0} · GPU {1}"
+msgstr "記録された最高温度 · CPU {0} · GPU {1}"

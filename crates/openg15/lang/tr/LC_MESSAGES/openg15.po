@@ -777,3 +777,6 @@ msgstr "Mod değişince bildir"
 
 msgid "Shows the new mode after the G key or Smart changes it."
 msgstr "G tuşu ya da Akıllı modu değiştirince yeni modu gösterir."
+
+msgid "Recorded peak · CPU {0} · GPU {1}"
+msgstr "Kaydedilen en yüksek sıcaklık · CPU {0} · GPU {1}"
