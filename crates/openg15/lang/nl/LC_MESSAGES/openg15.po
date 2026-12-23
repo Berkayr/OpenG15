@@ -786,3 +786,27 @@ msgstr "{0} omhoog verplaatsen"
 
 msgid "Move {0} down"
 msgstr "{0} omlaag verplaatsen"
+
+msgid "Previous point"
+msgstr "Vorig punt"
+
+msgid "Next point"
+msgstr "Volgend punt"
+
+msgid "Temperature {0} °C"
+msgstr "Temperatuur {0} °C"
+
+msgid "Decrease temperature"
+msgstr "Temperatuur verlagen"
+
+msgid "Increase temperature"
+msgstr "Temperatuur verhogen"
+
+msgid "Fan power {0}%"
+msgstr "Ventilatorvermogen {0}%"
+
+msgid "Decrease fan power"
+msgstr "Ventilatorvermogen verlagen"
+
+msgid "Increase fan power"
+msgstr "Ventilatorvermogen verhogen"

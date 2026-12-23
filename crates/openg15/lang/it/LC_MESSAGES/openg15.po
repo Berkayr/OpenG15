@@ -786,3 +786,27 @@ msgstr "Sposta {0} in alto"
 
 msgid "Move {0} down"
 msgstr "Sposta {0} in basso"
+
+msgid "Previous point"
+msgstr "Punto precedente"
+
+msgid "Next point"
+msgstr "Punto successivo"
+
+msgid "Temperature {0} °C"
+msgstr "Temperatura {0} °C"
+
+msgid "Decrease temperature"
+msgstr "Riduci temperatura"
+
+msgid "Increase temperature"
+msgstr "Aumenta temperatura"
+
+msgid "Fan power {0}%"
+msgstr "Potenza della ventola {0}%"
+
+msgid "Decrease fan power"
+msgstr "Riduci potenza della ventola"
+
+msgid "Increase fan power"
+msgstr "Aumenta potenza della ventola"

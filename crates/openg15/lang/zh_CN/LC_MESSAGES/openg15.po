@@ -786,3 +786,27 @@ msgstr "上移 {0}"
 
 msgid "Move {0} down"
 msgstr "下移 {0}"
+
+msgid "Previous point"
+msgstr "上一个点"
+
+msgid "Next point"
+msgstr "下一个点"
+
+msgid "Temperature {0} °C"
+msgstr "温度 {0} °C"
+
+msgid "Decrease temperature"
+msgstr "降低温度"
+
+msgid "Increase temperature"
+msgstr "提高温度"
+
+msgid "Fan power {0}%"
+msgstr "风扇功率 {0}%"
+
+msgid "Decrease fan power"
+msgstr "降低风扇功率"
+
+msgid "Increase fan power"
+msgstr "提高风扇功率"

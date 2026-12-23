@@ -789,3 +789,27 @@ msgstr "{0} yukarı taşı"
 
 msgid "Move {0} down"
 msgstr "{0} aşağı taşı"
+
+msgid "Previous point"
+msgstr "Önceki nokta"
+
+msgid "Next point"
+msgstr "Sonraki nokta"
+
+msgid "Temperature {0} °C"
+msgstr "Sıcaklık {0} °C"
+
+msgid "Decrease temperature"
+msgstr "Sıcaklığı azalt"
+
+msgid "Increase temperature"
+msgstr "Sıcaklığı artır"
+
+msgid "Fan power {0}%"
+msgstr "Fan gücü %{0}"
+
+msgid "Decrease fan power"
+msgstr "Fan gücünü azalt"
+
+msgid "Increase fan power"
+msgstr "Fan gücünü artır"

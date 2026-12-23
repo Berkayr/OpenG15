@@ -1264,6 +1264,55 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+                    if root.edit-selected >= 0 && root.edit-selected < root.edit-points.length: point-controls := VerticalLayout {
+                        spacing: 8px;
+                        property <EditPoint> selected: root.edit-points[root.edit-selected];
+                        // Sentinel neighbors define the same outer limits as the drag handler.
+                        property <EditPoint> previous: root.edit-selected > 0 ? root.edit-points[root.edit-selected - 1] : { temp: 29, boost: 0 };
+                        property <EditPoint> next: root.edit-selected + 1 < root.edit-points.length ? root.edit-points[root.edit-selected + 1] : { temp: 101, boost: 100 };
+                        HorizontalLayout {
+                            Button {
+                                text: "←"; width: 40px; accessible-label: @tr("Previous point");
+                                enabled: root.edit-selected > 0;
+                                clicked => { self.focus(); root.drag-point(point-controls.previous.temp, point-controls.previous.boost, true); }
+                            }
+                            Text { text: @tr("Curve point {0}", root.edit-selected + 1); color: Theme.text; font-weight: 600; vertical-alignment: center; horizontal-alignment: center; accessible-role: text; accessible-label: self.text; }
+                            Button {
+                                text: "→"; width: 40px; accessible-label: @tr("Next point");
+                                enabled: root.edit-selected + 1 < root.edit-points.length;
+                                clicked => { self.focus(); root.drag-point(point-controls.next.temp, point-controls.next.boost, true); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 16px;
+                            HorizontalLayout {
+                                Text { text: @tr("Temperature {0} °C", point-controls.selected.temp); color: Theme.text; vertical-alignment: center; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                                Button {
+                                    text: "−"; width: 40px; accessible-label: @tr("Decrease temperature");
+                                    enabled: point-controls.selected.temp > point-controls.previous.temp + 1;
+                                    clicked => { self.focus(); root.drag-point(point-controls.selected.temp - 1, point-controls.selected.boost, false); }
+                                }
+                                Button {
+                                    text: "+"; width: 40px; accessible-label: @tr("Increase temperature");
+                                    enabled: point-controls.selected.temp < point-controls.next.temp - 1;
+                                    clicked => { self.focus(); root.drag-point(point-controls.selected.temp + 1, point-controls.selected.boost, false); }
+                                }
+                            }
+                            HorizontalLayout {
+                                Text { text: @tr("Fan power {0}%", point-controls.selected.boost); color: Theme.text; vertical-alignment: center; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                                Button {
+                                    text: "−"; width: 40px; accessible-label: @tr("Decrease fan power");
+                                    enabled: point-controls.selected.boost > point-controls.previous.boost;
+                                    clicked => { self.focus(); root.drag-point(point-controls.selected.temp, point-controls.selected.boost - 1, false); }
+                                }
+                                Button {
+                                    text: "+"; width: 40px; accessible-label: @tr("Increase fan power");
+                                    enabled: point-controls.selected.boost < point-controls.next.boost;
+                                    clicked => { self.focus(); root.drag-point(point-controls.selected.temp, point-controls.selected.boost + 1, false); }
+                                }
+                            }
+                        }
+                    }
                     HorizontalLayout {
                         Button { text: @tr("Add point"); enabled: root.edit-can-add; clicked => { root.add-point(); } }
                         Button { text: @tr("Remove point"); enabled: root.edit-can-remove; clicked => { root.remove-point(); } }

@@ -789,3 +789,27 @@ msgstr "{0} nach oben verschieben"
 
 msgid "Move {0} down"
 msgstr "{0} nach unten verschieben"
+
+msgid "Previous point"
+msgstr "Vorheriger Punkt"
+
+msgid "Next point"
+msgstr "Nächster Punkt"
+
+msgid "Temperature {0} °C"
+msgstr "Temperatur {0} °C"
+
+msgid "Decrease temperature"
+msgstr "Temperatur senken"
+
+msgid "Increase temperature"
+msgstr "Temperatur erhöhen"
+
+msgid "Fan power {0}%"
+msgstr "Lüfterleistung {0}%"
+
+msgid "Decrease fan power"
+msgstr "Lüfterleistung senken"
+
+msgid "Increase fan power"
+msgstr "Lüfterleistung erhöhen"

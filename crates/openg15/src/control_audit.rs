@@ -134,6 +134,8 @@ impl Fixture {
             if view == View::NewMode {
                 ui.set_edit_name("Audit new".into());
             }
+            let point = ui.get_edit_points().row_data(1).unwrap();
+            ui.invoke_drag_point(point.temp, point.boost, true);
         }
         if view == View::Rule {
             ui.invoke_open_rule();
@@ -503,8 +505,9 @@ fn check_action(
     {
         ui.invoke_theme_changed(if key.label == "System" { 1 } else { 0 });
     }
-    if key.label == "Curve point 1" {
-        let point = ui.get_edit_points().row_data(1).unwrap();
+    if key.label == format!("Curve point {}", ui.get_edit_selected() + 1) {
+        let index = usize::from(ui.get_edit_selected() == 0);
+        let point = ui.get_edit_points().row_data(index).unwrap();
         ui.invoke_drag_point(point.temp, point.boost, true);
     }
     slint::platform::update_timers_and_animations();
@@ -622,6 +625,12 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
         ],
         View::NewMode | View::EditMode => &[
             "Mode name",
+            "Previous point",
+            "Next point",
+            "Decrease temperature",
+            "Increase temperature",
+            "Decrease fan power",
+            "Increase fan power",
             "Add point",
             "Remove point",
             "Save",
@@ -1139,8 +1148,94 @@ fn every_control_has_an_effect() {
     if fixture.ui.get_edit_points().row_data(1).unwrap() == before {
         failures.push("EditMode: dragging curve point 2 did not change its position".into());
     }
+    let fixture = Fixture::new(&connection, View::EditMode);
+    let ui = &fixture.ui;
+    let button = |label: &str| Control {
+        role: Role::Button,
+        label: label.into(),
+    };
+    let click = |label| {
+        find(ui, &button(label)).invoke_accessible_default_action();
+        slint::platform::update_timers_and_animations();
+    };
+    let points = || ui.get_edit_points().iter().collect::<Vec<_>>();
+    let original = points();
+    click("Previous point");
+    assert_eq!(ui.get_edit_selected(), 0);
+    assert!(
+        !controls(ui)
+            .iter()
+            .any(|(key, _)| key == &button("Previous point"))
+    );
+    click("Next point");
+    assert_eq!(ui.get_edit_selected(), 1);
+    click("Increase temperature");
+    click("Increase fan power");
+    assert_eq!(
+        points()[1],
+        EditPoint {
+            temp: 66,
+            boost: 21
+        }
+    );
+    click("Decrease temperature");
+    click("Decrease fan power");
+    assert_eq!(points(), original);
+    let keypress = |text: &str| {
+        ui.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.into() });
+        ui.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyReleased { text: text.into() });
+        slint::platform::update_timers_and_animations();
+    };
+    find(ui, &button("Decrease temperature"))
+        .mock_single_click(slint::platform::PointerEventButton::Left);
+    assert_eq!(points()[1].temp, 64);
+    keypress("\t");
+    keypress(" ");
+    keypress(" ");
+    assert_eq!(points()[1].temp, 66);
+    ui.invoke_drag_point(42, 1, false);
+    click("Decrease temperature");
+    click("Decrease fan power");
+    assert_eq!(points()[1], EditPoint { temp: 41, boost: 0 });
+    for label in ["Decrease temperature", "Decrease fan power"] {
+        assert!(!controls(ui).iter().any(|(key, _)| key == &button(label)));
+    }
+    ui.invoke_drag_point(88, 59, false);
+    click("Increase temperature");
+    click("Increase fan power");
+    assert_eq!(
+        points()[1],
+        EditPoint {
+            temp: 89,
+            boost: 60
+        }
+    );
+    for label in ["Increase temperature", "Increase fan power"] {
+        assert!(!controls(ui).iter().any(|(key, _)| key == &button(label)));
+    }
+    click("Next point");
+    assert_eq!(ui.get_edit_selected(), 2);
+    assert!(
+        !controls(ui)
+            .iter()
+            .any(|(key, _)| key == &button("Next point"))
+    );
+    assert_eq!(points()[0], original[0]);
+    assert_eq!(points()[2], original[2]);
+    assert_eq!(
+        fixture.state.borrow().data.modes[&7].points,
+        vec![(40, 0), (65, 20), (90, 60)]
+    );
+    click("Save");
+    assert_eq!(
+        fixture.state.borrow().data.modes[&7].points,
+        vec![(40, 0), (89, 60), (90, 60)]
+    );
+    assert!(!ui.get_editing());
     println!(
-        "Audited {count} accessible control actions across all pages, editors and menus, plus curve dragging"
+        "Audited {count} accessible control actions across all pages, editors and menus, plus curve dragging and precise editing"
     );
     assert!(
         failures.is_empty(),

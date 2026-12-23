@@ -786,3 +786,27 @@ msgstr "Přesunout {0} nahoru"
 
 msgid "Move {0} down"
 msgstr "Přesunout {0} dolů"
+
+msgid "Previous point"
+msgstr "Předchozí bod"
+
+msgid "Next point"
+msgstr "Další bod"
+
+msgid "Temperature {0} °C"
+msgstr "Teplota {0} °C"
+
+msgid "Decrease temperature"
+msgstr "Snížit teplotu"
+
+msgid "Increase temperature"
+msgstr "Zvýšit teplotu"
+
+msgid "Fan power {0}%"
+msgstr "Výkon ventilátoru {0}%"
+
+msgid "Decrease fan power"
+msgstr "Snížit výkon ventilátoru"
+
+msgid "Increase fan power"
+msgstr "Zvýšit výkon ventilátoru"

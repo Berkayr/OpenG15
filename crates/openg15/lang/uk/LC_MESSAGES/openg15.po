@@ -786,3 +786,27 @@ msgstr "Перемістити {0} вгору"
 
 msgid "Move {0} down"
 msgstr "Перемістити {0} вниз"
+
+msgid "Previous point"
+msgstr "Попередня точка"
+
+msgid "Next point"
+msgstr "Наступна точка"
+
+msgid "Temperature {0} °C"
+msgstr "Температура {0} °C"
+
+msgid "Decrease temperature"
+msgstr "Зменшити температуру"
+
+msgid "Increase temperature"
+msgstr "Збільшити температуру"
+
+msgid "Fan power {0}%"
+msgstr "Потужність вентилятора {0}%"
+
+msgid "Decrease fan power"
+msgstr "Зменшити потужність вентилятора"
+
+msgid "Increase fan power"
+msgstr "Збільшити потужність вентилятора"

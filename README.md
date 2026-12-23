@@ -106,6 +106,10 @@ Fans rise quickly and slow down gradually. Steady ignores small temperature drop
 holds speed under sustained CPU power and slows the descent (further on Linux when the NVIDIA
 GPU is awake). At 95 °C the controller requests full speed. It reapplies the active thermal
 settings if firmware resets them and restores firmware defaults on orderly service shutdown.
+In **Fans**, duplicate a built-in mode or edit a custom one. Select a curve point on the graph
+or use the previous/next arrows, then adjust its temperature in 1 °C steps and fan power in
+1 percentage-point steps with the −/+ buttons. The controls respect the neighboring points
+and are keyboard-accessible. Select **Save** to store the edited mode.
 
 **Power and firmware.** Windows CPU presets apply to both processor efficiency classes when
 supported. BIOS controls need the corresponding Dell attributes and unset Admin and System BIOS

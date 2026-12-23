@@ -786,3 +786,27 @@ msgstr "{0} 위로 이동"
 
 msgid "Move {0} down"
 msgstr "{0} 아래로 이동"
+
+msgid "Previous point"
+msgstr "이전 지점"
+
+msgid "Next point"
+msgstr "다음 지점"
+
+msgid "Temperature {0} °C"
+msgstr "온도 {0} °C"
+
+msgid "Decrease temperature"
+msgstr "온도 낮추기"
+
+msgid "Increase temperature"
+msgstr "온도 높이기"
+
+msgid "Fan power {0}%"
+msgstr "팬 출력 {0}%"
+
+msgid "Decrease fan power"
+msgstr "팬 출력 낮추기"
+
+msgid "Increase fan power"
+msgstr "팬 출력 높이기"
