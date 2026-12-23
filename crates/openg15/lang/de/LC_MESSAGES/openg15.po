@@ -813,3 +813,6 @@ msgstr "Lüfterleistung senken"
 
 msgid "Increase fan power"
 msgstr "Lüfterleistung erhöhen"
+
+msgid "Peak times are interval starts ({0} min, local time)."
+msgstr "Spitzenzeiten geben den Intervallbeginn an ({0} Min., Ortszeit)."

@@ -131,8 +131,10 @@ until you toggle the option off and on.
 
 **History.** Health shows 24-hour, 7-day and 30-day temperature ranges, the highest recorded
 CPU and GPU temperatures, and average CPU package power and fan speed. The peak is the highest
-available one-minute sample in the selected range. The service records one sample per minute in
-a local ring of up to 1,036,800 bytes (about 1 MB). Missing readings and sleeping GPUs form gaps.
+available one-minute sample in the selected range. Each peak also shows the local start time of its
+6-, 42- or 180-minute history interval (the most recent interval if peaks are tied). The service
+records one sample per minute in a local ring of up to 1,036,800 bytes (about 1 MB). Missing
+readings and sleeping GPUs form gaps.
 The cooling trend compares the first 14 days of retained history with up to 14 recent, non-overlapping days,
 using comparable AC loads in the same fan mode. Each window needs at least 60 loaded minutes
 (≥35 W in runs of at least three samples) and 15 idle minutes (≤15 W). It estimates the change

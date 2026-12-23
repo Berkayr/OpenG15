@@ -810,3 +810,6 @@ msgstr "팬 출력 낮추기"
 
 msgid "Increase fan power"
 msgstr "팬 출력 높이기"
+
+msgid "Peak times are interval starts ({0} min, local time)."
+msgstr "최고값 시간은 구간의 시작 시간입니다({0}분, 현지 시간)."

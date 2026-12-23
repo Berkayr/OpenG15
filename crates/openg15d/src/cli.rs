@@ -1,4 +1,5 @@
 use openg15_core::features::Command;
+use openg15_core::ipc::history::local_time;
 use openg15_core::ipc::{self, CustomModes, GpuReadings, GpuState, Live, Request, Settings};
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -152,53 +153,6 @@ fn write_stdout(text: &str) -> io::Result<()> {
         Err(e) if e.kind() == io::ErrorKind::BrokenPipe => Ok(()),
         result => result,
     }
-}
-
-#[cfg(target_os = "linux")]
-fn local_time(seconds: u64) -> Option<String> {
-    let seconds = libc::time_t::try_from(seconds).ok()?;
-    // SAFETY: localtime_r writes a tm to the supplied storage on success.
-    unsafe {
-        let mut time = std::mem::MaybeUninit::<libc::tm>::uninit();
-        if libc::localtime_r(&seconds, time.as_mut_ptr()).is_null() {
-            return None;
-        }
-        let time = time.assume_init();
-        Some(format!(
-            "{:04}-{:02}-{:02} {:02}:{:02}",
-            i64::from(time.tm_year) + 1900,
-            time.tm_mon + 1,
-            time.tm_mday,
-            time.tm_hour,
-            time.tm_min
-        ))
-    }
-}
-
-#[cfg(windows)]
-fn local_time(seconds: u64) -> Option<String> {
-    use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
-    use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTimeEx};
-
-    // FILETIME counts 100 ns intervals since 1601-01-01 UTC.
-    let ticks = seconds
-        .checked_add(11_644_473_600)?
-        .checked_mul(10_000_000)?;
-    let file_time = FILETIME {
-        dwLowDateTime: ticks as u32,
-        dwHighDateTime: (ticks >> 32) as u32,
-    };
-    let mut utc = SYSTEMTIME::default();
-    let mut local = SYSTEMTIME::default();
-    // SAFETY: all pointers refer to initialized structures; None selects the local time zone.
-    unsafe {
-        FileTimeToSystemTime(&file_time, &mut utc).ok()?;
-        SystemTimeToTzSpecificLocalTimeEx(None, &utc, &mut local).ok()?;
-    }
-    Some(format!(
-        "{:04}-{:02}-{:02} {:02}:{:02}",
-        local.wYear, local.wMonth, local.wDay, local.wHour, local.wMinute
-    ))
 }
 
 fn history_csv(reply: &ipc::HistoryReply) -> String {

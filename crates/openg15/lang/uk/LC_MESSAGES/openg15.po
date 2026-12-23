@@ -810,3 +810,6 @@ msgstr "Зменшити потужність вентилятора"
 
 msgid "Increase fan power"
 msgstr "Збільшити потужність вентилятора"
+
+msgid "Peak times are interval starts ({0} min, local time)."
+msgstr "Час піку вказує на початок інтервалу ({0} хв, місцевий час)."

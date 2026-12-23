@@ -1,8 +1,11 @@
 use crate::{AppWindow, State, ask_line};
-use openg15_core::ipc::{HistoryPoint, HistoryRange, HistoryReply, Request, history::BUCKETS};
+use openg15_core::ipc::{
+    HistoryPoint, HistoryRange, HistoryReply, Request,
+    history::{BUCKETS, local_time},
+};
 use slint::ComponentHandle;
 use std::fmt::Write;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const REFRESH: Duration = Duration::from_secs(60);
 const WIDTH: f32 = 960.0;
@@ -86,14 +89,27 @@ fn show(ui: &AppWindow, reply: &HistoryReply) {
     ui.set_history_gpu_band(gpu_band.into());
     ui.set_history_gpu_line(gpu_line.into());
     ui.set_history_status(if reply.points.is_empty() { 1 } else { 2 });
+    ui.set_history_bucket_minutes((reply.range.bucket_seconds() / 60) as i32);
     let peak = |temperature: fn(&HistoryPoint) -> Option<[u16; 3]>| {
-        reply
+        let point = reply
             .points
             .iter()
-            .filter_map(temperature)
-            .map(|band| band[2])
-            .max()
-            .map_or("–".into(), |value| format!("{value} °C").into())
+            .filter_map(|p| temperature(p).map(|band| (p.index, band[2])))
+            .max_by_key(|(_, max)| *max);
+        point.map_or("–".into(), |(index, value)| {
+            let mut label = format!("{value} °C");
+            let time = reply
+                .end
+                .checked_sub(reply.range.seconds())
+                .and_then(|start| {
+                    start.checked_add(u64::from(index) * reply.range.bucket_seconds())
+                })
+                .and_then(local_time);
+            if let Some(time) = time {
+                write!(label, " ({time})").unwrap();
+            }
+            label.into()
+        })
     };
     ui.set_history_cpu_peak(peak(|p| p.cpu));
     ui.set_history_gpu_peak(peak(|p| p.gpu));
@@ -131,7 +147,10 @@ pub fn demo(range: HistoryRange) -> HistoryReply {
         .collect();
     HistoryReply {
         range,
-        end: 2_000_000_000,
+        end: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs(),
         cooling: Some(7),
         watts10: Some(400),
         rpm: Some(2950),
@@ -147,6 +166,7 @@ mod tests {
     fn history_peaks_use_recorded_maxima_and_clear_missing_readings() {
         let (ui, _, _) = crate::tests::demo_window();
         let mut reply = HistoryReply {
+            end: 1_797_769_800,
             points: vec![
                 HistoryPoint {
                     cpu: Some([30, 50, 92]),
@@ -159,17 +179,59 @@ mod tests {
                     asleep_percent: 100,
                     ..Default::default()
                 },
+                HistoryPoint {
+                    index: 7,
+                    gpu: Some([35, 55, 75]),
+                    ..Default::default()
+                },
             ],
             ..Default::default()
         };
         show(&ui, &reply);
-        assert_eq!(ui.get_history_cpu_peak(), "92 °C");
-        assert_eq!(ui.get_history_gpu_peak(), "65 °C");
+        let start = reply.end - reply.range.seconds();
+        let time = local_time(start).unwrap();
+        assert_eq!(
+            ui.get_history_cpu_peak().as_str(),
+            format!("92 °C ({time})")
+        );
+        let time = local_time(start + 7 * reply.range.bucket_seconds()).unwrap();
+        assert_eq!(
+            ui.get_history_gpu_peak().as_str(),
+            format!("75 °C ({time})")
+        );
+        assert_eq!(ui.get_history_bucket_minutes(), 6);
 
         reply.points.remove(0);
+        reply.points.pop();
+        show(&ui, &reply);
+        let time = local_time(start + 2 * reply.range.bucket_seconds()).unwrap();
+        assert_eq!(
+            ui.get_history_cpu_peak().as_str(),
+            format!("80 °C ({time})")
+        );
+        assert_eq!(ui.get_history_gpu_peak(), "–");
+
+        reply.points.push(HistoryPoint {
+            index: 239,
+            cpu: Some([30, 50, 80]),
+            ..Default::default()
+        });
+        for range in HistoryRange::ALL {
+            reply.range = range;
+            show(&ui, &reply);
+            let time = local_time(reply.end - range.bucket_seconds()).unwrap();
+            assert_eq!(
+                ui.get_history_cpu_peak().as_str(),
+                format!("80 °C ({time})")
+            );
+            assert_eq!(
+                ui.get_history_bucket_minutes(),
+                (range.bucket_seconds() / 60) as i32
+            );
+        }
+        reply.end = u64::MAX;
         show(&ui, &reply);
         assert_eq!(ui.get_history_cpu_peak(), "80 °C");
-        assert_eq!(ui.get_history_gpu_peak(), "–");
 
         show(&ui, &HistoryReply::default());
         assert_eq!(ui.get_history_cpu_peak(), "–");

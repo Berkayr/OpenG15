@@ -692,6 +692,7 @@ export component AppWindow inherits Window {
     in property <string> history-gpu-band;
     in property <string> history-cpu-line;
     in property <string> history-gpu-line;
+    in property <int> history-bucket-minutes;
     in property <string> history-cpu-peak: "–";
     in property <string> history-gpu-peak: "–";
     in property <string> history-power: "–";
@@ -1503,6 +1504,7 @@ export component AppWindow inherits Window {
                             Text { text: @tr("Average and min–max"); color: Theme.muted; }
                         }
                         Text { text: @tr("Recorded peak · CPU {0} · GPU {1}", root.history-cpu-peak, root.history-gpu-peak); color: Theme.text; font-weight: 600; wrap: word-wrap; accessible-role: text; accessible-label: self.text; }
+                        Text { text: @tr("Peak times are interval starts ({0} min, local time).", root.history-bucket-minutes); color: Theme.muted; wrap: word-wrap; }
                         Text { text: @tr("Range average · CPU {0} W · Fan {1} rpm", root.history-power, root.history-rpm); color: Theme.muted; wrap: word-wrap; }
                     }
                     if root.history-status != 0: Text {

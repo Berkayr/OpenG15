@@ -813,3 +813,6 @@ msgstr "Fan gücünü azalt"
 
 msgid "Increase fan power"
 msgstr "Fan gücünü artır"
+
+msgid "Peak times are interval starts ({0} min, local time)."
+msgstr "Zirve saatleri aralık başlangıcını gösterir ({0} dk, yerel saat)."

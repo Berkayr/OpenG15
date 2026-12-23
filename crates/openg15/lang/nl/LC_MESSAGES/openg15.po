@@ -810,3 +810,6 @@ msgstr "Ventilatorvermogen verlagen"
 
 msgid "Increase fan power"
 msgstr "Ventilatorvermogen verhogen"
+
+msgid "Peak times are interval starts ({0} min, local time)."
+msgstr "Piektijden geven het begin van het interval aan ({0} min, lokale tijd)."

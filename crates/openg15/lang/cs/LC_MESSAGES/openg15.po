@@ -810,3 +810,6 @@ msgstr "Snížit výkon ventilátoru"
 
 msgid "Increase fan power"
 msgstr "Zvýšit výkon ventilátoru"
+
+msgid "Peak times are interval starts ({0} min, local time)."
+msgstr "Časy špiček označují začátek intervalu ({0} min, místní čas)."

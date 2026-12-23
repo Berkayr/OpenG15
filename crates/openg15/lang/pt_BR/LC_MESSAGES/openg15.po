@@ -810,3 +810,6 @@ msgstr "Diminuir potência da ventoinha"
 
 msgid "Increase fan power"
 msgstr "Aumentar potência da ventoinha"
+
+msgid "Peak times are interval starts ({0} min, local time)."
+msgstr "Os horários dos picos indicam o início do intervalo ({0} min, hora local)."
