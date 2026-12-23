@@ -367,24 +367,27 @@ impl Shared {
         let Some(level) = features.keyboard() else {
             return Ok(());
         };
-        let before = self.keyboard_ac.replace(ac);
-        if before == Some(ac) || (before.is_none() && ac) {
-            return Ok(());
+        let before = self.keyboard_ac;
+        if before != Some(ac) {
+            if ac {
+                if before.is_some() {
+                    self.restore_keyboard()?;
+                }
+            } else {
+                // The Fn key may have changed the level since the last saved choice.
+                let choice = Command::Keyboard(level);
+                if !self.feature_choices.contains(&choice) {
+                    self.save_feature(choice)?;
+                }
+                if let Some(features) = &self.features {
+                    features
+                        .apply(&Command::Keyboard(0))
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+            self.keyboard_ac = Some(ac);
         }
-        if ac {
-            return self.restore_keyboard();
-        }
-        // The Fn key may have changed the level since the last saved choice.
-        let choice = Command::Keyboard(level);
-        if !self.feature_choices.contains(&choice) {
-            self.save_feature(choice)?;
-        }
-        match &self.features {
-            Some(features) => features
-                .apply(&Command::Keyboard(0))
-                .map_err(|e| e.to_string()),
-            None => Ok(()),
-        }
+        Ok(())
     }
 
     #[cfg(not(windows))]
@@ -393,11 +396,13 @@ impl Shared {
             return Err("feature unavailable".into());
         }
         if on != self.keyboard_unplug() {
+            if !on && self.keyboard_ac == Some(false) {
+                self.restore_keyboard()?;
+                self.keyboard_ac = None;
+            }
             self.save_feature(Command::KeyboardUnplug(on))?;
             if on {
                 self.follow_keyboard()?;
-            } else if self.keyboard_ac.take() == Some(false) {
-                self.restore_keyboard()?;
             }
         }
         Ok(ipc::reply(self.data.settings, &self.live))
@@ -458,12 +463,13 @@ impl Shared {
             return Err("feature unavailable".into());
         }
         if on != self.power_unplug() {
+            if !on {
+                self.silence_power(false)?;
+                self.power_ac = None;
+            }
             self.save_feature(Command::PowerUnplug(on))?;
             if on {
                 self.follow_battery_power()?;
-            } else {
-                self.power_ac = None;
-                self.silence_power(false)?;
             }
         }
         Ok(ipc::reply(self.data.settings, &self.live))
@@ -562,8 +568,18 @@ impl Shared {
                 return Err(e.to_string());
             }
             self.feature_choices = next;
-            if command.key() == "power" {
-                self.power_silenced = false; // A preset chosen on battery replaces the silent one.
+            // A manual choice on battery wins even if the periodic check has not seen the unplug.
+            match command {
+                Command::Power(_) => {
+                    self.power_silenced = false;
+                    if self.power_unplug() {
+                        self.power_ac = hardware.on_ac().or(self.power_ac);
+                    }
+                }
+                Command::Keyboard(_) if self.keyboard_unplug() => {
+                    self.keyboard_ac = hardware.on_ac().or(self.keyboard_ac);
+                }
+                _ => {}
             }
             return Ok(ipc::reply(self.data.settings, &self.live));
         }
@@ -1530,6 +1546,21 @@ mod tests {
         // Without a limit there is nothing to lift.
         assert!(!send(&mut shared, "info").unwrap().contains("chargeonce"));
         assert!(send(&mut shared, "charge-once on").is_err());
+        // Only a restorable custom limit below 100% can be lifted.
+        for (kind, start, stop) in [
+            ("Trickle Fast Standard [Adaptive] Custom", "75", "80"),
+            ("Custom", "40", "80"),
+            ("Custom", "95", "100"),
+        ] {
+            write("charge_types", kind);
+            write("charge_control_start_threshold", start);
+            write("charge_control_end_threshold", stop);
+            assert!(!send(&mut shared, "info").unwrap().contains("chargeonce"));
+            assert!(send(&mut shared, "charge-once on").is_err());
+            assert_eq!(mode(), kind);
+        }
+        write("charge_control_start_threshold", "75");
+        write("charge_control_end_threshold", "80");
         // The limit set in the BIOS counts even if it was never saved here.
         write("charge_types", "Trickle Fast Standard Adaptive [Custom]");
         assert!(send(&mut shared, "info").unwrap().contains("chargeonce=0"));
@@ -1633,6 +1664,11 @@ mod tests {
         // The level at unplug time comes back, and a change on battery is left alone until then.
         press_fn("1");
         plug(false);
+        // A temporary settings write failure must not consume the unplug transition.
+        std::fs::create_dir(state.with_extension("tmp")).unwrap();
+        assert!(shared.follow_keyboard().is_err());
+        assert_eq!(level(), "1");
+        std::fs::remove_dir(state.with_extension("tmp")).unwrap();
         shared.follow_keyboard().unwrap();
         assert_eq!(level(), "0");
         press_fn("2");
@@ -1641,6 +1677,15 @@ mod tests {
         plug(true);
         shared.follow_keyboard().unwrap();
         assert_eq!(level(), "1");
+        // A manual choice immediately after unplugging wins even before the next poll.
+        plug(false);
+        send(&mut shared, "kbd level=2").unwrap();
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "2");
+        plug(true);
+        shared.follow_keyboard().unwrap();
+        assert_eq!(level(), "2");
+        press_fn("1");
         // A restart on battery keeps the AC level.
         plug(false);
         shared.follow_keyboard().unwrap();
@@ -1744,6 +1789,14 @@ mod tests {
             (cap().as_str(), preset(&mut shared).as_str()),
             ("5200000", "2")
         );
+        // A manual choice immediately after unplugging wins even before the next poll.
+        plug(false);
+        send(&mut shared, "power preset=balanced").unwrap();
+        shared.follow_battery_power().unwrap();
+        assert_eq!(cap(), "4500000");
+        plug(true);
+        shared.follow_battery_power().unwrap();
+        send(&mut shared, "power preset=max").unwrap();
         // A restart on battery is silent again and still knows the preset for AC.
         plug(false);
         shared.follow_battery_power().unwrap();
@@ -1766,6 +1819,11 @@ mod tests {
         plug(false);
         shared.follow_battery_power().unwrap();
         assert_eq!(cap(), "3000000");
+        // A failed restore must leave the option enabled and allow a retry.
+        std::fs::write(cpu.join("scaling_max_freq"), "invalid").unwrap();
+        assert!(send(&mut shared, "power-unplug off").is_err());
+        assert!(shared.power_unplug());
+        std::fs::write(cpu.join("scaling_max_freq"), "3000000").unwrap();
         send(&mut shared, "power-unplug off").unwrap();
         assert_eq!(
             (cap().as_str(), preset(&mut shared).as_str()),

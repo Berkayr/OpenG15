@@ -127,10 +127,17 @@ impl Features {
         if self.standard_charge() {
             return Some(Command::Standard);
         }
-        Some(Command::Charge(
-            threshold("charge_control_start_threshold")?,
-            threshold("charge_control_end_threshold")?,
-        ))
+        let kind = read(&self.path(BAT, "charge_types"))?;
+        if kind != "Custom" && !kind.contains("[Custom]") {
+            return None;
+        }
+        let start = threshold("charge_control_start_threshold")?;
+        let stop = threshold("charge_control_end_threshold")?;
+        if stop == 100 {
+            return None;
+        }
+        // Only lift a limit that the service can parse and restore after a restart.
+        Command::parse(&format!("charge start={start} stop={stop}")).ok()
     }
 
     fn standard_charge(&self) -> bool {

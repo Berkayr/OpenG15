@@ -759,11 +759,21 @@ impl State {
                     ui.set_charge_start(a.into());
                     ui.set_charge_stop(b.into());
                     ui.set_standard_charge(false);
+                    ui.set_charge_once(false);
+                    ui.set_cap_charge_once(!ui.get_windows_platform() && b < 100);
                 }
                 Command::Standard => {
                     ui.set_standard_charge(true);
+                    ui.set_charge_once(false);
+                    ui.set_cap_charge_once(false);
                 }
-                Command::ChargeOnce(on) => ui.set_charge_once(on),
+                Command::ChargeOnce(on) => {
+                    if on && !ui.get_cap_charge_once() {
+                        ui.set_feature_error(true);
+                        return;
+                    }
+                    ui.set_charge_once(on);
+                }
                 Command::Power(n) => {
                     ui.set_power_preset(n.into());
                     ui.set_pl1(["55", "85", "115"][n as usize].into());
@@ -1237,7 +1247,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     let prefs = preferences::config_path()
                         .map(|path| Preferences::load(&path))
                         .unwrap_or_default();
-                    if !tray_app_notifies(Path::new("/proc"), std::process::id(), &prefs) {
+                    if shortcut_should_notify(Path::new("/proc"), std::process::id(), &prefs) {
                         send_notification(if on { "G-Mode on" } else { "G-Mode off" });
                     }
                 }
@@ -1549,27 +1559,31 @@ fn send_notification(text: &str) {
         .status();
 }
 
+#[cfg(target_os = "linux")]
+fn shortcut_should_notify(proc: &Path, own_pid: u32, prefs: &Preferences) -> bool {
+    prefs.notify_changes && !tray_app_running(proc, own_pid)
+}
+
 /// Whether the tray app is running, so `--toggle-gmode` does not notify twice.
 #[cfg(target_os = "linux")]
-fn tray_app_notifies(proc: &Path, own_pid: u32, prefs: &Preferences) -> bool {
+fn tray_app_running(proc: &Path, own_pid: u32) -> bool {
     use std::os::unix::fs::MetadataExt;
     let Ok(own) = std::fs::metadata(proc.join(own_pid.to_string())) else {
         return false;
     };
-    prefs.notify_changes
-        && std::fs::read_dir(proc).is_ok_and(|entries| {
-            entries.flatten().any(|entry| {
-                entry.file_name() != *own_pid.to_string()
-                    && std::fs::read_to_string(entry.path().join("comm"))
-                        .is_ok_and(|comm| comm.trim_end() == "openg15")
-                    && std::fs::read(entry.path().join("cmdline")).is_ok_and(|line| {
-                        !line
-                            .split(|&b| b == 0)
-                            .any(|arg| arg == b"--toggle-gmode" || arg == b"--demo")
-                    })
-                    && entry.metadata().is_ok_and(|m| m.uid() == own.uid())
-            })
+    std::fs::read_dir(proc).is_ok_and(|entries| {
+        entries.flatten().any(|entry| {
+            entry.file_name() != *own_pid.to_string()
+                && std::fs::read_to_string(entry.path().join("comm"))
+                    .is_ok_and(|comm| comm.trim_end() == "openg15")
+                && std::fs::read(entry.path().join("cmdline")).is_ok_and(|line| {
+                    !line
+                        .split(|&b| b == 0)
+                        .any(|arg| arg == b"--toggle-gmode" || arg == b"--demo")
+                })
+                && entry.metadata().is_ok_and(|m| m.uid() == own.uid())
         })
+    })
 }
 
 fn open_url(url: &str) {
@@ -2237,13 +2251,30 @@ mod tests {
         ui.invoke_feature_command("charge start=50 stop=60".into());
         assert_eq!((ui.get_charge_start(), ui.get_charge_stop()), (50, 60));
         assert_eq!(ui.get_charge_preset(), 0);
+        assert!(ui.get_cap_charge_once());
+        ui.invoke_feature_command("charge-once on".into());
+        assert!(ui.get_charge_once());
+        ui.invoke_feature_command("charge start=75 stop=80".into());
+        assert!(!ui.get_charge_once());
+        ui.invoke_feature_command("charge start=50 stop=60".into());
+        ui.invoke_feature_command("charge-once on".into());
         ui.set_charge_start(55);
         assert_eq!(ui.get_charge_preset(), -1);
         ui.invoke_feature_command("charge mode=standard".into());
         assert!(ui.get_standard_charge());
+        assert!(!ui.get_charge_once());
+        assert!(!ui.get_cap_charge_once());
         assert_eq!(ui.get_charge_preset(), 2);
         ui.set_charge_adjusted(true);
         assert_eq!(ui.get_charge_preset(), -1);
+        ui.invoke_feature_command("charge-once on".into());
+        assert!(ui.get_feature_error());
+        assert!(!ui.get_charge_once());
+        ui.invoke_feature_command("charge start=95 stop=100".into());
+        assert!(!ui.get_cap_charge_once());
+        ui.invoke_feature_command("charge start=75 stop=80".into());
+        assert!(ui.get_cap_charge_once());
+        ui.invoke_feature_command("charge mode=standard".into());
         ui.invoke_feature_command("charge start=95 stop=99".into());
         assert!(ui.get_feature_error());
         ui.invoke_feature_command("power preset=silent".into());
@@ -2362,15 +2393,17 @@ mod tests {
             std::fs::write(dir.join("cmdline"), cmdline).unwrap();
         };
         let mut prefs = Preferences::default();
-        assert!(!tray_app_notifies(&proc, 1, &prefs));
+        assert!(shortcut_should_notify(&proc, 1, &prefs));
         add(1, "openg15", "openg15\0--toggle-gmode\0");
         add(2, "openg15d", "openg15d\0run\0");
         add(3, "openg15", "openg15\0--demo\0");
-        assert!(!tray_app_notifies(&proc, 1, &prefs));
+        assert!(shortcut_should_notify(&proc, 1, &prefs));
         add(4, "openg15", "openg15\0--hidden\0");
-        assert!(tray_app_notifies(&proc, 1, &prefs));
+        assert!(!shortcut_should_notify(&proc, 1, &prefs));
         prefs.notify_changes = false;
-        assert!(!tray_app_notifies(&proc, 1, &prefs));
+        assert!(!shortcut_should_notify(&proc, 1, &prefs));
+        std::fs::remove_dir_all(proc.join("4")).unwrap();
+        assert!(!shortcut_should_notify(&proc, 1, &prefs));
         std::fs::remove_dir_all(proc).unwrap();
     }
 
