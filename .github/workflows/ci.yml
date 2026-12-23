@@ -48,6 +48,7 @@ jobs:
         run: |
           for f in packaging/linux/*.sh; do [ -e "$f" ] && sh -n "$f"; done
           if ls packaging/linux/*.sh >/dev/null 2>&1; then shellcheck packaging/linux/*.sh; fi
+          python3 packaging/linux/tests/test_uninstall.py
   windows:
     runs-on: windows-latest
     timeout-minutes: 30

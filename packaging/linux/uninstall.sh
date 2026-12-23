@@ -41,12 +41,20 @@ fi
 # Do user-controlled filesystem operations with the invoking user's privileges.
 # shellcheck disable=SC2016
 runuser -u "$user" -- sh -eu -c '
+    is_installed_ui() {
+        # Replacing the executable leaves its running process with a deleted inode.
+        case $(readlink "$1" 2>/dev/null || true) in
+            "/usr/local/bin/openg15"|"/usr/local/bin/openg15 (deleted)") return 0 ;;
+            *) return 1 ;;
+        esac
+    }
+
     desktop_env=
     if [ "$4" != 0 ]; then
         PATH=$3
         export PATH
         for exe in /proc/[0-9]*/exe; do
-            if [ "$(readlink "$exe" 2>/dev/null || true)" = /usr/local/bin/openg15 ]; then
+            if is_installed_ui "$exe"; then
                 pid=${exe#/proc/}
                 pid=${pid%/exe}
                 if [ -z "$desktop_env" ]; then
@@ -54,13 +62,13 @@ runuser -u "$user" -- sh -eu -c '
                 fi
                 kill -TERM "$pid" 2>/dev/null || true
                 for _ in 1 2 3 4 5; do
-                    [ "$(readlink "$exe" 2>/dev/null || true)" = /usr/local/bin/openg15 ] || break
+                    is_installed_ui "$exe" || break
                     sleep 1
                 done
-                if [ "$(readlink "$exe" 2>/dev/null || true)" = /usr/local/bin/openg15 ]; then
+                if is_installed_ui "$exe"; then
                     kill -KILL "$pid" 2>/dev/null || true
                     sleep 1
-                    if [ "$(readlink "$exe" 2>/dev/null || true)" = /usr/local/bin/openg15 ]; then
+                    if is_installed_ui "$exe"; then
                         echo "Could not stop the installed OpenG15 UI." >&2
                         exit 1
                     fi

@@ -23,6 +23,9 @@
 
 Download `openg15-v<version>-linux-x86_64.tar.gz` from [Releases](https://github.com/Berkayr/OpenG15/releases).
 
+Before upgrading, choose **Quit** in the OpenG15 tray menu so the new UI starts
+the next time you open it. Closing the window can leave the old UI running.
+
 <!-- x-release-please-start-version -->
 ```sh
 dir=openg15-v0.1.0-linux-x86_64   # the version you downloaded
