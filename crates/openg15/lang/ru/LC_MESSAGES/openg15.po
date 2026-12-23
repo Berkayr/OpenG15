@@ -668,10 +668,10 @@ msgid "Allows higher GPU power on AC. Keeps the GPU awake while active."
 msgstr "Повышает доступную мощность GPU при питании от сети. Во время работы не даёт GPU перейти в сон."
 
 msgid "Power limit {0} W"
-msgstr "Лимит мощности {0} Вт"
+msgstr "Лимит мощности {0} W"
 
 msgid "Power limit {0} W (up to {1} W with Dynamic Boost)"
-msgstr "Лимит мощности {0} Вт (до {1} Вт с Dynamic Boost)"
+msgstr "Лимит мощности {0} W (до {1} Вт с Dynamic Boost)"
 
 msgid "GPU power may be locked to laptop mode"
 msgstr "Мощность GPU может быть ограничена режимом ноутбука"
@@ -728,7 +728,7 @@ msgid "Average and min–max"
 msgstr "Среднее и мин–макс"
 
 msgid "Range average · CPU {0} W · Fan {1} rpm"
-msgstr "Среднее за период · ЦП {0} Вт · Вентилятор {1} об/мин"
+msgstr "Среднее за период · ЦП {0} W · Вентилятор {1} об/мин"
 
 msgid "Not enough data yet (needs about an hour of heavy use)"
 msgstr "Пока недостаточно данных (нужен примерно час высокой нагрузки)"
@@ -819,3 +819,12 @@ msgstr "Фильтр запущенных приложений"
 
 msgid "No matching running apps"
 msgstr "Нет подходящих запущенных приложений"
+
+msgid "Charging at {0} W"
+msgstr "Зарядка: {0} W"
+
+msgid "Using {0} W"
+msgstr "Расход: {0} W"
+
+msgid "Using {0} W, about {1} h {2} min left at this rate"
+msgstr "Расход: {0} W, при таком расходе осталось около {1} ч {2} мин"

@@ -822,3 +822,12 @@ msgstr "Laufende Apps filtern"
 
 msgid "No matching running apps"
 msgstr "Keine passenden laufenden Apps"
+
+msgid "Charging at {0} W"
+msgstr "Lädt mit {0} W"
+
+msgid "Using {0} W"
+msgstr "Verbrauch: {0} W"
+
+msgid "Using {0} W, about {1} h {2} min left at this rate"
+msgstr "Verbrauch: {0} W, bei gleichem Verbrauch noch etwa {1} Std. {2} Min."

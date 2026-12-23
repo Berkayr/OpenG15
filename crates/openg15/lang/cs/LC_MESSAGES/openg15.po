@@ -819,3 +819,12 @@ msgstr "Filtrovat spuštěné aplikace"
 
 msgid "No matching running apps"
 msgstr "Žádné odpovídající spuštěné aplikace"
+
+msgid "Charging at {0} W"
+msgstr "Nabíjení {0} W"
+
+msgid "Using {0} W"
+msgstr "Spotřeba: {0} W"
+
+msgid "Using {0} W, about {1} h {2} min left at this rate"
+msgstr "Spotřeba: {0} W, při této spotřebě zbývá asi {1} h {2} min"

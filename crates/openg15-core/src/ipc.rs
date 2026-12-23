@@ -35,6 +35,8 @@
 //!   Header power (0.1 W) and rpm are averages over all available samples in the range.
 //!   Reply including LF ≤ MAX_REPLY_BYTES. This request is read-only.
 //! - `info` → `ok info` with battery, power and keyboard readings; "-" means unknown.
+//!   Linux `battwatts` is the battery power while charging or discharging, and `battmin` the
+//!   minutes left at the current discharge rate.
 //!   Linux `freqconflict` counts frequency policies changed by another writer;
 //!   `freqconflictpolicies` lists up to 64 affected policies.
 //! - `charge start=N stop=N` or `charge mode=standard`; `power preset=silent|balanced|max`.

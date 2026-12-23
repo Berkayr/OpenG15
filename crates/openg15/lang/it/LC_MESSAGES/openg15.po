@@ -819,3 +819,12 @@ msgstr "Filtra le app in esecuzione"
 
 msgid "No matching running apps"
 msgstr "Nessuna app in esecuzione corrispondente"
+
+msgid "Charging at {0} W"
+msgstr "In carica a {0} W"
+
+msgid "Using {0} W"
+msgstr "Consumo: {0} W"
+
+msgid "Using {0} W, about {1} h {2} min left at this rate"
+msgstr "Consumo: {0} W, a questo ritmo restano circa {1} h {2} min"

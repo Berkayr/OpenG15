@@ -819,3 +819,12 @@ msgstr "Filtrer les applications en cours"
 
 msgid "No matching running apps"
 msgstr "Aucune application en cours ne correspond"
+
+msgid "Charging at {0} W"
+msgstr "En charge à {0} W"
+
+msgid "Using {0} W"
+msgstr "Consommation : {0} W"
+
+msgid "Using {0} W, about {1} h {2} min left at this rate"
+msgstr "Consommation : {0} W, environ {1} h {2} min restantes à ce rythme"

@@ -726,6 +726,13 @@ export component AppWindow inherits Window {
     in property <string> battery-cycles: "–";
     in property <string> battery-capacity: "–";
     in property <int> battery-status;
+    in property <int> battery-watts;
+    in property <int> battery-minutes: -1;
+    out property <string> battery-rate: root.battery-watts < 1 ? ""
+        : root.battery-status == 1 ? @tr("Charging at {0} W", root.battery-watts)
+        : root.battery-status != 2 ? ""
+        : root.battery-minutes < 0 ? @tr("Using {0} W", root.battery-watts)
+        : @tr("Using {0} W, about {1} h {2} min left at this rate", root.battery-watts, floor(root.battery-minutes / 60), mod(root.battery-minutes, 60));
     in property <bool> on-ac;
     in property <bool> on-ac-known: true;
     in-out property <int> charge-start: 75;
@@ -1569,6 +1576,7 @@ export component AppWindow inherits Window {
                     }
                     Text { text: root.battery-health == "–" ? @tr("Battery health is unavailable") : root.battery-health.to-float() >= 80 ? @tr("Battery health is good") : @tr("Battery capacity has declined"); color: Theme.text; }
                     Text { text: (!root.on-ac-known ? @tr("Unknown") : root.on-ac ? @tr("AC connected") : @tr("On battery")) + " · " + (root.battery-status == 1 ? @tr("Charging") : root.battery-status == 2 ? @tr("Discharging") : root.battery-status == 3 ? @tr("Full") : root.battery-status == 4 ? @tr("Not charging") : @tr("Unknown")); color: Theme.muted; }
+                    if root.battery-rate != "": Text { text: root.battery-rate; color: Theme.muted; wrap: word-wrap; }
                 }
                 if root.bios-password-set: Text { text: @tr("BIOS settings are locked by a BIOS password."); color: Theme.muted; wrap: word-wrap; }
                 if root.service-ok && root.cap-charge: Card {

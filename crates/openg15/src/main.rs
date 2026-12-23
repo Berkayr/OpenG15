@@ -695,6 +695,12 @@ impl State {
             "Not_charging" => 4,
             _ => 0,
         });
+        ui.set_battery_watts(
+            value("battwatts")
+                .parse::<f32>()
+                .map_or(0, |w| w.round() as i32),
+        );
+        ui.set_battery_minutes(value("battmin").parse().unwrap_or(-1));
         ui.set_on_ac(value("ac") == "1");
         ui.set_on_ac_known(matches!(value("ac"), "0" | "1"));
         let charge = (int("start"), int("stop"), value("standard") == "1");
@@ -2493,6 +2499,24 @@ mod tests {
             None,
             "a restarted service is not a mode change"
         );
+    }
+
+    #[test]
+    fn battery_rate_text() {
+        let (ui, _, _) = demo_window();
+        assert_eq!(ui.get_battery_rate(), "");
+        ui.set_battery_watts(18);
+        ui.set_battery_status(2);
+        assert_eq!(ui.get_battery_rate(), "Using 18 W");
+        ui.set_battery_minutes(125);
+        assert_eq!(
+            ui.get_battery_rate(),
+            "Using 18 W, about 2 h 5 min left at this rate"
+        );
+        ui.set_battery_status(1);
+        assert_eq!(ui.get_battery_rate(), "Charging at 18 W");
+        ui.set_battery_status(4);
+        assert_eq!(ui.get_battery_rate(), "");
     }
 
     #[test]

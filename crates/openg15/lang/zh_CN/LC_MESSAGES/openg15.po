@@ -819,3 +819,12 @@ msgstr "筛选正在运行的应用"
 
 msgid "No matching running apps"
 msgstr "没有匹配的正在运行的应用"
+
+msgid "Charging at {0} W"
+msgstr "正以 {0} W 充电"
+
+msgid "Using {0} W"
+msgstr "耗电 {0} W"
+
+msgid "Using {0} W, about {1} h {2} min left at this rate"
+msgstr "耗电 {0} W，按此速度约剩 {1} 小时 {2} 分钟"

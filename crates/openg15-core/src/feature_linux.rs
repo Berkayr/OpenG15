@@ -207,6 +207,7 @@ impl Features {
         let status = read(&self.path(BAT, "status"))
             .unwrap_or_default()
             .replace(' ', "_");
+        let (watts, minutes) = self.battery_rate(&status);
         let standard = self.standard_charge();
         let attr = |name| read(&self.attr(name, "current_value")).unwrap_or_else(|| "-".into());
 
@@ -233,7 +234,7 @@ impl Features {
             format!(" freqconflictpolicies={conflict_names}")
         };
         format!(
-            "ok info health={health} cycles={} capacity={} status={status} ac={} start={} stop={} standard={} pl1={} pl2={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={} freqconflict={count}{conflict_details}",
+            "ok info health={health} cycles={} capacity={} status={status} ac={} start={} stop={} standard={} pl1={} pl2={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={} battwatts={} battmin={} freqconflict={count}{conflict_details}",
             n(BAT, "cycle_count"),
             n(BAT, "capacity"),
             u8::from(ac),
@@ -248,9 +249,37 @@ impl Features {
             attr("FnLock"),
             number(&self.path(BIOS, "attributes/pending_reboot"))
                 .or_else(|| number(&self.path(BIOS, "pending_reboot")))
-                .map_or("-".into(), |v| v.to_string())
+                .map_or("-".into(), |v| v.to_string()),
+            watts.map_or("-".into(), |w| format!("{w:.1}")),
+            minutes.map_or("-".into(), |m| m.to_string())
         )
     }
+
+    /// Battery power in watts while charging or discharging, and the minutes left at the current
+    /// discharge rate. Batteries report either charge (µAh, µA) or energy (µWh, µW).
+    fn battery_rate(&self, status: &str) -> (Option<f64>, Option<u64>) {
+        if !matches!(status, "Charging" | "Discharging") {
+            return (None, None);
+        }
+        let amount = |name| {
+            read(&self.path(BAT, name))?
+                .parse::<i64>()
+                .ok()
+                .map(i64::unsigned_abs)
+                .filter(|v| *v > 0)
+        };
+        let current = amount("current_now");
+        let watts = amount("power_now")
+            .map(|uw| uw as f64 / 1e6)
+            .or_else(|| Some(current? as f64 * amount("voltage_now")? as f64 / 1e12))
+            .filter(|w| *w >= 1.0);
+        let minutes = [("energy_now", amount("power_now")), ("charge_now", current)]
+            .into_iter()
+            .find_map(|(stored, rate)| Some(amount(stored)? * 60 / rate?))
+            .filter(|_| watts.is_some() && status == "Discharging");
+        (watts, minutes)
+    }
+
     pub fn apply(&self, command: &Command) -> io::Result<()> {
         let invalid =
             || io::Error::new(io::ErrorKind::InvalidInput, "unsupported feature or value");
@@ -319,6 +348,43 @@ impl Drop for Features {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn battery_draw_and_time_left() {
+        let root = std::env::temp_dir().join(format!("openg15-draw-{}", std::process::id()));
+        let bat = root.join(BAT);
+        fs::create_dir_all(&bat).unwrap();
+        let info = |files: &[(&str, &str)]| {
+            for (name, value) in files {
+                fs::write(bat.join(name), value).unwrap();
+            }
+            let info = Features::new(&root, &root.join("settings")).info();
+            let fields = crate::features::fields(&info);
+            [fields["battwatts"], fields["battmin"]].map(str::to_owned)
+        };
+        assert_eq!(info(&[("status", "Discharging")]), ["-", "-"]);
+        // Charge-based batteries report µA and µAh.
+        let charge = [
+            ("current_now", "1500000"),
+            ("voltage_now", "12000000"),
+            ("charge_now", "3000000"),
+        ];
+        assert_eq!(info(&charge), ["18.0", "120"]);
+        // Some drivers report the discharge current as a negative number.
+        assert_eq!(info(&[("current_now", "-1500000")]), ["18.0", "120"]);
+        assert_eq!(info(&[("status", "Charging")]), ["18.0", "-"]);
+        assert_eq!(info(&[("status", "Not charging")]), ["-", "-"]);
+        // Energy-based batteries report µW and µWh.
+        let energy = [
+            ("status", "Discharging"),
+            ("power_now", "20000000"),
+            ("energy_now", "50000000"),
+        ];
+        assert_eq!(info(&energy), ["20.0", "150"]);
+        assert_eq!(info(&[("power_now", "0")]), ["18.0", "120"]);
+        assert_eq!(info(&[("current_now", "0")]), ["-", "-"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn fake_sysfs_features_and_restoration() {
         let root = std::env::temp_dir().join(format!("openg15-features-{}", std::process::id()));
