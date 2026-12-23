@@ -144,6 +144,7 @@ fn serve_request(line: &str, handle: impl FnOnce(Request) -> Result<String, Stri
     let limit = if answer.starts_with("ok modes ")
         || answer.starts_with("ok rules ")
         || answer.starts_with("ok gpu ")
+        || answer.starts_with("ok info ")
         || answer.starts_with("ok history ")
     {
         ipc::MAX_REPLY_BYTES
@@ -205,6 +206,17 @@ mod tests {
         assert!(ipc::GpuReadings::parse(&reply).unwrap().apps_partial);
         assert!(
             serve_request("gpu x\n", |_| panic!("invalid request dispatched")).starts_with("err")
+        );
+    }
+
+    #[test]
+    fn info_reply_may_exceed_the_request_limit() {
+        // A G15 5530 reports every optional field.
+        let info = "ok info health=93 cycles=134 capacity=100 status=Not_charging ac=1 start=75 stop=80 standard=0 pl1=85000000 pl2=191000000 level=2 timeoutac=1m timeoutbatt=1m fnlock=Enabled pending=1 freqconflict=0 chargeonce=0 kbdunplug=0 powerunplug=0 preset=1 watts=133.8 gmode=0";
+        assert!(info.len() > ipc::MAX_LINE_BYTES);
+        assert_eq!(
+            serve_request("info\n", |_| Ok(info.into())),
+            format!("{info}\n")
         );
     }
 
