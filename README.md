@@ -248,7 +248,9 @@ for 24h, 7d or 30d). Columns include the bucket start as Unix seconds (UTC), dur
 CPU and GPU min/average/max temperatures, GPU sleep percentage as reported by the service,
 average CPU watts and fan RPM. Missing readings are empty cells, empty time buckets are omitted,
 and a range with no history returns only the header. The read-only command writes to standard
-output. GPU sleep reporting requires a supported Linux GPU.
+output. GPU sleep reporting requires a supported Linux GPU. `gpu_asleep_percent` is the share
+of recorded samples explicitly marked as asleep, not elapsed time; 0 does not prove the GPU
+stayed awake.
 `openg15 --display-modes` reports internal-display modes on Windows and KDE Plasma.
 `openg15 --restore-display` restores an owned mode in the same user's desktop session.
 Windows also provides the administrator-only `openg15d restore-power` command used by the
