@@ -194,9 +194,6 @@ struct Shared {
     /// Power source at the last keyboard light check; `None` before the first one.
     #[cfg(not(windows))]
     keyboard_ac: Option<bool>,
-    /// Power source at the last one-time charge check; `None` before the first one.
-    #[cfg(not(windows))]
-    charge_ac: Option<bool>,
     /// Power source at the last battery preset check; `None` before the first one.
     #[cfg(not(windows))]
     power_ac: Option<bool>,
@@ -292,7 +289,12 @@ impl Shared {
                 return Err("no charge limit to return to".into());
             };
             // Plugging in after this starts the charge; without this, battery power would end it.
-            let on_battery = features.on_ac() == Some(false);
+            // Saved on disk, so that a restart before the first plug-in keeps the request.
+            if features.on_ac() == Some(false) {
+                save(&self.charger_wait(), "").map_err(|e| e.to_string())?;
+            } else {
+                let _ = std::fs::remove_file(self.charger_wait());
+            }
             let before = self.feature_choices.clone();
             let mut next = before.clone();
             next.retain(|c| c.key() != "charge");
@@ -304,9 +306,14 @@ impl Shared {
                 self.save_features(before)?;
                 return Err(e.to_string());
             }
-            self.charge_ac = on_battery.then_some(false);
         }
         Ok(ipc::reply(self.data.settings, &self.live))
+    }
+
+    /// Exists while a one-time charge chosen on battery has not seen the charger yet.
+    #[cfg(not(windows))]
+    fn charger_wait(&self) -> PathBuf {
+        self.state.with_file_name("charge-once-wait")
     }
 
     /// Put the saved limit back, then forget the one-time charge.
@@ -333,8 +340,15 @@ impl Shared {
         let Some(ac) = self.features.as_ref().and_then(|f| f.on_ac()) else {
             return Ok(());
         };
-        if ac || self.charge_ac == Some(false) {
-            self.charge_ac = Some(ac);
+        if ac {
+            if let Err(e) = std::fs::remove_file(self.charger_wait())
+                && e.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(e.to_string());
+            }
+            return Ok(());
+        }
+        if self.charger_wait().exists() {
             return Ok(());
         }
         // Keep the old state until the limit is back, so that a failed write is tried again.
@@ -763,8 +777,6 @@ fn run(
         features,
         #[cfg(not(windows))]
         keyboard_ac: None,
-        #[cfg(not(windows))]
-        charge_ac: None,
         #[cfg(not(windows))]
         power_ac: None,
         #[cfg(not(windows))]
@@ -1272,8 +1284,6 @@ mod tests {
             #[cfg(not(windows))]
             keyboard_ac: None,
             #[cfg(not(windows))]
-            charge_ac: None,
-            #[cfg(not(windows))]
             power_ac: None,
             #[cfg(not(windows))]
             power_silenced: false,
@@ -1417,7 +1427,6 @@ mod tests {
                 &root.join("settings"),
             )),
             keyboard_ac: None,
-            charge_ac: None,
             #[cfg(not(windows))]
             power_ac: None,
             #[cfg(not(windows))]
@@ -1487,7 +1496,6 @@ mod tests {
                 windows_features: Default::default(),
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
-                charge_ac: None,
                 #[cfg(not(windows))]
                 power_ac: None,
                 #[cfg(not(windows))]
@@ -1548,7 +1556,6 @@ mod tests {
                 package_w: None,
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
-                charge_ac: None,
                 #[cfg(not(windows))]
                 power_ac: None,
                 #[cfg(not(windows))]
@@ -1600,10 +1607,15 @@ mod tests {
         shared.follow_charge().unwrap();
         assert_eq!((mode().as_str(), stop().as_str()), ("Custom", "80"));
         assert_eq!(shared.feature_choices, vec![Command::Charge(75, 80)]);
-        // Chosen on battery, it waits for the charger.
+        // Chosen on battery, it waits for the charger, also across a service restart.
         send(&mut shared, "charge-once on").unwrap();
         shared.follow_charge().unwrap();
         assert_eq!(mode(), "Standard");
+        drop(shared);
+        let mut shared = open();
+        shared.follow_charge().unwrap();
+        assert_eq!(mode(), "Standard");
+        assert!(send(&mut shared, "info").unwrap().contains("chargeonce=1"));
         plug(true);
         shared.follow_charge().unwrap();
         // Shut down while charging, started again on battery.
@@ -1655,7 +1667,6 @@ mod tests {
                 package_w: None,
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
-                charge_ac: None,
                 #[cfg(not(windows))]
                 power_ac: None,
                 #[cfg(not(windows))]
@@ -1769,7 +1780,6 @@ mod tests {
                 package_w: None,
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
-                charge_ac: None,
                 power_ac: None,
                 power_silenced: false,
                 state: state.clone(),
