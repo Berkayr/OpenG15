@@ -1,9 +1,12 @@
+use openg15_core::backup;
 use openg15_core::features::Command;
 use openg15_core::ipc::history::local_time;
-use openg15_core::ipc::{self, CustomModes, GpuReadings, GpuState, Live, Request, Settings};
+use openg15_core::ipc::{
+    self, Configuration, CustomModes, GpuReadings, GpuState, Live, Request, Settings,
+};
 use openg15_core::rules;
 use std::fmt::Write as _;
-use std::io::Write as _;
+use std::io::{Read as _, Write as _};
 use std::{io, path::Path};
 
 fn mode_name(id: u8, modes: &CustomModes) -> String {
@@ -219,6 +222,60 @@ pub fn set_smart(socket: &Path, on: Option<bool>) -> io::Result<()> {
     };
     let on = settings(ask(socket, request)?)?.auto;
     write_stdout(if on { "Smart: on\n" } else { "Smart: off\n" })
+}
+
+fn configuration(socket: &Path) -> io::Result<Configuration> {
+    let (settings, _) = ipc::parse_reply(&ask(socket, Request::Get)?).map_err(io::Error::other)?;
+    let modes = ipc::parse_modes_reply(&ask(socket, Request::Modes)?).map_err(io::Error::other)?;
+    let (rules, battery) =
+        ipc::parse_rules_reply(&ask(socket, Request::Rules)?).map_err(io::Error::other)?;
+    Ok(Configuration {
+        settings,
+        modes,
+        rules,
+        battery,
+    })
+}
+
+/// Writes to a new file, or to standard output without one.
+pub fn export(socket: &Path, file: Option<&Path>) -> io::Result<()> {
+    let text = backup::export(&configuration(socket)?);
+    let Some(file) = file else {
+        return write_stdout(&text);
+    };
+    std::fs::File::create_new(file)
+        .and_then(|mut out| out.write_all(text.as_bytes()))
+        .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", file.display())))
+}
+
+pub fn import(socket: &Path, file: &Path) -> io::Result<()> {
+    let mut text = String::new();
+    std::fs::File::open(file)
+        .and_then(|input| {
+            input
+                .take(backup::MAX_BYTES as u64 + 1)
+                .read_to_string(&mut text)
+        })
+        .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", file.display())))?;
+    if text.len() > backup::MAX_BYTES {
+        return Err(io::Error::other("settings file is too large"));
+    }
+    let wanted = backup::parse(&text).map_err(io::Error::other)?;
+    let requests = backup::plan(&configuration(socket)?, &wanted).map_err(io::Error::other)?;
+    if requests.is_empty() {
+        return write_stdout("Settings already match the file.\n");
+    }
+    let total = requests.len();
+    for (done, request) in requests.into_iter().enumerate() {
+        ask(socket, request).map_err(|e| {
+            io::Error::other(format!(
+                "stopped after {done} of {total} changes, run the import again: {e}"
+            ))
+        })?;
+        // Stay below the service's request rate limit, which the UI shares.
+        std::thread::sleep(std::time::Duration::from_millis(60));
+    }
+    write_stdout("Settings imported.\n")
 }
 
 /// Writes CLI output; a closed pipe (`openg15d get | head`) is not an error.

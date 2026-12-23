@@ -90,6 +90,8 @@ Uninstall stops the installed UI and removes its startup entry for the invoking 
 | Five fan modes (Silent, Balanced, Gaming, Render / 3D, Battery), estimated noise ceilings and eight custom modes with name, emoji and editable curves | Yes | Yes |
 | Smooth fan control, optional Steady and Predictive holds, G-Mode (firmware mode or full fans), G key | Yes (supported evdev devices) | Yes (UI or tray running; Predictive has no CPU power readings) |
 | Smart switching by running app or power source, editable rules, conflict warnings and first-run help | Yes | Yes |
+| Export and import modes, rules and fan options as a text file (command line) | Yes | Yes |
+| Select a mode or toggle Smart from the command line | Yes | Yes |
 | Tray mode switching, Smart/G-Mode toggle, start at login, system/light/dark theme | Yes | Yes |
 | Battery health, cycles, charge limits (50–60%, 75–80%, custom or full) | Firmware-dependent | Firmware-dependent |
 | Battery power draw and time left at the current rate | Firmware-dependent | — |
@@ -228,6 +230,8 @@ openg15d smart toggle                 # Smart switching: on, off or toggle
 openg15d gmode toggle                 # toggle G-Mode and print its new state
 openg15d history 24h                  # history in local date/time (24h, 7d, 30d)
 openg15d history 7d --csv > history.csv # export the selected history range
+openg15d export openg15.txt           # save modes, rules and fan options to a new file
+openg15d import openg15.txt           # apply such a file
 sudo openg15d keys --seconds 20       # Linux: Dell/Alienware hotkeys and KEY_PERFORMANCE, read-only
 openg15 --demo                        # UI with simulated readings
 openg15 --hidden                      # start in the tray
@@ -253,7 +257,7 @@ openg15d run --dry-run --seconds 60 --socket "$demo_dir/service.sock" --state "$
 
 The controller also accepts `--mode N` (0–4 built-in modes, 5–12 existing custom modes),
 `--steady` and `--predict`. Windows foreground dry runs omit IPC and hardware writes.
-The UI, `get`, `history`, `mode`, `smart` and `gmode toggle` accept `--socket PATH` to connect to an alternate local service.
+The UI, `get`, `history`, `mode`, `smart`, `gmode toggle`, `export` and `import` accept `--socket PATH` to connect to an alternate local service.
 History CSV output uses the same aggregated buckets as the Health chart (6, 42 or 180 minutes
 for 24h, 7d or 30d). Columns include the bucket start as Unix seconds (UTC), duration,
 CPU and GPU min/average/max temperatures, GPU sleep percentage as reported by the service,
@@ -262,6 +266,10 @@ and a range with no history returns only the header. The read-only command write
 output. GPU sleep reporting requires a supported Linux GPU. `gpu_asleep_percent` is the share
 of recorded samples explicitly marked as asleep, not elapsed time; 0 does not prove the GPU
 stayed awake.
+`export` writes the selected mode, custom modes, Smart rules, Smart, Steady and Predictive as
+plain text; without a file name it prints them. `import` checks the whole file first, then replaces the
+rules and options, replaces custom modes with the same name, adds the others and keeps modes
+that are not in the file. Charge limit, keyboard, CPU and UI settings are not included.
 `openg15 --display-modes` reports internal-display modes on Windows and KDE Plasma.
 `openg15 --restore-display` restores an owned mode in the same user's desktop session.
 Windows also provides the administrator-only `openg15d restore-power` command used by the

@@ -4,6 +4,7 @@
 //! - `openg15d history 24h|7d|30d [--csv]`: read-only local history.
 //! - `openg15d mode NAME`: select a fan mode through the running service.
 //! - `openg15d smart on|off|toggle`: switch Smart through the running service.
+//! - `openg15d export [FILE]` and `openg15d import FILE`: copy modes, rules and options.
 //! - `openg15d gmode toggle`: toggle G-Mode through the running service.
 //! - `openg15d run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict]
 //!   [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]`: the fan controller loop. With `--dry-run`
@@ -1119,6 +1120,17 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
             flag("--csv"),
         );
     }
+    if let Some(command @ ("export" | "import")) = args.first().map(String::as_str) {
+        let socket = value("--socket").unwrap_or_else(|| ipc::SOCKET.into());
+        let file = args.get(1).filter(|name| !name.starts_with("--"));
+        return match (command, file) {
+            ("export", file) => cli::export(Path::new(&socket), file.map(Path::new)),
+            (_, Some(file)) => cli::import(Path::new(&socket), Path::new(file)),
+            _ => Err(io::Error::other(
+                "usage: openg15d import FILE [--socket PATH]",
+            )),
+        };
+    }
     if args.first().is_some_and(|arg| arg == "mode") {
         let name = args.get(1).filter(|name| !name.starts_with("--"));
         let name = name.ok_or_else(|| {
@@ -1248,7 +1260,7 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
         }
         _ => {
             eprintln!(
-                "usage: openg15d status | get [--socket PATH] | history 24h|7d|30d [--csv] [--socket PATH] | mode NAME [--socket PATH] | smart on|off|toggle [--socket PATH] | gmode toggle [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
+                "usage: openg15d status | get [--socket PATH] | history 24h|7d|30d [--csv] [--socket PATH] | mode NAME [--socket PATH] | smart on|off|toggle [--socket PATH] | gmode toggle [--socket PATH] | export [FILE] [--socket PATH] | import FILE [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
             );
             std::process::exit(2);
         }

@@ -2,6 +2,7 @@
 
 pub mod awcc;
 pub mod backend;
+pub mod backup;
 pub mod controller;
 pub mod curve;
 #[cfg(not(windows))]
