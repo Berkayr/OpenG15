@@ -1308,6 +1308,27 @@ mod tests {
         assert_eq!(rules.len(), rules::default_rules().len() + 1);
         assert!(!battery);
         assert!(text.contains("editor = custom:Quiet%20work"));
+        assert!(send("rule-move app=editor direction=up\n").starts_with("ok"));
+        let (moved, battery) = ipc::parse_rules_reply(&send("rules\n")).unwrap();
+        assert_eq!(moved[7].app(), "editor");
+        assert_eq!(moved[8].app(), "gamescope");
+        assert!(!battery);
+        let text = std::fs::read_to_string(root.join("rules")).unwrap();
+        assert_eq!(
+            rules::parse_file(&text, &modes),
+            (moved.clone(), false, vec![])
+        );
+        assert!(send("rule-move app=blender direction=up\n").starts_with("err"));
+        assert!(send("rule-move app=unknown direction=down\n").starts_with("err"));
+        assert!(send("rule-move app=gamescope direction=down\n").starts_with("err"));
+        assert_eq!(ipc::parse_rules_reply(&send("rules\n")).unwrap().0, moved);
+        let blocked_rules = root.join("blocked-rules");
+        std::fs::create_dir(&blocked_rules).unwrap();
+        shared.lock().unwrap().rules = blocked_rules;
+        assert!(send("rule-move app=editor direction=down\n").starts_with("err"));
+        assert_eq!(ipc::parse_rules_reply(&send("rules\n")).unwrap().0, moved);
+        shared.lock().unwrap().rules = root.join("rules");
+        assert!(send("rule-move app=editor direction=down\n").starts_with("ok"));
         assert!(send("mode-save id=5 name=New%20name icon= points=40:5,60:10\n").starts_with("ok"));
         assert!(
             std::fs::read_to_string(root.join("rules"))

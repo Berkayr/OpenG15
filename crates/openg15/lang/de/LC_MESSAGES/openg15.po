@@ -780,3 +780,12 @@ msgstr "Zeigt den neuen Modus, wenn die G-Taste oder Smart ihn ändert."
 
 msgid "Recorded peak · CPU {0} · GPU {1}"
 msgstr "Gemessene Höchsttemperatur · CPU {0} · GPU {1}"
+
+msgid "The first matching app wins. Use the arrows to change priority."
+msgstr "Die erste passende App gewinnt. Ändere die Priorität mit den Pfeilen."
+
+msgid "Move {0} up"
+msgstr "{0} nach oben verschieben"
+
+msgid "Move {0} down"
+msgstr "{0} nach unten verschieben"

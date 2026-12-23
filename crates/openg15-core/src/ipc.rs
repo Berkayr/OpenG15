@@ -15,7 +15,8 @@
 //!   or replaces an existing custom mode; `mode-del id=N` removes it.
 //! - `rules` → `ok rules on|off APP:N APP:N ...` (battery flag, then ordered rules).
 //! - `rule-add app=NAME mode=WORD|N` adds or replaces an app rule;
-//!   `rule-del app=NAME` removes it; `battery-rule on|off` sets the battery flag.
+//!   `rule-del app=NAME` removes it; `rule-move app=NAME direction=up|down`
+//!   changes its priority; `battery-rule on|off` sets the battery flag.
 //! - `caps` → `ok caps` with feature flags and supported timeout options.
 //!   Linux `dboost=1 dbooston=0|1 dboostactive=0|1` reports availability, enablement and activity.
 //! - `gpu` → `ok gpu state=none|sleep|unknown|on`; only `on` includes
@@ -157,6 +158,10 @@ pub enum Request {
         mode: String,
     },
     RuleDel(String),
+    RuleMove {
+        app: String,
+        up: bool,
+    },
     BatteryRule(bool),
     Set {
         mode: Option<u8>,
@@ -219,7 +224,7 @@ impl Request {
                 (Some("off"), None) => Ok(Self::BatteryRule(false)),
                 _ => Err("invalid battery flag".into()),
             },
-            Some(command @ ("mode-save" | "mode-del" | "rule-add" | "rule-del")) => {
+            Some(command @ ("mode-save" | "mode-del" | "rule-add" | "rule-del" | "rule-move")) => {
                 let mut fields = BTreeMap::new();
                 for word in words {
                     let (key, value) = word.split_once('=').ok_or("invalid field")?;
@@ -257,6 +262,13 @@ impl Request {
                         rules::validate_app(&app)?;
                         if command == "rule-del" {
                             Self::RuleDel(app)
+                        } else if command == "rule-move" {
+                            let up = match fields.remove("direction") {
+                                Some("up") => true,
+                                Some("down") => false,
+                                _ => return Err("invalid rule direction".into()),
+                            };
+                            Self::RuleMove { app, up }
                         } else {
                             let mode = decode(fields.remove("mode").ok_or("missing mode")?)?;
                             if rules::builtin_id(&mode).is_none()
@@ -327,6 +339,12 @@ impl fmt::Display for Request {
                 write!(f, "rule-add app={} mode={}", encode(app), encode(mode))
             }
             Self::RuleDel(app) => write!(f, "rule-del app={}", encode(app)),
+            Self::RuleMove { app, up } => write!(
+                f,
+                "rule-move app={} direction={}",
+                encode(app),
+                if *up { "up" } else { "down" }
+            ),
             Self::BatteryRule(on) => write!(f, "battery-rule {}", if *on { "on" } else { "off" }),
             Self::Set {
                 mode,
@@ -1030,6 +1048,25 @@ impl Configuration {
             Request::RuleDel(app) => {
                 self.rules.retain(|r| !r.app().eq_ignore_ascii_case(&app));
             }
+            Request::RuleMove { app, up } => {
+                rules::validate_app(&app)?;
+                let mut matches = self
+                    .rules
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, rule)| rule.app().eq_ignore_ascii_case(&app));
+                let (index, _) = matches.next().ok_or("unknown rule")?;
+                if matches.next().is_some() {
+                    return Err("ambiguous rule".into());
+                }
+                let target = if up {
+                    index.checked_sub(1)
+                } else {
+                    Some(index + 1).filter(|&i| i < self.rules.len())
+                }
+                .ok_or("rule is already at the edge")?;
+                self.rules.swap(index, target);
+            }
             Request::BatteryRule(on) => self.battery = on,
             _ => {}
         }
@@ -1125,6 +1162,14 @@ mod configuration_tests {
                 mode: "5".into(),
             },
             Request::RuleDel("my-app".into()),
+            Request::RuleMove {
+                app: "my-app".into(),
+                up: true,
+            },
+            Request::RuleMove {
+                app: "my-app".into(),
+                up: false,
+            },
             Request::BatteryRule(true),
             Request::BatteryRule(false),
         ] {
@@ -1163,12 +1208,57 @@ mod configuration_tests {
             "rule-del app=%GG",
             "rule-del app=@battery",
             "rule-del app=",
+            "rule-move app=../etc direction=up",
+            "rule-move app=x direction=sideways",
+            "rule-move app=x",
+            "rule-move app=x direction=up direction=down",
+            "rule-move app=x direction=up extra=1",
             "battery-rule maybe",
             "battery-rule on extra",
         ] {
             assert!(Request::parse(bad).is_err(), "{bad}");
         }
         assert!(Request::parse(&format!("rule-del app={}", "x".repeat(256))).is_err());
+    }
+
+    #[test]
+    fn rule_priority_changes_the_first_match() {
+        let mut data = Configuration::default();
+        data.settings.auto = true;
+        let procs = [
+            rules::ProcInfo {
+                comm: "obs".into(),
+                steam: false,
+            },
+            rules::ProcInfo {
+                comm: "game".into(),
+                steam: true,
+            },
+        ];
+        assert_eq!(data.decide(&procs, Some(true)).0, 3);
+        for _ in 0..2 {
+            data.execute(Request::RuleMove {
+                app: "steam-game".into(),
+                up: true,
+            })
+            .unwrap();
+        }
+        assert_eq!(
+            data.decide(&procs, Some(true)),
+            (2, "app:steam-game".into())
+        );
+        let mut duplicate = data.rules[4].clone();
+        duplicate.mode = 0;
+        data.rules.push(duplicate);
+        let before = data.rules.clone();
+        assert!(
+            data.execute(Request::RuleMove {
+                app: "steam-game".into(),
+                up: true
+            })
+            .is_err()
+        );
+        assert_eq!(data.rules, before);
     }
 
     #[test]

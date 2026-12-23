@@ -777,3 +777,12 @@ msgstr "Zobrazí nový režim, když ho změní klávesa G nebo chytrý režim."
 
 msgid "Recorded peak · CPU {0} · GPU {1}"
 msgstr "Nejvyšší zaznamenaná teplota · CPU {0} · GPU {1}"
+
+msgid "The first matching app wins. Use the arrows to change priority."
+msgstr "První odpovídající aplikace má přednost. Šipkami změňte prioritu."
+
+msgid "Move {0} up"
+msgstr "Přesunout {0} nahoru"
+
+msgid "Move {0} down"
+msgstr "Přesunout {0} dolů"

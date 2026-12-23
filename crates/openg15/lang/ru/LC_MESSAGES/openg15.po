@@ -777,3 +777,12 @@ msgstr "Показывает новый режим, когда его меняе
 
 msgid "Recorded peak · CPU {0} · GPU {1}"
 msgstr "Максимальная зарегистрированная температура · ЦП {0} · ГП {1}"
+
+msgid "The first matching app wins. Use the arrows to change priority."
+msgstr "Приоритет имеет первое совпавшее приложение. Используйте стрелки для изменения порядка."
+
+msgid "Move {0} up"
+msgstr "Переместить {0} вверх"
+
+msgid "Move {0} down"
+msgstr "Переместить {0} вниз"

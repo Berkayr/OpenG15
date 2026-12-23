@@ -460,6 +460,18 @@ fn expected(
         .to_string(),
         "Delete" if view == View::EditMode => "mode-del id=7".into(),
         "Save" if view == View::Rule => "rule-add app=audit-app mode=1".into(),
+        label if label.starts_with("Move ") && label.ends_with(" up") => {
+            format!(
+                "rule-move app={} direction=up",
+                ipc::encode(&label[5..label.len() - 3])
+            )
+        }
+        label if label.starts_with("Move ") && label.ends_with(" down") => {
+            format!(
+                "rule-move app={} direction=down",
+                ipc::encode(&label[5..label.len() - 5])
+            )
+        }
         label
             if label.starts_with("Delete ")
                 && matches!(view, View::Auto | View::Manual | View::Rule) =>
@@ -735,12 +747,22 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
         failures.push(format!("{view:?}: not all curve points were discovered"));
     }
     if matches!(view, View::Auto | View::Manual | View::Rule) {
-        for rule in &fixture.state.borrow().data.rules {
+        let state = fixture.state.borrow();
+        for (index, rule) in state.data.rules.iter().enumerate() {
             let label = format!("Delete {}", rule.app());
             if !keys.iter().any(|key| key.label == label) {
                 failures.push(format!(
                     "{view:?}: required control {label:?} was not discovered"
                 ));
+            }
+            for (direction, enabled) in [
+                ("up", index > 0),
+                ("down", index + 1 < state.data.rules.len()),
+            ] {
+                let label = format!("Move {} {direction}", rule.app());
+                if keys.iter().any(|key| key.label == label) != enabled {
+                    failures.push(format!("{view:?}: unexpected availability of {label:?}"));
+                }
             }
         }
     }

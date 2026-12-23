@@ -768,6 +768,7 @@ export component AppWindow inherits Window {
     callback open-rule();
     callback save-rule(string, int);
     callback delete-rule(string);
+    callback move-rule(string, bool);
     callback battery-changed(bool);
     out property <string> behaviour-status: root.gmode ? @tr("G-Mode") : root.smart ? @tr("Smart: switches modes for your apps and on battery") : @tr("Manual: stays on {0}", root.chosen-title);
     out property <bool> manual-banner: !root.smart;
@@ -1306,6 +1307,7 @@ export component AppWindow inherits Window {
                     Text { text: @tr("App rules"); color: Theme.text; font-size: 16px; font-weight: 650; }
                     Button { text: @tr("Add app"); width: 160px; enabled: root.service-ok && root.rules.length < 64; clicked => { root.open-rule(); } }
                 }
+                Text { text: @tr("The first matching app wins. Use the arrows to change priority."); color: Theme.muted; wrap: word-wrap; }
                 if root.adding-rule: Card {
                     vertical-stretch: 0;
                     title: @tr("Add app");
@@ -1337,7 +1339,7 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     vertical-stretch: 0;
                     spacing: 6px;
-                    for rule in root.rules: Rectangle {
+                    for rule[i] in root.rules: Rectangle {
                         accessible-role: list-item;
                         accessible-enabled: root.service-ok;
                         accessible-label: rule.app;
@@ -1357,7 +1359,9 @@ export component AppWindow inherits Window {
                         HorizontalLayout {
                             padding: 8px; spacing: 8px;
                             Text { text: rule.app; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                            Text { text: root.mode-info(rule.mode).title; width: 220px; color: Theme.accent; vertical-alignment: center; overflow: elide; }
+                            Text { text: root.mode-info(rule.mode).title; width: root.width < 1000px ? 140px : 200px; color: Theme.accent; vertical-alignment: center; overflow: elide; }
+                            Button { text: "↑"; accessible-label: @tr("Move {0} up", rule.app); width: 38px; enabled: root.service-ok && i > 0; clicked => { root.move-rule(rule.app, true); } }
+                            Button { text: "↓"; accessible-label: @tr("Move {0} down", rule.app); width: 38px; enabled: root.service-ok && i + 1 < root.rules.length; clicked => { root.move-rule(rule.app, false); } }
                             Button { text: @tr("Delete"); accessible-label: @tr("Delete {0}", rule.app); width: 110px; enabled: root.service-ok; clicked => { root.delete-rule(rule.app); } }
                         }
                     }

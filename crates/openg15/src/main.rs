@@ -1833,6 +1833,18 @@ fn connect_callbacks(
         }
     });
     let (weak, st) = (ui.as_weak(), state.clone());
+    ui.on_move_rule(move |app, up| {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_rule_error(!st.borrow_mut().change(
+                &ui,
+                Request::RuleMove {
+                    app: app.to_string(),
+                    up,
+                },
+            ));
+        }
+    });
+    let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_battery_changed(move |on| {
         if let Some(ui) = weak.upgrade() {
             ui.set_rule_error(!st.borrow_mut().change(&ui, Request::BatteryRule(on)));
@@ -2217,6 +2229,15 @@ mod tests {
         ui.invoke_save_rule("my-app".into(), 5);
         assert_eq!(state.borrow().data.rules.last().unwrap().mode, 5);
         assert!(!ui.get_adding_rule());
+        ui.invoke_move_rule("my-app".into(), true);
+        assert_eq!(ui.get_rules().row_data(7).unwrap().app, "my-app");
+        assert!(!ui.get_rule_error());
+        ui.invoke_move_rule("blender".into(), true);
+        assert!(ui.get_rule_error());
+        assert_eq!(ui.get_rules().row_data(0).unwrap().app, "blender");
+        ui.invoke_move_rule("my-app".into(), false);
+        assert!(!ui.get_rule_error());
+        assert_eq!(ui.get_rules().row_data(8).unwrap().app, "my-app");
         ui.invoke_delete_rule("my-app".into());
         assert_eq!(
             state.borrow().data.rules,

@@ -174,7 +174,9 @@ With Smart enabled, the first matching app wins, then the optional battery rule,
 selected fan mode. Default rules select Render / 3D for Blender, FreeCAD, DaVinci Resolve,
 Kdenlive and OBS, and Gaming for Steam games and gamescope. When the automatic reason
 disappears, the chosen mode returns after a 15-second hold. Edit rules in **Auto-switch**,
-including rules targeting custom modes.
+including rules targeting custom modes. Use the up/down arrows next to an app to change its
+priority. For example, move `steam-game` above `obs` to use Gaming while streaming a game.
+The rule order is saved by the service and applies on both Linux and Windows.
 
 To edit rules manually, copy `/etc/openg15/rules.example` to `/etc/openg15/rules` on Linux
 and run `sudo systemctl restart openg15d`. On Windows use

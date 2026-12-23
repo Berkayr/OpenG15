@@ -780,3 +780,12 @@ msgstr "Muestra el nuevo modo cuando lo cambia la tecla G o Inteligente."
 
 msgid "Recorded peak · CPU {0} · GPU {1}"
 msgstr "Temperatura máxima registrada · CPU {0} · GPU {1}"
+
+msgid "The first matching app wins. Use the arrows to change priority."
+msgstr "Tiene prioridad la primera aplicación que coincida. Usa las flechas para cambiar el orden."
+
+msgid "Move {0} up"
+msgstr "Subir {0}"
+
+msgid "Move {0} down"
+msgstr "Bajar {0}"

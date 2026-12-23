@@ -777,3 +777,12 @@ msgstr "G 키나 스마트가 모드를 바꾸면 새 모드를 표시합니다.
 
 msgid "Recorded peak · CPU {0} · GPU {1}"
 msgstr "기록된 최고 온도 · CPU {0} · GPU {1}"
+
+msgid "The first matching app wins. Use the arrows to change priority."
+msgstr "처음으로 일치하는 앱이 우선합니다. 화살표로 우선순위를 변경하세요."
+
+msgid "Move {0} up"
+msgstr "{0} 위로 이동"
+
+msgid "Move {0} down"
+msgstr "{0} 아래로 이동"

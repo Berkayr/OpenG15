@@ -777,3 +777,12 @@ msgstr "Toont de nieuwe modus wanneer de G-toets of Slim die wijzigt."
 
 msgid "Recorded peak · CPU {0} · GPU {1}"
 msgstr "Hoogste gemeten temperatuur · CPU {0} · GPU {1}"
+
+msgid "The first matching app wins. Use the arrows to change priority."
+msgstr "De eerste overeenkomende app heeft voorrang. Gebruik de pijlen om de prioriteit te wijzigen."
+
+msgid "Move {0} up"
+msgstr "{0} omhoog verplaatsen"
+
+msgid "Move {0} down"
+msgstr "{0} omlaag verplaatsen"

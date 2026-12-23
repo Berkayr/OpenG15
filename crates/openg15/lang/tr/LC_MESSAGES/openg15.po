@@ -780,3 +780,12 @@ msgstr "G tuşu ya da Akıllı modu değiştirince yeni modu gösterir."
 
 msgid "Recorded peak · CPU {0} · GPU {1}"
 msgstr "Kaydedilen en yüksek sıcaklık · CPU {0} · GPU {1}"
+
+msgid "The first matching app wins. Use the arrows to change priority."
+msgstr "İlk eşleşen uygulama önceliklidir. Önceliği değiştirmek için okları kullan."
+
+msgid "Move {0} up"
+msgstr "{0} yukarı taşı"
+
+msgid "Move {0} down"
+msgstr "{0} aşağı taşı"
