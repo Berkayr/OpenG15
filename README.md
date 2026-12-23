@@ -216,6 +216,13 @@ openg15 --mode 1                      # select Balanced on startup
 openg15 --help
 ```
 
+On Windows, the installer does not add `openg15d` to `PATH`. Run it from an administrator PowerShell:
+
+```powershell
+$cli = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'OpenG15\openg15d.exe'
+& $cli status
+```
+
 For a Linux dry run without hardware writes, use isolated paths:
 
 ```sh
