@@ -1,6 +1,7 @@
 use openg15_core::features::Command;
 use openg15_core::ipc::history::local_time;
 use openg15_core::ipc::{self, CustomModes, GpuReadings, GpuState, Live, Request, Settings};
+use openg15_core::rules;
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::{io, path::Path};
@@ -145,6 +146,79 @@ pub fn get(socket: &Path) -> io::Result<()> {
         out.push_str(&format_gpu(&gpu));
     }
     write_stdout(&out)
+}
+
+/// One request; an `err` reply becomes an error.
+fn ask(socket: &Path, req: Request) -> io::Result<String> {
+    let line = ipc::request_line(socket, req).map_err(|e| {
+        io::Error::new(
+            e.kind(),
+            format!("service is not running or reachable: {e}"),
+        )
+    })?;
+    match line.trim().strip_prefix("err ") {
+        Some(reason) => Err(io::Error::other(reason.to_owned())),
+        None => Ok(line),
+    }
+}
+
+/// Built-in name first, then a custom mode's name, then a mode number.
+fn find_mode(name: &str, modes: &CustomModes) -> Option<u8> {
+    let word = name.to_lowercase();
+    if word == "silent" {
+        return Some(0);
+    }
+    rules::builtin_id(&word)
+        .or_else(|| {
+            let mut modes = modes.iter();
+            modes
+                .find(|(_, mode)| mode.name.to_lowercase() == word)
+                .map(|(&id, _)| id)
+        })
+        .or_else(|| {
+            name.parse()
+                .ok()
+                .filter(|id| *id < ipc::MODES || modes.contains_key(id))
+        })
+}
+
+pub fn set_mode(socket: &Path, name: &str) -> io::Result<()> {
+    let modes = ipc::parse_modes_reply(&ask(socket, Request::Modes)?).map_err(io::Error::other)?;
+    let id = find_mode(name, &modes)
+        .ok_or_else(|| io::Error::other(format!("unknown mode {name:?}")))?;
+    let request = Request::Set {
+        mode: Some(id),
+        steady: None,
+        predictive: None,
+        auto: None,
+    };
+    let (settings, _) = ipc::parse_reply(&ask(socket, request)?).map_err(io::Error::other)?;
+    let mut out = format!("Mode: {}\n", mode_name(settings.mode, &modes));
+    if settings.auto {
+        out.push_str("Smart is on, so an app or battery rule can still select another mode.\n");
+    }
+    write_stdout(&out)
+}
+
+/// `on` of `None` toggles the current state.
+pub fn set_smart(socket: &Path, on: Option<bool>) -> io::Result<()> {
+    let settings = |line: String| {
+        ipc::parse_reply(&line)
+            .map(|(settings, _)| settings)
+            .map_err(io::Error::other)
+    };
+    let on = match on {
+        Some(on) => on,
+        None => !settings(ask(socket, Request::Get)?)?.auto,
+    };
+    let request = Request::Set {
+        mode: None,
+        steady: None,
+        predictive: None,
+        auto: Some(on),
+    };
+    let on = settings(ask(socket, request)?)?.auto;
+    write_stdout(if on { "Smart: on\n" } else { "Smart: off\n" })
 }
 
 /// Writes CLI output; a closed pipe (`openg15d get | head`) is not an error.

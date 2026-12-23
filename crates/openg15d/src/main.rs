@@ -2,6 +2,8 @@
 //!
 //! - `openg15d status`: one read-only snapshot.
 //! - `openg15d history 24h|7d|30d [--csv]`: read-only local history.
+//! - `openg15d mode NAME`: select a fan mode through the running service.
+//! - `openg15d smart on|off|toggle`: switch Smart through the running service.
 //! - `openg15d gmode toggle`: toggle G-Mode through the running service.
 //! - `openg15d run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict]
 //!   [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]`: the fan controller loop. With `--dry-run`
@@ -1117,6 +1119,30 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
             flag("--csv"),
         );
     }
+    if args.first().is_some_and(|arg| arg == "mode") {
+        let name = args.get(1).filter(|name| !name.starts_with("--"));
+        let name = name.ok_or_else(|| {
+            io::Error::other(
+                "usage: openg15d mode silent|balanced|gaming|render|battery|NUMBER|CUSTOM_NAME [--socket PATH]",
+            )
+        })?;
+        let socket = value("--socket").unwrap_or_else(|| ipc::SOCKET.into());
+        return cli::set_mode(Path::new(&socket), name);
+    }
+    if args.first().is_some_and(|arg| arg == "smart") {
+        let on = match args.get(1).map(String::as_str) {
+            Some("on") => Some(true),
+            Some("off") => Some(false),
+            Some("toggle") => None,
+            _ => {
+                return Err(io::Error::other(
+                    "usage: openg15d smart on|off|toggle [--socket PATH]",
+                ));
+            }
+        };
+        let socket = value("--socket").unwrap_or_else(|| ipc::SOCKET.into());
+        return cli::set_smart(Path::new(&socket), on);
+    }
     if args.first().is_some_and(|arg| arg == "gmode") {
         if args.get(1).map(String::as_str) != Some("toggle") {
             return Err(io::Error::other(
@@ -1222,7 +1248,7 @@ fn command(args: &[String], foreground: bool) -> io::Result<()> {
         }
         _ => {
             eprintln!(
-                "usage: openg15d status | get [--socket PATH] | history 24h|7d|30d [--csv] [--socket PATH] | gmode toggle [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
+                "usage: openg15d status | get [--socket PATH] | history 24h|7d|30d [--csv] [--socket PATH] | mode NAME [--socket PATH] | smart on|off|toggle [--socket PATH] | gmode toggle [--socket PATH] | keys [--seconds N] (Linux) | run [--dry-run] [--seconds N] [--mode N] [--steady] [--predict] [--socket PATH] [--state PATH] [--rules PATH] [--modes PATH]"
             );
             std::process::exit(2);
         }

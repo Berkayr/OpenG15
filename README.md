@@ -213,6 +213,7 @@ If another Windows app owns the key, the Performance page reports the conflict. 
 firmware G-Mode on supported Linux G-series/Alienware profiles and through AWCC on Windows;
 Linux falls back to full fans when firmware support is unavailable. Turning it off resumes the
 previous fan mode. A custom desktop shortcut can also run `openg15 --toggle-gmode`.
+On Linux, `openg15d mode silent` or `openg15d smart toggle` can be bound to a shortcut as well.
 On a G15 5530, a 60-second all-core load drew the same sustained CPU power and clock speed with
 and without firmware G-Mode on both Linux and Windows, and the GPU power limit did not change, so
 expect G-Mode to change fan speed rather than performance.
@@ -222,6 +223,8 @@ expect G-Mode to change fan speed rather than performance.
 ```sh
 openg15d status                       # hardware detection and current sensors (CPU clock on Linux)
 openg15d get                          # status and available GPU details from the service
+openg15d mode gaming                  # select a mode: silent, balanced, gaming, render, battery, or a custom mode's name
+openg15d smart toggle                 # Smart switching: on, off or toggle
 openg15d gmode toggle                 # toggle G-Mode and print its new state
 openg15d history 24h                  # history in local date/time (24h, 7d, 30d)
 openg15d history 7d --csv > history.csv # export the selected history range
@@ -250,7 +253,7 @@ openg15d run --dry-run --seconds 60 --socket "$demo_dir/service.sock" --state "$
 
 The controller also accepts `--mode N` (0–4 built-in modes, 5–12 existing custom modes),
 `--steady` and `--predict`. Windows foreground dry runs omit IPC and hardware writes.
-The UI, `get`, `history` and `gmode toggle` accept `--socket PATH` to connect to an alternate local service.
+The UI, `get`, `history`, `mode`, `smart` and `gmode toggle` accept `--socket PATH` to connect to an alternate local service.
 History CSV output uses the same aggregated buckets as the Health chart (6, 42 or 180 minutes
 for 24h, 7d or 30d). Columns include the bucket start as Unix seconds (UTC), duration,
 CPU and GPU min/average/max temperatures, GPU sleep percentage as reported by the service,
