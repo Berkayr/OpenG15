@@ -49,6 +49,12 @@ cargo build --release --workspace --locked
 sudo sh packaging/linux/install.sh
 ```
 
+To use less memory, build the UI with the software renderer only by replacing the build line
+with `cargo build --release --locked -p openg15d` and
+`cargo build --release --locked -p openg15 --no-default-features`. On a G15 5530 with Intel
+graphics (headless Weston, demo data), this reduced the UI's proportional memory (PSS) after
+its window had been opened from about 84 MB to 21 MB. CPU use during drawing was not measured.
+
 Uninstall from the extracted archive with `sudo ./uninstall.sh` (or
 `sudo sh packaging/linux/uninstall.sh` from source). Add `--purge` to remove system-wide
 settings, custom modes, rules and history.
