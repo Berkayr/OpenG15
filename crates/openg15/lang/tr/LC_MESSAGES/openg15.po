@@ -816,3 +816,9 @@ msgstr "Fan gücünü artır"
 
 msgid "Peak times are interval starts ({0} min, local time)."
 msgstr "Zirve saatleri aralık başlangıcını gösterir ({0} dk, yerel saat)."
+
+msgid "Filter running apps"
+msgstr "Çalışan uygulamaları filtrele"
+
+msgid "No matching running apps"
+msgstr "Eşleşen çalışan uygulama yok"

@@ -816,3 +816,9 @@ msgstr "Zwiększ moc wentylatora"
 
 msgid "Peak times are interval starts ({0} min, local time)."
 msgstr "Czasy szczytów oznaczają początek przedziału ({0} min, czas lokalny)."
+
+msgid "Filter running apps"
+msgstr "Filtruj uruchomione aplikacje"
+
+msgid "No matching running apps"
+msgstr "Brak pasujących uruchomionych aplikacji"

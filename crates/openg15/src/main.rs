@@ -1612,6 +1612,18 @@ fn connect_callbacks(
             .position(|entry| entry == value)
             .map_or(-1, |index| index as i32)
     });
+    ui.global::<UiUtilities>().on_filter_apps(|model, query| {
+        let query = query.trim().to_ascii_lowercase();
+        if query.is_empty() {
+            return model;
+        }
+        ModelRc::new(VecModel::from(
+            model
+                .iter()
+                .filter(|name| name.to_ascii_lowercase().contains(&query))
+                .collect::<Vec<_>>(),
+        ))
+    });
     let (weak, st) = (ui.as_weak(), state.clone());
     ui.on_history_range_changed(move |range| {
         if let Some(ui) = weak.upgrade() {
@@ -1796,6 +1808,7 @@ fn connect_callbacks(
             && ui.get_service_ok()
         {
             ui.set_running_apps(ModelRc::new(VecModel::from(running_apps(st.borrow().demo))));
+            ui.set_app_search("".into());
             ui.set_rule_app("".into());
             ui.set_rule_valid(false);
             ui.set_rule_mode(1);
@@ -2752,6 +2765,10 @@ mod tests {
                     3 => {
                         ui.invoke_open_rule();
                         save(name, "add-app", theme);
+                        ui.set_app_search("fire".into());
+                        save(name, "filter-app", theme);
+                        ui.set_app_search("no-match".into());
+                        save(name, "filter-empty", theme);
                         ui.set_adding_rule(false);
                         ui.set_smart(false);
                         ui.invoke_options_changed();

@@ -813,3 +813,9 @@ msgstr "提高风扇功率"
 
 msgid "Peak times are interval starts ({0} min, local time)."
 msgstr "峰值时间为时间段的起始时间（{0} 分钟，本地时间）。"
+
+msgid "Filter running apps"
+msgstr "筛选正在运行的应用"
+
+msgid "No matching running apps"
+msgstr "没有匹配的正在运行的应用"

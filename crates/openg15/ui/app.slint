@@ -548,12 +548,14 @@ component Choices inherits Rectangle {
 
 export global UiUtilities {
     pure callback model-index([string], string) -> int;
+    pure callback filter-apps([string], string) -> [string];
 }
 
 component ChoiceBox inherits Rectangle {
     in property <[string]> model;
     in property <int> current-index: -1;
     in property <string> current-value: root.current-index >= 0 ? root.model[root.current-index] : "";
+    in property <string> placeholder;
     property <bool> enabled: root.model.length > 0;
     callback selected(int, string);
     min-width: trigger.min-width;
@@ -573,7 +575,7 @@ component ChoiceBox inherits Rectangle {
         if root.enabled && i >= 0 { root.selected(i, value); }
     }
     trigger := Button {
-        text: root.current-value + "  ▾";
+        text: (root.current-value == "" ? root.placeholder : root.current-value) + "  ▾";
         enabled: root.enabled;
         accessible-role: none;
         clicked => { menu.show(); }
@@ -669,6 +671,8 @@ export component AppWindow inherits Window {
     in property <[RuleInfo]> rules;
     in-out property <bool> battery-rule: true;
     in property <[string]> running-apps;
+    in-out property <string> app-search;
+    property <[string]> matching-apps: UiUtilities.filter-apps(root.running-apps, root.app-search);
     in-out property <bool> adding-rule;
     in-out property <string> rule-app;
     in-out property <int> rule-mode: 1;
@@ -1364,13 +1368,19 @@ export component AppWindow inherits Window {
                     LineEdit { text <=> root.rule-app; placeholder-text: @tr("Process name"); accessible-label: @tr("Process name"); accessible-action-default => { self.focus(); } edited(text) => { root.validate-rule(text); } }
                     HorizontalLayout {
                         spacing: 8px;
-                        Text { text: @tr("Choose a running app"); color: Theme.muted; vertical-alignment: center; }
-                        ChoiceBox {
+                        Text { text: @tr("Filter running apps"); color: Theme.muted; vertical-alignment: center; }
+                        LineEdit { text <=> root.app-search; accessible-label: @tr("Filter running apps"); accessible-action-default => { self.focus(); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        if root.matching-apps.length > 0: ChoiceBox {
                             accessible-label: @tr("Choose a running app");
-                            model: root.running-apps;
+                            placeholder: @tr("Choose a running app");
+                            model: root.matching-apps;
                             current-value: root.rule-app;
                             selected(i, value) => { root.rule-app = value; root.validate-rule(value); }
                         }
+                        if root.matching-apps.length == 0: Text { text: @tr("No matching running apps"); color: Theme.muted; wrap: word-wrap; vertical-alignment: center; }
                     }
                     ChoiceBox { accessible-label: @tr("Mode"); model: root.mode-labels; current-index: root.rule-mode; selected(i, value) => { root.rule-mode = i; } }
                     HorizontalLayout {

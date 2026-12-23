@@ -813,3 +813,9 @@ msgstr "Zvýšit výkon ventilátoru"
 
 msgid "Peak times are interval starts ({0} min, local time)."
 msgstr "Časy špiček označují začátek intervalu ({0} min, místní čas)."
+
+msgid "Filter running apps"
+msgstr "Filtrovat spuštěné aplikace"
+
+msgid "No matching running apps"
+msgstr "Žádné odpovídající spuštěné aplikace"

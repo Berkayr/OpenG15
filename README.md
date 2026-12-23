@@ -183,6 +183,8 @@ disappears, the chosen mode returns after a 15-second hold. Edit rules in **Auto
 including rules targeting custom modes. Use the up/down arrows next to an app to change its
 priority. For example, move `steam-game` above `obs` to use Gaming while streaming a game.
 The rule order is saved by the service and applies on both Linux and Windows.
+When adding an app, type part of its process name in **Filter running apps** to narrow the
+picker. You can still enter any valid process name directly, including an app that is not running.
 
 To edit rules manually, copy `/etc/openg15/rules.example` to `/etc/openg15/rules` on Linux
 and run `sudo systemctl restart openg15d`. On Windows use

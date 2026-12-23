@@ -1,7 +1,7 @@
 use super::{Command, Configuration, CustomMode, Live, Request, TIMEOUTS, ipc};
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 #[cfg(not(windows))]
 use std::time::Duration;
@@ -237,12 +237,16 @@ pub(super) struct Connection {
 
 impl Connection {
     pub(super) fn new() -> Self {
+        static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         #[cfg(not(windows))]
-        let path =
-            std::env::temp_dir().join(format!("openg15-control-audit-{}.sock", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "openg15-control-audit-{}-{id}.sock",
+            std::process::id()
+        ));
         #[cfg(windows)]
         let path = PathBuf::from(format!(
-            r"\\.\pipe\openg15-control-audit-{}",
+            r"\\.\pipe\openg15-control-audit-{}-{id}",
             std::process::id()
         ));
         let service = Arc::new(Mutex::new(FakeService::default()));

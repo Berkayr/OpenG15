@@ -813,3 +813,9 @@ msgstr "Ventilatorvermogen verhogen"
 
 msgid "Peak times are interval starts ({0} min, local time)."
 msgstr "Piektijden geven het begin van het interval aan ({0} min, lokale tijd)."
+
+msgid "Filter running apps"
+msgstr "Actieve apps filteren"
+
+msgid "No matching running apps"
+msgstr "Geen overeenkomende actieve apps"

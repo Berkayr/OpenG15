@@ -816,3 +816,9 @@ msgstr "Lüfterleistung erhöhen"
 
 msgid "Peak times are interval starts ({0} min, local time)."
 msgstr "Spitzenzeiten geben den Intervallbeginn an ({0} Min., Ortszeit)."
+
+msgid "Filter running apps"
+msgstr "Laufende Apps filtern"
+
+msgid "No matching running apps"
+msgstr "Keine passenden laufenden Apps"

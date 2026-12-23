@@ -813,3 +813,9 @@ msgstr "Aumentar potência da ventoinha"
 
 msgid "Peak times are interval starts ({0} min, local time)."
 msgstr "Os horários dos picos indicam o início do intervalo ({0} min, hora local)."
+
+msgid "Filter running apps"
+msgstr "Filtrar aplicativos em execução"
+
+msgid "No matching running apps"
+msgstr "Nenhum aplicativo em execução correspondente"

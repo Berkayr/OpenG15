@@ -176,6 +176,7 @@ impl Fixture {
                 ),
                 (
                     u.get_adding_rule(),
+                    u.get_app_search(),
                     u.get_rule_app(),
                     u.get_rule_mode(),
                     u.get_rule_valid(),
@@ -668,6 +669,7 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
         ],
         View::Rule => &[
             "Process name",
+            "Filter running apps",
             "Choose a running app",
             "Mode",
             "Save",
@@ -918,6 +920,76 @@ fn audit_unavailable(connection: &Connection) {
     assert!(ui.get_service_ok() && ui.get_cap_charge());
     slint::platform::update_timers_and_animations();
     assert!(controls(ui).iter().any(|(key, _)| key.label == "Gaming"));
+}
+
+#[test]
+fn running_app_search_keeps_manual_entry_and_filters_the_picker() {
+    i_slint_backend_testing::init_no_event_loop();
+    let connection = Connection::new();
+    let fixture = Fixture::new(&connection, View::Rule);
+    let ui = &fixture.ui;
+    let search = Control {
+        role: Role::TextInput,
+        label: "Filter running apps".into(),
+    };
+    let combo = Control {
+        role: Role::Combobox,
+        label: "Choose a running app".into(),
+    };
+    let keypress = |text: &str| {
+        ui.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.into() });
+        ui.window()
+            .dispatch_event(slint::platform::WindowEvent::KeyReleased { text: text.into() });
+        slint::platform::update_timers_and_animations();
+    };
+    find(ui, &search).invoke_accessible_default_action();
+    keypress("Z");
+    assert!(controls(ui).iter().all(|(key, _)| key != &combo));
+    assert_eq!(
+        ElementHandle::find_by_accessible_label(ui, "No matching running apps").count(),
+        1
+    );
+    assert_eq!(ui.get_rule_app(), "audit-app");
+    assert!(ui.get_rule_valid());
+    keypress("\u{0008}");
+    for key in ["O", "T", "H", "E", "R"] {
+        keypress(key);
+    }
+    assert_eq!(ui.get_rule_app(), "audit-app");
+    assert!(connection.take_lines().is_empty());
+    find(ui, &combo).invoke_accessible_default_action();
+    slint::platform::update_timers_and_animations();
+    let items = all_menu_items(ui, &combo);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].label, "audit-other");
+    find(ui, &items[0]).invoke_accessible_default_action();
+    slint::platform::update_timers_and_animations();
+    assert_eq!(ui.get_rule_app(), "audit-other");
+    assert!(ui.get_rule_valid());
+    find(
+        ui,
+        &Control {
+            role: Role::Button,
+            label: "Save".into(),
+        },
+    )
+    .invoke_accessible_default_action();
+    assert!(
+        connection
+            .take_lines()
+            .contains(&"rule-add app=audit-other mode=1\n".into())
+    );
+    assert!(!ui.get_adding_rule());
+    ui.invoke_open_rule();
+    ui.set_running_apps(ModelRc::new(VecModel::from(vec![
+        "audit-app".into(),
+        "audit-other".into(),
+    ])));
+    slint::platform::update_timers_and_animations();
+    find(ui, &combo).invoke_accessible_default_action();
+    slint::platform::update_timers_and_animations();
+    assert_eq!(all_menu_items(ui, &combo).len(), 2);
 }
 
 #[test]

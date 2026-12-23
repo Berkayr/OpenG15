@@ -813,3 +813,9 @@ msgstr "ファン出力を上げる"
 
 msgid "Peak times are interval starts ({0} min, local time)."
 msgstr "ピーク時刻は区間の開始時刻です（{0} 分、現地時刻）。"
+
+msgid "Filter running apps"
+msgstr "実行中のアプリを絞り込む"
+
+msgid "No matching running apps"
+msgstr "一致する実行中のアプリがありません"
