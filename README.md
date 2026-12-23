@@ -213,7 +213,7 @@ expect G-Mode to change fan speed rather than performance.
 ## Command line
 
 ```sh
-openg15d status                       # hardware detection and current sensors
+openg15d status                       # hardware detection and current sensors (CPU clock on Linux)
 openg15d get                          # status and available GPU details from the service
 openg15d gmode toggle                 # toggle G-Mode and print its new state
 openg15d history 24h                  # history in local date/time (24h, 7d, 30d)

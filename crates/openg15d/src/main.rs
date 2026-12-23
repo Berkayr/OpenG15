@@ -95,6 +95,10 @@ fn status() -> io::Result<()> {
     let b = detect(true)?;
     let s = Backend::snapshot(&b);
     print_snapshot(&s);
+    #[cfg(not(windows))]
+    if let Some(mhz) = openg15_core::linux::cpu_clock_mhz(Path::new("/")) {
+        println!("clock CPU        {mhz:>5} MHz (fastest core)");
+    }
     println!("choices {:?}", b.choices());
     Ok(())
 }

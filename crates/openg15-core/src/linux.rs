@@ -35,6 +35,21 @@ pub fn on_ac(root: &Path) -> Option<bool> {
     offline.then_some(false)
 }
 
+/// Current clock of the fastest CPU core in MHz (cpufreq, read-only).
+pub fn cpu_clock_mhz(root: &Path) -> Option<u32> {
+    fs::read_dir(root.join("sys/devices/system/cpu/cpufreq"))
+        .ok()?
+        .flatten()
+        .filter_map(|policy| {
+            read_trim(&policy.path().join("scaling_cur_freq"))
+                .ok()?
+                .parse::<u32>()
+                .ok()
+        })
+        .max()
+        .map(|khz| khz / 1000)
+}
+
 /// CPU package power from the RAPL energy counter (needs root to read).
 #[derive(Debug)]
 pub struct Rapl {
@@ -343,6 +358,23 @@ mod tests {
             "dell-pc\n",
         );
         root
+    }
+
+    #[test]
+    fn cpu_clock_is_the_fastest_readable_policy() {
+        let root = fake_root();
+        assert_eq!(cpu_clock_mhz(&root), None);
+        for (policy, khz) in [
+            ("policy0", "800000\n"),
+            ("policy1", "4899999\n"),
+            ("policy2", "x\n"),
+        ] {
+            let dir = root.join("sys/devices/system/cpu/cpufreq").join(policy);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("scaling_cur_freq"), khz).unwrap();
+        }
+        assert_eq!(cpu_clock_mhz(&root), Some(4899));
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
