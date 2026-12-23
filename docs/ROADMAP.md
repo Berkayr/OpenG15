@@ -10,7 +10,6 @@ Linux and Windows feature matrix. Future work is exploratory.
 
 ## Later
 
-- Improve fan behaviour at idle, where firmware may cycle the fans on and off.
 - Windows NVIDIA GPU activity and sleep reporting, once a reliable non-waking
   power-state check is verified.
 - GPU overclock presets with stability testing, subject to supported vendor interfaces.
