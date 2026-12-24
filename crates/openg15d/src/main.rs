@@ -43,7 +43,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use openg15_core::backend::Backend;
+use openg15_core::backend::{Backend, FanInput};
 use openg15_core::features::Command;
 use openg15_core::ipc::{self, Configuration, Live, Request};
 #[cfg(not(windows))]
@@ -834,7 +834,8 @@ fn run(
             "Dry-run: no hardware commands or IPC state writes; CPU package power and GPU activity are unavailable."
         );
     }
-    let first = initial.hottest_c().unwrap_or(99.0);
+    let mut input = FanInput::default();
+    let first = input.read(&initial, false);
     let mut c = Controller::new(cfg, first);
     let mut firmware = firmware::Firmware::new(!apply(&b, Controller::release(), dry)?);
     let mut resume = firmware::Resume::new();
@@ -904,7 +905,18 @@ fn run(
         }
         let s = Backend::snapshot(&b);
         // Unreadable sensors count as hot: fail towards more cooling.
-        let raw = s.hottest_c().unwrap_or(99.0);
+        let was_lost = input.cpu_lost();
+        let raw = input.read(&s, resumed);
+        if input.cpu_lost() != was_lost {
+            eprintln!(
+                "openg15d: {}",
+                if was_lost {
+                    "CPU temperature is readable again"
+                } else {
+                    "CPU temperature is unreadable; using full fans until it returns"
+                }
+            );
+        }
         #[cfg(not(windows))]
         let cpu_w = rapl.as_mut().and_then(|r| r.watts(now));
         #[cfg(not(windows))]

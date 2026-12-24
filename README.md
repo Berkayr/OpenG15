@@ -114,7 +114,8 @@ On Linux, install suitable system fonts for Japanese, Chinese and Korean.
 **Fan control.** The curves use estimated noise levels ([fan-noise.md](docs/fan-noise.md)).
 Fans rise quickly and slow down gradually. Steady ignores small temperature drops; Predictive
 holds speed under sustained CPU power and slows the descent (further on Linux when the NVIDIA
-GPU is awake). At 95 °C the controller requests full speed. It reapplies the active thermal
+GPU is awake). At 95 °C, or when a working CPU sensor misses three readings in a row, the
+controller requests full speed. It reapplies the active thermal
 settings if firmware resets them and restores firmware defaults on orderly service shutdown.
 In **Fans**, duplicate a built-in mode or edit a custom one. Select a curve point on the graph
 or use the previous/next arrows, then adjust its temperature in 1 °C steps and fan power in
