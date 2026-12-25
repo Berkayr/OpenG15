@@ -608,7 +608,7 @@ impl State {
         let (active, why) = if self.demo_gmode {
             (2, "gmode".into())
         } else {
-            self.data.decide(&procs, Some(true))
+            self.data.decide(&procs, Some(true), None)
         };
         show_live(
             ui,
@@ -882,7 +882,7 @@ impl State {
                 })
                 .collect::<Vec<_>>(),
         )));
-        ui.set_battery_rule(self.data.battery);
+        ui.set_battery_limit(self.data.battery.into());
     }
 
     fn refresh(&mut self, ui: &AppWindow) {
@@ -1864,9 +1864,12 @@ fn connect_callbacks(
         }
     });
     let (weak, st) = (ui.as_weak(), state.clone());
-    ui.on_battery_changed(move |on| {
+    ui.on_battery_changed(move |limit| {
         if let Some(ui) = weak.upgrade() {
-            ui.set_rule_error(!st.borrow_mut().change(&ui, Request::BatteryRule(on)));
+            ui.set_rule_error(
+                !st.borrow_mut()
+                    .change(&ui, Request::BatteryRule(limit as u8)),
+            );
         }
     });
 }
@@ -2262,8 +2265,8 @@ mod tests {
             state.borrow().data.rules,
             openg15_core::rules::default_rules()
         );
-        ui.invoke_battery_changed(false);
-        assert!(!ui.get_battery_rule());
+        ui.invoke_battery_changed(0);
+        assert_eq!(ui.get_battery_limit(), 0);
         ui.set_smart(false);
         ui.invoke_options_changed();
         ui.invoke_mode_selected(5);

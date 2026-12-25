@@ -746,7 +746,11 @@ fn run(
     let mut procs = automatic::scan_processes(root);
     let mut next_scan = SCAN_INTERVAL;
     let mut conflict = conflict::scan(root, &procs);
-    let mut selection = automatic::Selection::new(data.decide(&procs, automatic::on_ac(root)));
+    let mut selection = automatic::Selection::new(data.decide(
+        &procs,
+        automatic::on_ac(root),
+        automatic::rule_charge(root, ""),
+    ));
     let history_path = state.with_file_name("history");
     let mut history = if !dry || history_path != Path::new(STATE).with_file_name("history") {
         match history::Ring::open(&history_path) {
@@ -892,7 +896,11 @@ fn run(
             selection = automatic::Selection::new((active, why));
         } else if !gmode {
             selection.update(
-                data.decide(&procs, automatic::on_ac(root)),
+                data.decide(
+                    &procs,
+                    automatic::on_ac(root),
+                    automatic::rule_charge(root, &selection.why),
+                ),
                 data.settings.auto && !changed,
                 elapsed,
             );
@@ -1370,18 +1378,15 @@ mod tests {
         let (rules, battery, errors) = rules::parse_file(&text, &modes);
         assert!(errors.is_empty());
         assert_eq!(rules.len(), rules::default_rules().len() + 1);
-        assert!(!battery);
+        assert_eq!(battery, 0);
         assert!(text.contains("editor = custom:Quiet%20work"));
         assert!(send("rule-move app=editor direction=up\n").starts_with("ok"));
         let (moved, battery) = ipc::parse_rules_reply(&send("rules\n")).unwrap();
         assert_eq!(moved[7].app(), "editor");
         assert_eq!(moved[8].app(), "gamescope");
-        assert!(!battery);
+        assert_eq!(battery, 0);
         let text = std::fs::read_to_string(root.join("rules")).unwrap();
-        assert_eq!(
-            rules::parse_file(&text, &modes),
-            (moved.clone(), false, vec![])
-        );
+        assert_eq!(rules::parse_file(&text, &modes), (moved.clone(), 0, vec![]));
         assert!(send("rule-move app=blender direction=up\n").starts_with("err"));
         assert!(send("rule-move app=unknown direction=down\n").starts_with("err"));
         assert!(send("rule-move app=gamescope direction=down\n").starts_with("err"));
@@ -1413,7 +1418,7 @@ mod tests {
         );
         assert_eq!(
             ipc::parse_rules_reply(&send("rules\n")).unwrap(),
-            (rules::default_rules(), false)
+            (rules::default_rules(), 0)
         );
         assert!(send("get\r\n").starts_with("ok"));
         assert!(send("set mode=2\r\n").starts_with("ok"));

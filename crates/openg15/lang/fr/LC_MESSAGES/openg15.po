@@ -828,3 +828,9 @@ msgstr "Consommation : {0} W"
 
 msgid "Using {0} W, about {1} h {2} min left at this rate"
 msgstr "Consommation : {0} W, environ {1} h {2} min restantes à ce rythme"
+
+msgid "At any charge"
+msgstr "Quel que soit le niveau de charge"
+
+msgid "At {0}% or below"
+msgstr "À {0} % ou moins"

@@ -669,7 +669,7 @@ export component AppWindow inherits Window {
     }
     in property <[string]> mode-labels;
     in property <[RuleInfo]> rules;
-    in-out property <bool> battery-rule: true;
+    in-out property <int> battery-limit: 100;
     in property <[string]> running-apps;
     in-out property <string> app-search;
     property <[string]> matching-apps: UiUtilities.filter-apps(root.running-apps, root.app-search);
@@ -781,7 +781,7 @@ export component AppWindow inherits Window {
     callback save-rule(string, int);
     callback delete-rule(string);
     callback move-rule(string, bool);
-    callback battery-changed(bool);
+    callback battery-changed(int);
     out property <string> behaviour-status: root.gmode ? @tr("G-Mode") : root.smart ? @tr("Smart: switches modes for your apps and on battery") : @tr("Manual: stays on {0}", root.chosen-title);
     out property <bool> manual-banner: !root.smart;
     in property <[CurveInfo]> curves: [ {}, {}, {}, {}, {} ];
@@ -1399,9 +1399,19 @@ export component AppWindow inherits Window {
                 Option {
                     enabled: root.service-ok;
                             title: @tr("Switch to Battery when unplugged");
-                    on: root.battery-rule;
+                    on: root.battery-limit > 0;
                     opacity: root.smart && root.service-ok ? 1 : 0.55;
-                    toggled => { root.battery-changed(!root.battery-rule); }
+                    toggled => { root.battery-changed(root.battery-limit > 0 ? 0 : 100); }
+                }
+                if root.service-ok && root.battery-limit > 0: HorizontalLayout {
+                    alignment: end;
+                    ChoiceBox {
+                        accessible-label: @tr("Switch to Battery when unplugged");
+                        opacity: root.smart ? 1 : 0.55;
+                        model: [@tr("At any charge"), @tr("At {0}% or below", 50), @tr("At {0}% or below", 30), @tr("At {0}% or below", 20)];
+                        current-value: root.battery-limit >= 100 ? @tr("At any charge") : @tr("At {0}% or below", root.battery-limit);
+                        selected(i, value) => { root.battery-changed([100, 50, 30, 20][i]); }
+                    }
                 }
                 VerticalLayout {
                     vertical-stretch: 0;

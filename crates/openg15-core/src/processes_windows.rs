@@ -74,3 +74,12 @@ pub fn on_ac(_: &Path) -> Option<bool> {
         _ => None,
     }
 }
+
+/// Charge of the battery in percent.
+pub fn battery_charge(_: &Path) -> Option<u8> {
+    let mut power = SYSTEM_POWER_STATUS::default();
+    // SAFETY: the structure is writable and sized for GetSystemPowerStatus.
+    unsafe { GetSystemPowerStatus(&mut power).ok()? };
+    // Windows reports 255 when the charge is unknown.
+    Some(power.BatteryLifePercent).filter(|percent| *percent <= 100)
+}

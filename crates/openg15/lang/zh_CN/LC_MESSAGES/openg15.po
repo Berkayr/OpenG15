@@ -828,3 +828,9 @@ msgstr "耗电 {0} W"
 
 msgid "Using {0} W, about {1} h {2} min left at this rate"
 msgstr "耗电 {0} W，按此速度约剩 {1} 小时 {2} 分钟"
+
+msgid "At any charge"
+msgstr "任意电量"
+
+msgid "At {0}% or below"
+msgstr "电量为 {0}% 或更低时"

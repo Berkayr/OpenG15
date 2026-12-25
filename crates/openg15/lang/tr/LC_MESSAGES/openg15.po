@@ -831,3 +831,9 @@ msgstr "{0} W kullanılıyor"
 
 msgid "Using {0} W, about {1} h {2} min left at this rate"
 msgstr "{0} W kullanılıyor, bu hızla yaklaşık {1} sa {2} dk kaldı"
+
+msgid "At any charge"
+msgstr "Şarj ne olursa olsun"
+
+msgid "At {0}% or below"
+msgstr "Şarj %{0} veya altındayken"

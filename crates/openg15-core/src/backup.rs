@@ -220,7 +220,7 @@ mod tests {
         assert_eq!(result.modes[&6], wanted.modes[&6]);
         assert_eq!(result.modes[&7], wanted.modes[&5]);
         assert_eq!(result.settings.mode, 7);
-        assert!(!result.battery);
+        assert_eq!(result.battery, 0);
         let rules = |data: &Configuration| rules::save_file(&data.rules, data.battery, &data.modes);
         assert_eq!(rules(&result), rules(&wanted));
     }

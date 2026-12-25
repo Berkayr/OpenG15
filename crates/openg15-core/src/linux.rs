@@ -35,6 +35,14 @@ pub fn on_ac(root: &Path) -> Option<bool> {
     offline.then_some(false)
 }
 
+/// Charge of the main battery in percent.
+pub fn battery_charge(root: &Path) -> Option<u8> {
+    read_trim(&root.join("sys/class/power_supply/BAT0/capacity"))
+        .ok()?
+        .parse()
+        .ok()
+}
+
 /// Current clock of the fastest CPU core in MHz (cpufreq, read-only).
 pub fn cpu_clock_mhz(root: &Path) -> Option<u32> {
     fs::read_dir(root.join("sys/devices/system/cpu/cpufreq"))

@@ -89,7 +89,7 @@ Uninstall stops the installed UI and removes its startup entry for the invoking 
 |---|---|---|
 | Five fan modes (Silent, Balanced, Gaming, Render / 3D, Battery), estimated noise ceilings and eight custom modes with name, emoji and editable curves | Yes | Yes |
 | Smooth fan control, optional Steady and Predictive holds, G-Mode (firmware mode or full fans), G key | Yes (supported evdev devices) | Yes (UI or tray running; Predictive has no CPU power readings) |
-| Smart switching by running app or power source, editable rules, conflict warnings and first-run help | Yes | Yes |
+| Smart switching by running app, power source or low battery charge, editable rules, conflict warnings and first-run help | Yes | Yes |
 | Export and import modes, rules and fan options as a text file (command line) | Yes | Yes |
 | Select a mode or toggle Smart from the command line | Yes | Yes |
 | Tray mode switching, Smart/G-Mode toggle, start at login, system/light/dark theme | Yes | Yes |
@@ -194,6 +194,8 @@ disappears, the chosen mode returns after a 15-second hold. Edit rules in **Auto
 including rules targeting custom modes. Use the up/down arrows next to an app to change its
 priority. For example, move `steam-game` above `obs` to use Gaming while streaming a game.
 The rule order is saved by the service and applies on both Linux and Windows.
+The battery rule can apply whenever the laptop is unplugged, or only once the charge falls to
+50%, 30% or 20%.
 When adding an app, type part of its process name in **Filter running apps** to narrow the
 picker. You can still enter any valid process name directly, including an app that is not running.
 
@@ -203,7 +205,7 @@ and run `sudo systemctl restart openg15d`. On Windows use
 `Restart-Service OpenG15` in an elevated PowerShell. A custom file replaces the defaults.
 Built-in rule lines use `process-name = quiet|balanced|gaming|render|battery`
 (`quiet` means Silent), `steam-game` matches Steam games, and `@battery = off` disables the
-battery rule.
+battery rule. `@battery = 30` applies it only at a charge of 30% or below (1–99).
 
 The tray can reopen the window, select modes, toggle Smart or G-Mode and quit. Closing the
 window keeps the UI in the tray by default. Change it in Settings → **Keep running in the

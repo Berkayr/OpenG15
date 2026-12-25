@@ -13,10 +13,11 @@
 //! - `modes` → `ok modes ` followed by zero or more mode-save records separated by `|`.
 //! - `mode-save [id=N] name=NAME icon=EMOJI points=40:0,60:10` creates (no id)
 //!   or replaces an existing custom mode; `mode-del id=N` removes it.
-//! - `rules` → `ok rules on|off APP:N APP:N ...` (battery flag, then ordered rules).
+//! - `rules` → `ok rules on|off|1-99 APP:N APP:N ...` (battery flag, then ordered rules).
 //! - `rule-add app=NAME mode=WORD|N` adds or replaces an app rule;
 //!   `rule-del app=NAME` removes it; `rule-move app=NAME direction=up|down`
-//!   changes its priority; `battery-rule on|off` sets the battery flag.
+//!   changes its priority; `battery-rule on|off|1-99` sets the battery flag; a number
+//!   applies the rule only at or below that charge in percent.
 //! - `caps` → `ok caps` with feature flags and supported timeout options.
 //!   Linux `dboost=1 dbooston=0|1 dboostactive=0|1` reports availability, enablement and activity.
 //! - `gpu` → `ok gpu state=none|sleep|unknown|on`; only `on` includes
@@ -56,7 +57,7 @@
 //! Values are UTF-8 with ASCII whitespace, percent and delimiters escaped as %HH
 //! (e.g. `name=Quiet%20work`, `icon=` for none). Requests including LF fit 256 bytes.
 //! The modes file stores one mode-save record per line; the rules file uses
-//! `@battery = on|off` and `app = custom:ENCODED_NAME` for custom modes.
+//! `@battery = on|off|1-99` and `app = custom:ENCODED_NAME` for custom modes.
 //!
 //! Plain text keeps the service free of extra dependencies and easy to test
 //! with `socat`.
@@ -164,7 +165,7 @@ pub enum Request {
         app: String,
         up: bool,
     },
-    BatteryRule(bool),
+    BatteryRule(u8),
     Set {
         mode: Option<u8>,
         steady: Option<bool>,
@@ -222,8 +223,7 @@ impl Request {
             Some("modes") if words.next().is_none() => Ok(Self::Modes),
             Some("rules") if words.next().is_none() => Ok(Self::Rules),
             Some("battery-rule") => match (words.next(), words.next()) {
-                (Some("on"), None) => Ok(Self::BatteryRule(true)),
-                (Some("off"), None) => Ok(Self::BatteryRule(false)),
+                (Some(word), None) => rules::parse_battery(word).map(Self::BatteryRule),
                 _ => Err("invalid battery flag".into()),
             },
             Some(command @ ("mode-save" | "mode-del" | "rule-add" | "rule-del" | "rule-move")) => {
@@ -347,7 +347,7 @@ impl fmt::Display for Request {
                 encode(app),
                 if *up { "up" } else { "down" }
             ),
-            Self::BatteryRule(on) => write!(f, "battery-rule {}", if *on { "on" } else { "off" }),
+            Self::BatteryRule(limit) => write!(f, "battery-rule {}", rules::battery_word(*limit)),
             Self::Set {
                 mode,
                 steady,
@@ -958,7 +958,8 @@ pub struct Configuration {
     pub settings: Settings,
     pub modes: CustomModes,
     pub rules: Vec<Rule>,
-    pub battery: bool,
+    /// Highest charge at which the battery rule applies: 0 = off, 100 = always.
+    pub battery: u8,
 }
 
 impl Default for Configuration {
@@ -967,7 +968,7 @@ impl Default for Configuration {
             settings: Settings::default(),
             modes: CustomModes::new(),
             rules: rules::default_rules(),
-            battery: true,
+            battery: 100,
         }
     }
 }
@@ -984,13 +985,23 @@ impl Configuration {
             .unwrap_or_else(|| crate::FanCurve::for_mode(id.into()))
     }
 
-    pub fn decide(&self, procs: &[rules::ProcInfo], ac: Option<bool>) -> (u8, String) {
+    pub fn decide(
+        &self,
+        procs: &[rules::ProcInfo],
+        ac: Option<bool>,
+        charge: Option<u8>,
+    ) -> (u8, String) {
+        let battery = match self.battery {
+            0 => false,
+            1..100 => charge.is_some_and(|charge| charge <= self.battery),
+            _ => true,
+        };
         rules::decide(
             self.settings.mode,
             self.settings.auto,
             &self.rules,
             procs,
-            ac.filter(|_| self.battery),
+            ac.filter(|_| battery),
         )
     }
 
@@ -1069,7 +1080,7 @@ impl Configuration {
                 .ok_or("rule is already at the edge")?;
                 self.rules.swap(index, target);
             }
-            Request::BatteryRule(on) => self.battery = on,
+            Request::BatteryRule(limit) => self.battery = limit,
             _ => {}
         }
         Ok(())
@@ -1083,7 +1094,7 @@ impl Configuration {
             )),
             Request::Rules => Some(format!(
                 "ok rules {}{}",
-                if self.battery { "on" } else { "off" },
+                rules::battery_word(self.battery),
                 self.rules
                     .iter()
                     .map(|r| format!(" {}:{}", encode(r.app()), r.mode))
@@ -1104,16 +1115,12 @@ pub fn parse_modes_reply(line: &str) -> Result<CustomModes, String> {
     )
 }
 
-pub fn parse_rules_reply(line: &str) -> Result<(Vec<Rule>, bool), String> {
+pub fn parse_rules_reply(line: &str) -> Result<(Vec<Rule>, u8), String> {
     let mut words = line.split_ascii_whitespace();
     if words.next() != Some("ok") || words.next() != Some("rules") {
         return Err("invalid rules reply".into());
     }
-    let battery = match words.next() {
-        Some("on") => true,
-        Some("off") => false,
-        _ => return Err("invalid battery flag".into()),
-    };
+    let battery = rules::parse_battery(words.next().unwrap_or_default())?;
     let rules = words
         .map(|w| {
             let (app, mode) = w.rsplit_once(':').ok_or("invalid rule")?;
@@ -1172,8 +1179,9 @@ mod configuration_tests {
                 app: "my-app".into(),
                 up: false,
             },
-            Request::BatteryRule(true),
-            Request::BatteryRule(false),
+            Request::BatteryRule(100),
+            Request::BatteryRule(30),
+            Request::BatteryRule(0),
         ] {
             assert_eq!(Request::parse(&req.to_string()), Ok(req));
         }
@@ -1216,6 +1224,8 @@ mod configuration_tests {
             "rule-move app=x direction=up direction=down",
             "rule-move app=x direction=up extra=1",
             "battery-rule maybe",
+            "battery-rule 0",
+            "battery-rule 100",
             "battery-rule on extra",
         ] {
             assert!(Request::parse(bad).is_err(), "{bad}");
@@ -1237,7 +1247,7 @@ mod configuration_tests {
                 steam: true,
             },
         ];
-        assert_eq!(data.decide(&procs, Some(true)).0, 3);
+        assert_eq!(data.decide(&procs, Some(true), None).0, 3);
         for _ in 0..2 {
             data.execute(Request::RuleMove {
                 app: "steam-game".into(),
@@ -1246,7 +1256,7 @@ mod configuration_tests {
             .unwrap();
         }
         assert_eq!(
-            data.decide(&procs, Some(true)),
+            data.decide(&procs, Some(true), None),
             (2, "app:steam-game".into())
         );
         let mut duplicate = data.rules[4].clone();
@@ -1285,16 +1295,16 @@ mod configuration_tests {
         data.execute(Request::parse("set mode=5").unwrap()).unwrap();
         data.execute(Request::parse("rule-add app=my-app mode=5").unwrap())
             .unwrap();
-        data.execute(Request::BatteryRule(false)).unwrap();
+        data.execute(Request::BatteryRule(0)).unwrap();
         let rules_text = rules::save_file(&data.rules, data.battery, &data.modes);
         let (parsed, battery, errors) = rules::parse_file(&rules_text, &data.modes);
         assert!(errors.is_empty(), "{errors:?}");
-        assert_eq!((parsed, battery), (data.rules.clone(), false));
+        assert_eq!((parsed, battery), (data.rules.clone(), 0));
         assert_eq!(
             parse_rules_reply(&data.list_reply(&Request::Rules).unwrap()).unwrap(),
-            (data.rules.clone(), false)
+            (data.rules.clone(), 0)
         );
-        assert_eq!(data.decide(&[], Some(false)), (5, String::new()));
+        assert_eq!(data.decide(&[], Some(false), None), (5, String::new()));
         data.execute(Request::ModeDel(5)).unwrap();
         assert_eq!(data.settings.mode, 1);
         assert_eq!(data.rules, rules::default_rules());
@@ -1399,6 +1409,37 @@ mod property_tests {
             request_round_trip(&format!("rule-add app={token} mode=1"));
             let _ = decode(&lossy);
         }
+    }
+
+    #[test]
+    fn battery_rule_can_wait_for_a_low_charge() {
+        let mut data = Configuration::default();
+        let battery = (4, "battery".to_string());
+        let chosen = (1, String::new());
+        assert_eq!(data.decide(&[], Some(false), Some(90)), battery);
+        assert_eq!(data.decide(&[], Some(false), None), battery);
+        data.execute(Request::parse("battery-rule 30").unwrap())
+            .unwrap();
+        for (ac, charge, expected) in [
+            (Some(false), Some(31), &chosen),
+            (Some(false), Some(30), &battery),
+            (Some(false), Some(0), &battery),
+            (Some(false), None, &chosen),
+            (Some(true), Some(10), &chosen),
+            (None, Some(10), &chosen),
+        ] {
+            assert_eq!(&data.decide(&[], ac, charge), expected, "{ac:?} {charge:?}");
+        }
+        let game = [rules::ProcInfo {
+            comm: "gamescope".into(),
+            steam: false,
+        }];
+        assert_eq!(data.decide(&game, Some(false), Some(10)).0, 2);
+        let reply = data.list_reply(&Request::Rules).unwrap();
+        assert_eq!(parse_rules_reply(&reply).unwrap().1, 30);
+        config_round_trip(&data.modes, "@battery = 30\n");
+        data.execute(Request::BatteryRule(0)).unwrap();
+        assert_eq!(data.decide(&[], Some(false), Some(0)), chosen);
     }
 
     fn config_round_trip(modes: &CustomModes, input: &str) {

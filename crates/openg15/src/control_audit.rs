@@ -190,7 +190,7 @@ impl Fixture {
                     u.get_steady(),
                     u.get_predictive(),
                     u.get_gmode(),
-                    u.get_battery_rule(),
+                    u.get_battery_limit(),
                     u.get_power_preset(),
                     u.get_keyboard_level(),
                     u.get_timeout_ac(),
@@ -360,6 +360,10 @@ fn expected(
                 "kbd-timeout ac={} batt={label}",
                 u.get_timeout_ac()
             )),
+            "Switch to Battery when unplugged" => Some(match label {
+                "At any charge" => "battery-rule on".into(),
+                _ => format!("battery-rule {}", &label[3..label.len() - 10]),
+            }),
             _ => None,
         };
     }
@@ -444,9 +448,13 @@ fn expected(
         "Fn Lock" => format!("fnlock {}", if u.get_fnlock() { "off" } else { "on" }),
         "Turn on G-Mode" => "gmode on".into(),
         "Turn off G-Mode" => "gmode off".into(),
-        "Switch to Battery when unplugged" => format!(
+        "Switch to Battery when unplugged" if key.role == Role::Switch => format!(
             "battery-rule {}",
-            if u.get_battery_rule() { "off" } else { "on" }
+            if u.get_battery_limit() > 0 {
+                "off"
+            } else {
+                "on"
+            }
         ),
         "Save" if matches!(view, View::NewMode | View::EditMode) => Request::ModeSave {
             id: (view == View::EditMode).then_some(7),
@@ -1089,6 +1097,7 @@ fn every_control_has_an_effect() {
                     "Language" => Some(LANGUAGES.len()),
                     "On AC power" | "On battery" => Some(TIMEOUTS.len()),
                     "Mode" => Some(6),
+                    "Switch to Battery when unplugged" => Some(4),
                     "Choose a running app" => Some(2),
                     _ => None,
                 };

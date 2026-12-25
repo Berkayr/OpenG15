@@ -828,3 +828,9 @@ msgstr "消費電力 {0} W"
 
 msgid "Using {0} W, about {1} h {2} min left at this rate"
 msgstr "消費電力 {0} W、このペースで残り約{1}時間{2}分"
+
+msgid "At any charge"
+msgstr "充電量に関係なく"
+
+msgid "At {0}% or below"
+msgstr "{0}% 以下のとき"

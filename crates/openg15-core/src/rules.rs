@@ -80,15 +80,36 @@ impl Rule {
     }
 }
 
+/// Reads the battery flag: the highest charge at which the battery rule applies, 0 = off.
+pub fn parse_battery(word: &str) -> Result<u8, String> {
+    match word {
+        "on" => Ok(100),
+        "off" => Ok(0),
+        _ => word
+            .parse()
+            .ok()
+            .filter(|percent| (1..100).contains(percent))
+            .ok_or_else(|| "invalid battery flag".into()),
+    }
+}
+
+pub fn battery_word(limit: u8) -> String {
+    match limit {
+        0 => "off".into(),
+        1..100 => limit.to_string(),
+        _ => "on".into(),
+    }
+}
+
 pub fn parse_rules(text: &str) -> (Vec<Rule>, Vec<String>) {
     let (rules, _, errors) = parse_file(text, &Default::default());
     (rules, errors)
 }
 
-pub fn parse_file(text: &str, modes: &crate::ipc::CustomModes) -> (Vec<Rule>, bool, Vec<String>) {
+pub fn parse_file(text: &str, modes: &crate::ipc::CustomModes) -> (Vec<Rule>, u8, Vec<String>) {
     let mut rules = Vec::new();
     let mut errors = Vec::new();
-    let mut battery = true;
+    let mut battery = 100;
     for (index, line) in text.lines().enumerate() {
         let line = line.split('#').next().unwrap_or_default().trim_ascii();
         if line.is_empty() {
@@ -98,11 +119,7 @@ pub fn parse_file(text: &str, modes: &crate::ipc::CustomModes) -> (Vec<Rule>, bo
             let (app, mode) = line.split_once('=').ok_or("missing '='")?;
             let (app, mode) = (app.trim(), mode.trim_ascii());
             if app == "@battery" {
-                battery = match mode {
-                    "on" => true,
-                    "off" => false,
-                    _ => return Err("invalid battery flag".into()),
-                };
+                battery = parse_battery(mode)?;
                 return Ok(());
             }
             validate_app(app)?;
@@ -131,8 +148,8 @@ pub fn parse_file(text: &str, modes: &crate::ipc::CustomModes) -> (Vec<Rule>, bo
     (rules, battery, errors)
 }
 
-pub fn save_file(rules: &[Rule], battery: bool, modes: &crate::ipc::CustomModes) -> String {
-    let mut text = format!("@battery = {}\n", if battery { "on" } else { "off" });
+pub fn save_file(rules: &[Rule], battery: u8, modes: &crate::ipc::CustomModes) -> String {
+    let mut text = format!("@battery = {}\n", battery_word(battery));
     for rule in rules {
         let mode = if let Some(name) = BUILTIN_NAMES.get(rule.mode as usize) {
             name.to_string()

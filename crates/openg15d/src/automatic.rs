@@ -1,11 +1,10 @@
-#[cfg(not(windows))]
 use std::path::Path;
 use std::time::Duration;
 #[cfg(not(windows))]
 use std::{fs, io::Read};
 
 #[cfg(windows)]
-pub use openg15_core::processes_windows::{on_ac, scan_processes};
+pub use openg15_core::processes_windows::{battery_charge, on_ac, scan_processes};
 #[cfg(all(test, not(windows)))]
 use openg15_core::rules;
 #[cfg(not(windows))]
@@ -61,7 +60,14 @@ fn steam_launcher(path: &Path) -> bool {
 }
 
 #[cfg(not(windows))]
-pub use openg15_core::linux::on_ac;
+pub use openg15_core::linux::{battery_charge, on_ac};
+
+/// Charge for the battery rule. While the rule is active it reads slightly low, so a
+/// reading that wavers around the limit does not switch the mode back and forth.
+pub fn rule_charge(root: &Path, why: &str) -> Option<u8> {
+    let margin = if why == "battery" { 2 } else { 0 };
+    battery_charge(root).map(|charge| charge.saturating_sub(margin))
+}
 
 pub struct Selection {
     pub active: u8,
@@ -179,6 +185,18 @@ mod tests {
         assert_eq!(on_ac(&root.0), None);
         fs::remove_dir_all(root.0.join("sys/class/power_supply/AC2")).unwrap();
         assert_eq!(on_ac(&root.0), None);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn active_battery_rule_ignores_a_wavering_charge() {
+        let root = FakeRoot::new();
+        assert_eq!(rule_charge(&root.0, ""), None);
+        root.write("sys/class/power_supply/BAT0/capacity", "31\n");
+        assert_eq!(rule_charge(&root.0, ""), Some(31));
+        assert_eq!(rule_charge(&root.0, "battery"), Some(29));
+        root.write("sys/class/power_supply/BAT0/capacity", "1\n");
+        assert_eq!(rule_charge(&root.0, "battery"), Some(0));
     }
 
     #[test]

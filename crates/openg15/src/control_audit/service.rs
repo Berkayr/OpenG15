@@ -305,7 +305,7 @@ impl Connection {
     ) {
         let mut service = FakeService::default();
         service.data.settings.auto = smart;
-        service.data.battery = battery;
+        service.data.battery = if battery { 100 } else { 0 };
         service.gmode = gmode;
         service.fnlock = fnlock;
         service.windows = windows;
