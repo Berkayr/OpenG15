@@ -10,6 +10,35 @@ Linux NVIDIA telemetry and Dynamic Boost, Windows battery refresh-rate switching
 14 translations in addition to English. Release Please generates the versioned entry
 when the first release PR is prepared.
 
+## [0.2.0](https://github.com/Berkayr/OpenG15/compare/v0.1.0...v0.2.0) (2026-12-25)
+
+
+### Added
+
+* charge to 100% once and return to the charge limit ([6c32e97](https://github.com/Berkayr/OpenG15/commit/6c32e971ba9ccc192a8a1d18d74dd5d48756c231))
+* **cli:** export and import modes, rules and fan options ([a2ec5f1](https://github.com/Berkayr/OpenG15/commit/a2ec5f130849622ee37f6e1a4fc43879d91d19ed))
+* **cli:** select a mode and switch Smart from the command line ([15aeafc](https://github.com/Berkayr/OpenG15/commit/15aeafc6da4a2e0a5396a05e68cda589ef668e64))
+* **fans:** add precise fan curve point controls ([21231c9](https://github.com/Berkayr/OpenG15/commit/21231c96184c124df310f979d3dd424f7e49b250))
+* **health:** show battery power draw and time left on Linux ([6c11b21](https://github.com/Berkayr/OpenG15/commit/6c11b2118b0e3907ebd8291f9a12f1d3700fbf2f))
+* **history:** show local time of temperature peaks ([ca13b11](https://github.com/Berkayr/OpenG15/commit/ca13b113a89a0d9a1e6b204ea0a09abd5f33146e))
+* **history:** show recorded peaks and export CSV ([52533fb](https://github.com/Berkayr/OpenG15/commit/52533fb62e815c0c34ebf6741daf59d1ed4f5534))
+* **rules:** allow changing automatic rule priority ([e56e4f8](https://github.com/Berkayr/OpenG15/commit/e56e4f8989f53e450689e5f1ad9d73ace5391ad2))
+* **rules:** apply the battery rule only below a chosen charge ([f6df2a0](https://github.com/Berkayr/OpenG15/commit/f6df2a04a3964664e6646e24c88c9bc67eb60591))
+* **rules:** filter running apps when adding Smart rules ([c07f710](https://github.com/Berkayr/OpenG15/commit/c07f710e86f346e089dd68f5517e6efb95fcd478))
+* run the silent CPU preset on battery ([e6c59f3](https://github.com/Berkayr/OpenG15/commit/e6c59f3910234bba3031385cc3a6593e66d209f0))
+* show a notification when the G key or Smart changes the mode ([d5992d4](https://github.com/Berkayr/OpenG15/commit/d5992d4b6dd0e41df10c8349ed5b40fb4940fda9))
+* **status:** print the fastest CPU core clock on Linux ([5eec473](https://github.com/Berkayr/OpenG15/commit/5eec47389a08dcea5339f10855efe65e01a12445))
+* turn the keyboard light off on battery ([4fc9437](https://github.com/Berkayr/OpenG15/commit/4fc9437f59bc402366cbf24f5cc238dcea538054))
+
+
+### Fixed
+
+* **battery:** keep a one-time charge request across a service restart ([f87bf0f](https://github.com/Berkayr/OpenG15/commit/f87bf0f685d93a3a30a91433a7c5ba075f102820))
+* **ipc:** allow info replies longer than 256 bytes ([12215d0](https://github.com/Berkayr/OpenG15/commit/12215d01b9525d85e88bf9a3833156358c28b005))
+* **linux:** stop outdated tray processes during uninstall ([9848ebe](https://github.com/Berkayr/OpenG15/commit/9848ebee425d5792c9653a7826b82abe03ffffdb))
+* preserve battery actions and honor notification settings ([8667a8a](https://github.com/Berkayr/OpenG15/commit/8667a8a36ab4b307c23df11ccc63a800865a5a36))
+* **service:** run the fans at full speed when the CPU sensor is lost ([1f012f8](https://github.com/Berkayr/OpenG15/commit/1f012f8987dd5621b26856f9ae1040c0d93b33af))
+
 ## 0.1.0 (2026-12-20)
 
 
