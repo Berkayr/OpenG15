@@ -837,3 +837,9 @@ msgstr "Bei jedem Ladestand"
 
 msgid "At {0}% or below"
 msgstr "Bei {0} % oder weniger"
+
+msgid "CPU temperature unavailable"
+msgstr "CPU-Temperatur nicht verfügbar"
+
+msgid "Fans at full power until the sensor returns"
+msgstr "Lüfter auf Volllast, bis der Sensor wieder antwortet"

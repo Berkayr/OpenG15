@@ -834,3 +834,9 @@ msgstr "충전량과 관계없이"
 
 msgid "At {0}% or below"
 msgstr "{0}% 이하일 때"
+
+msgid "CPU temperature unavailable"
+msgstr "CPU 온도를 볼 수 없음"
+
+msgid "Fans at full power until the sensor returns"
+msgstr "센서가 돌아올 때까지 팬 최대 작동"

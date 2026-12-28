@@ -834,3 +834,9 @@ msgstr "Bij elk accuniveau"
 
 msgid "At {0}% or below"
 msgstr "Bij {0}% of lager"
+
+msgid "CPU temperature unavailable"
+msgstr "CPU-temperatuur niet beschikbaar"
+
+msgid "Fans at full power until the sensor returns"
+msgstr "Ventilatoren op volle kracht tot de sensor terug is"

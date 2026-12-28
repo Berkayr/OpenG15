@@ -837,3 +837,9 @@ msgstr "Şarj ne olursa olsun"
 
 msgid "At {0}% or below"
 msgstr "Şarj %{0} veya altındayken"
+
+msgid "CPU temperature unavailable"
+msgstr "CPU sıcaklığı okunamıyor"
+
+msgid "Fans at full power until the sensor returns"
+msgstr "Sensör geri gelene kadar fanlar tam güçte"

@@ -837,3 +837,9 @@ msgstr "Przy każdym poziomie naładowania"
 
 msgid "At {0}% or below"
 msgstr "Przy {0}% lub mniej"
+
+msgid "CPU temperature unavailable"
+msgstr "Temperatura CPU niedostępna"
+
+msgid "Fans at full power until the sensor returns"
+msgstr "Wentylatory na pełnej mocy do powrotu czujnika"

@@ -834,3 +834,9 @@ msgstr "Při jakémkoli nabití"
 
 msgid "At {0}% or below"
 msgstr "Při {0} % nebo méně"
+
+msgid "CPU temperature unavailable"
+msgstr "Teplota CPU není dostupná"
+
+msgid "Fans at full power until the sensor returns"
+msgstr "Ventilátory jedou naplno, dokud se senzor neobnoví"

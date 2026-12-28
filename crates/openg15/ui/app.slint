@@ -796,12 +796,16 @@ export component AppWindow inherits Window {
     property <string> chosen-title: root.mode-info(root.chosen-mode).title;
     out property <string> override-status: root.smart && root.reason-kind != 0 ? @tr("{0} because {1}", root.active-title, root.reason) : root.active-title;
     property <float> hottest: max(root.cpu-temp, root.gpu-temp);
-    property <string> headline: !root.driver-found ? @tr("Sensor readings unavailable")
+    out property <string> headline: !root.driver-found ? @tr("Sensor readings unavailable")
+        : root.cpu-lost ? @tr("CPU temperature unavailable")
         : root.hottest < 70 ? @tr("Your computer is comfortable")
         : root.hottest < 88 ? @tr("Your computer is working") : @tr("Your computer is very hot");
     property <string> thermal-status: root.hottest < 70 ? @tr("Temperatures are normal")
         : root.hottest < 88 ? @tr("Normal heating, fans are on") : @tr("Fans at full power; check ventilation");
-    property <string> subline: !root.driver-found ? @tr("Dell/Alienware driver not found; readings unavailable")
+    // Without a CPU reading, the hottest value alone would call the computer comfortable.
+    out property <string> subline: !root.driver-found ? @tr("Dell/Alienware driver not found; readings unavailable")
+        : root.cpu-lost && root.service-custom ? @tr("Fans at full power until the sensor returns")
+        : root.cpu-lost ? (root.fan-rpm < 1 ? @tr("fans stopped") : @tr("fans spinning"))
         : @tr("{0} · {1}", root.thermal-status, root.fan-rpm < 1 ? @tr("fans stopped") : @tr("fans spinning"));
     in property <bool> driver-found;
     in property <bool> cpu-available;
@@ -825,6 +829,7 @@ export component AppWindow inherits Window {
     callback options-changed();
     in property <bool> service-ok;
     in property <string> conflict;
+    in property <bool> cpu-lost;
     in property <bool> service-custom;
     in property <int> service-boost;
     in property <int> unavailable-kind;

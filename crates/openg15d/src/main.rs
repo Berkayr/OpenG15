@@ -921,7 +921,7 @@ fn run(
                 if was_lost {
                     "CPU temperature is readable again"
                 } else {
-                    "CPU temperature is unreadable; using full fans until it returns"
+                    "CPU temperature is unreadable; using full fans until it returns, unless firmware G-Mode controls them"
                 }
             );
         }
@@ -1007,6 +1007,7 @@ fn run(
             }
             sh.live.conflict.clone_from(&conflict);
             sh.live.update_readings(&s);
+            sh.live.cpu_lost = input.cpu_lost();
             if elapsed >= next_history {
                 next_history += Duration::from_secs(60);
                 if next_history <= elapsed {

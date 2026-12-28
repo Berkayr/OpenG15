@@ -125,6 +125,8 @@ pub struct Live {
     pub gpu: Option<u32>,
     pub gpu_asleep: bool,
     pub rpm: Option<u32>,
+    /// A CPU sensor that has worked before stopped answering.
+    pub cpu_lost: bool,
 }
 
 impl Live {
@@ -564,6 +566,10 @@ pub fn reply(s: Settings, l: &Live) -> String {
         l.gpu.map_or("-".into(), |value| value.to_string())
     };
     line.push_str(&format!(" gpu={gpu}"));
+    // Sent only when true, and older apps skip keys that they do not know.
+    if l.cpu_lost {
+        line.push_str(" cpulost=1");
+    }
     line
 }
 
@@ -616,6 +622,7 @@ pub fn parse_reply(line: &str) -> Result<(Settings, Live), String> {
                 l.gpu = v.parse().ok();
             }
             "rpm" => l.rpm = v.parse().ok(),
+            "cpulost" => l.cpu_lost = flag(v)?,
             "why" if v != "-" => l.why = v.to_string(),
             "conflict" if v != "-" => l.conflict = v.to_string(),
             _ => {}
@@ -791,6 +798,12 @@ mod tests {
         assert_eq!(parse_reply(&reply(settings, &live)), Ok((settings, live)));
         let (_, legacy) = parse_reply("ok mode=1 boost=0").unwrap();
         assert_eq!((legacy.cpu, legacy.gpu, legacy.rpm), (None, None, None));
+        assert!(!legacy.cpu_lost && !reply(settings, &legacy).contains("cpulost"));
+        let lost = Live {
+            cpu_lost: true,
+            ..Live::default()
+        };
+        assert_eq!(parse_reply(&reply(settings, &lost)), Ok((settings, lost)));
         assert!(legacy.conflict.is_empty());
     }
 
@@ -823,6 +836,7 @@ mod tests {
             cpu: Some(u32::MAX),
             gpu: Some(u32::MAX),
             rpm: Some(u32::MAX),
+            cpu_lost: true,
             ..Live::default()
         };
         let line = reply(Settings::default(), &live);

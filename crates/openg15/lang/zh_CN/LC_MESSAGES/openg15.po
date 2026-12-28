@@ -834,3 +834,9 @@ msgstr "任意电量"
 
 msgid "At {0}% or below"
 msgstr "电量为 {0}% 或更低时"
+
+msgid "CPU temperature unavailable"
+msgstr "CPU 温度不可用"
+
+msgid "Fans at full power until the sensor returns"
+msgstr "传感器恢复前风扇保持满速运行"

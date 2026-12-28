@@ -834,3 +834,9 @@ msgstr "Com qualquer nível de carga"
 
 msgid "At {0}% or below"
 msgstr "Com {0}% ou menos"
+
+msgid "CPU temperature unavailable"
+msgstr "Temperatura da CPU indisponível"
+
+msgid "Fans at full power until the sensor returns"
+msgstr "Ventoinhas no máximo até o sensor voltar"

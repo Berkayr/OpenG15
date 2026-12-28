@@ -834,3 +834,9 @@ msgstr "При любом заряде"
 
 msgid "At {0}% or below"
 msgstr "При {0}% или ниже"
+
+msgid "CPU temperature unavailable"
+msgstr "Температура CPU недоступна"
+
+msgid "Fans at full power until the sensor returns"
+msgstr "Вентиляторы на максимуме, пока датчик не ответит"

@@ -188,6 +188,7 @@ fn show_live(ui: &AppWindow, data: &Configuration, s: Settings, l: &Live) {
     ui.set_unavailable_kind(0);
     ui.set_unavailable_detail("".into());
     ui.set_conflict(l.conflict.clone().into());
+    ui.set_cpu_lost(l.cpu_lost);
     ui.set_service_custom(l.custom);
     ui.set_service_boost(i32::from(l.boost));
 }
@@ -209,6 +210,7 @@ fn show_service(ui: &AppWindow, data: &Configuration, r: Result<(Settings, Live)
     }
     ui.set_service_ok(false);
     ui.set_conflict("".into());
+    ui.set_cpu_lost(false);
     ui.set_chosen_mode(mode_index(data, data.settings.mode));
     ui.set_active_mode(ui.get_chosen_mode());
     ui.set_smart(data.settings.auto);
@@ -2448,6 +2450,33 @@ mod tests {
         std::fs::remove_dir_all(proc.join("4")).unwrap();
         assert!(!shortcut_should_notify(&proc, 1, &prefs));
         std::fs::remove_dir_all(proc).unwrap();
+    }
+
+    #[test]
+    fn home_says_when_the_cpu_temperature_is_lost() {
+        let (ui, state, _) = demo_window();
+        let state = &*state.borrow();
+        ui.set_driver_found(true);
+        ui.set_cpu_temp(48.0);
+        ui.set_gpu_temp(0.0);
+        let show = |custom, cpu_lost| {
+            let live = Live {
+                active: 1,
+                custom,
+                cpu_lost,
+                ..Live::default()
+            };
+            show_live(&ui, &state.data, Settings::default(), &live);
+            (ui.get_headline().to_string(), ui.get_subline().to_string())
+        };
+        assert_eq!(show(false, false).0, "Your computer is comfortable");
+        let (headline, subline) = show(true, true);
+        assert_eq!(headline, "CPU temperature unavailable");
+        assert_eq!(subline, "Fans at full power until the sensor returns");
+        // Firmware G-Mode keeps the fans, so full power is not promised.
+        assert!(show(false, true).1.starts_with("fans "));
+        show_service(&ui, &state.data, Err("no answer".into()));
+        assert_eq!(ui.get_headline(), "Your computer is comfortable");
     }
 
     #[test]
