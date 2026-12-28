@@ -146,8 +146,9 @@ until you toggle the option off and on.
 CPU and GPU temperatures, and average CPU package power and fan speed. The peak is the highest
 available one-minute sample in the selected range. Each peak also shows the local start time of its
 6-, 42- or 180-minute history interval (the most recent interval if peaks are tied). The service
-records one sample per minute in a local ring of up to 1,036,800 bytes (about 1 MB). Missing
-readings and sleeping GPUs form gaps.
+records one sample per minute in a local ring of up to 1,036,800 bytes (about 1 MB). Each chart
+interval shows the temperature samples it has; an interval without a valid reading leaves a gap for
+that sensor. A GPU interval can still include time when the GPU was asleep or not measured.
 The cooling trend compares the first 14 days of retained history with up to 14 recent, non-overlapping days,
 using comparable AC loads in the same fan mode. Each window needs at least 60 loaded minutes
 (≥35 W in runs of at least three samples) and 15 idle minutes (≤15 W). It estimates the change
