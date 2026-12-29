@@ -2826,9 +2826,38 @@ mod tests {
                         ui.set_app_search("no-match".into());
                         save(name, "filter-empty", theme);
                         ui.set_adding_rule(false);
+                        use i_slint_backend_testing::{MotionPreference, set_motion_preference};
+                        set_motion_preference(MotionPreference::Reduced);
+                        ui.set_refresh_supported(true);
+                        state.borrow_mut().display.mock_panel();
+                        state.borrow_mut().update_refresh(&ui, false);
+                        ui.invoke_lower_refresh_changed(true);
+                        for option in ["power-unplug on", "kbd-unplug on"] {
+                            ui.invoke_feature_command(option.into());
+                        }
+                        ui.window().set_size(slint::PhysicalSize::new(1100, 1500));
+                        save(name, "battery", theme);
                         ui.set_smart(false);
                         ui.invoke_options_changed();
                         save(name, "manual", theme);
+                        ui.window().set_size(slint::PhysicalSize::new(900, 600));
+                        ui.set_smart(true);
+                        ui.invoke_options_changed();
+                        save(name, "battery-900x600", theme);
+                        ui.window().set_size(slint::PhysicalSize::new(1100, 760));
+                        ui.set_on_ac(false);
+                        for (page, name) in [(2, "performance"), (5, "keyboard-lights")] {
+                            ui.set_page(page);
+                            save(name, "on-battery", theme);
+                        }
+                        ui.set_on_ac(true);
+                        ui.set_page(3);
+                        set_motion_preference(MotionPreference::NoPreference);
+                        ui.invoke_lower_refresh_changed(false);
+                        ui.set_refresh_supported(false);
+                        for option in ["power-unplug off", "kbd-unplug off"] {
+                            ui.invoke_feature_command(option.into());
+                        }
                     }
                     4 => {
                         ui.invoke_feature_command("charge start=50 stop=60".into());
@@ -2858,19 +2887,6 @@ mod tests {
                         ui.set_pending_reboot(false);
                     }
                     6 => {
-                        use i_slint_backend_testing::{MotionPreference, set_motion_preference};
-                        set_motion_preference(MotionPreference::Reduced);
-                        ui.set_windows_platform(true);
-                        ui.set_refresh_supported(true);
-                        state.borrow_mut().display.mock_panel();
-                        state.borrow_mut().update_refresh(&ui, false);
-                        save(name, "refresh-off", theme);
-                        ui.invoke_lower_refresh_changed(true);
-                        save(name, "refresh-on", theme);
-                        ui.invoke_lower_refresh_changed(false);
-                        ui.set_refresh_supported(false);
-                        ui.set_windows_platform(false);
-                        set_motion_preference(MotionPreference::NoPreference);
                         use i_slint_backend_testing::{AccessibleRole, ElementHandle};
                         use slint::platform::{PointerEventButton, WindowEvent};
                         let click = |x, y| {

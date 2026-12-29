@@ -751,8 +751,8 @@ msgstr "Appuyez sur la touche G pour basculer le G-Mode."
 msgid "The G key is used by another app"
 msgstr "La touche G est utilisée par une autre application"
 
-msgid "Turn off on battery"
-msgstr "Éteindre sur batterie"
+msgid "Keyboard light off on battery"
+msgstr "Éteindre le rétroéclairage du clavier sur batterie"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "La lumière revient quand vous branchez le chargeur."
@@ -763,8 +763,8 @@ msgstr "Charger à 100 % une fois"
 msgid "Your limit returns when you unplug the charger."
 msgstr "Votre limite revient quand vous débranchez le chargeur."
 
-msgid "Silent on battery"
-msgstr "Silencieux sur batterie"
+msgid "Silent CPU preset on battery"
+msgstr "Préréglage CPU Silencieux sur batterie"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Votre préréglage revient quand vous branchez le chargeur."
@@ -840,3 +840,6 @@ msgstr "Température CPU indisponible"
 
 msgid "Fans at full power until the sensor returns"
 msgstr "Ventilateurs à fond jusqu'au retour du capteur"
+
+msgid "Works only while Smart is on."
+msgstr "Fonctionne uniquement quand Intelligent est activé."

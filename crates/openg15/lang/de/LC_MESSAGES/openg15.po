@@ -754,8 +754,8 @@ msgstr "Drücken Sie die G-Taste, um G-Mode umzuschalten."
 msgid "The G key is used by another app"
 msgstr "Die G-Taste wird von einer anderen App verwendet"
 
-msgid "Turn off on battery"
-msgstr "Im Akkubetrieb ausschalten"
+msgid "Keyboard light off on battery"
+msgstr "Tastaturlicht im Akkubetrieb ausschalten"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "Das Licht geht wieder an, wenn du das Ladegerät anschließt."
@@ -766,8 +766,8 @@ msgstr "Einmal auf 100 % laden"
 msgid "Your limit returns when you unplug the charger."
 msgstr "Deine Grenze gilt wieder, wenn du das Ladegerät trennst."
 
-msgid "Silent on battery"
-msgstr "Leise im Akkubetrieb"
+msgid "Silent CPU preset on battery"
+msgstr "CPU-Voreinstellung „Leise“ im Akkubetrieb"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Deine Voreinstellung gilt wieder, wenn du das Ladegerät anschließt."
@@ -843,3 +843,6 @@ msgstr "CPU-Temperatur nicht verfügbar"
 
 msgid "Fans at full power until the sensor returns"
 msgstr "Lüfter auf Volllast, bis der Sensor wieder antwortet"
+
+msgid "Works only while Smart is on."
+msgstr "Funktioniert nur, wenn Smart aktiv ist."

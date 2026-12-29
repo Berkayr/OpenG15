@@ -5,7 +5,7 @@ Linux and Windows feature matrix. Future work is exploratory.
 
 ## Next
 
-- Turning the keyboard light off on battery on Windows, and more plug/unplug actions.
+- Turning the keyboard light off on battery on Windows.
 
 ## Later
 

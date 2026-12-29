@@ -754,8 +754,8 @@ msgstr "G-Mode'u açıp kapatmak için G tuşuna basın."
 msgid "The G key is used by another app"
 msgstr "G tuşu başka bir uygulama tarafından kullanılıyor"
 
-msgid "Turn off on battery"
-msgstr "Pilde kapat"
+msgid "Keyboard light off on battery"
+msgstr "Pilde klavye ışığını kapat"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "Şarj aletini takınca ışık geri gelir."
@@ -766,8 +766,8 @@ msgstr "Bir kez %100 şarj et"
 msgid "Your limit returns when you unplug the charger."
 msgstr "Şarj aletini çekince sınırın geri gelir."
 
-msgid "Silent on battery"
-msgstr "Pilde sessiz"
+msgid "Silent CPU preset on battery"
+msgstr "Pilde Sessiz CPU ayarını kullan"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Şarj aletini takınca seçtiğin ayar geri gelir."
@@ -843,3 +843,6 @@ msgstr "CPU sıcaklığı okunamıyor"
 
 msgid "Fans at full power until the sensor returns"
 msgstr "Sensör geri gelene kadar fanlar tam güçte"
+
+msgid "Works only while Smart is on."
+msgstr "Yalnızca Akıllı mod açıkken çalışır."

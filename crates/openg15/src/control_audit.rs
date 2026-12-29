@@ -19,6 +19,7 @@ enum View {
     Health,
     Keyboard,
     FnLock,
+    WindowsAuto,
     WindowsPerformance,
     WindowsGMode,
     WindowsHealth,
@@ -32,7 +33,8 @@ impl View {
     fn windows(self) -> bool {
         matches!(
             self,
-            Self::WindowsPerformance
+            Self::WindowsAuto
+                | Self::WindowsPerformance
                 | Self::WindowsGMode
                 | Self::WindowsHealth
                 | Self::WindowsKeyboard
@@ -46,7 +48,7 @@ impl View {
             Self::Home => 0,
             Self::Fans | Self::NewMode | Self::EditMode => 1,
             Self::Performance | Self::GMode | Self::WindowsPerformance | Self::WindowsGMode => 2,
-            Self::Auto | Self::Manual | Self::Rule => 3,
+            Self::Auto | Self::Manual | Self::Rule | Self::WindowsAuto => 3,
             Self::Health | Self::WindowsHealth => 4,
             Self::Keyboard | Self::FnLock | Self::WindowsKeyboard | Self::WindowsFnLock => 5,
             Self::Settings | Self::WindowsSettings => 6,
@@ -113,7 +115,7 @@ impl Fixture {
         let live = ask(&connection.path, Request::Get);
         show_service(&ui, &state.borrow().data, live);
         state.borrow_mut().refresh_features(&ui);
-        if view == View::WindowsSettings {
+        if view == View::WindowsAuto {
             ui.set_refresh_supported(true);
             connection.set_ac(Some(false));
             state.borrow_mut().refresh_features(&ui);
@@ -427,7 +429,7 @@ fn expected(
             )
         }
         "Dynamic Boost on AC" => format!("dboost {}", if u.get_dboost_on() { "off" } else { "on" }),
-        "Silent on battery" => {
+        "Silent CPU preset on battery" => {
             format!(
                 "power-unplug {}",
                 if u.get_power_unplug() { "off" } else { "on" }
@@ -439,7 +441,7 @@ fn expected(
                 if u.get_charge_once() { "off" } else { "on" }
             )
         }
-        "Turn off on battery" => {
+        "Keyboard light off on battery" => {
             format!(
                 "kbd-unplug {}",
                 if u.get_kbd_unplug() { "off" } else { "on" }
@@ -485,7 +487,10 @@ fn expected(
         }
         label
             if label.starts_with("Delete ")
-                && matches!(view, View::Auto | View::Manual | View::Rule) =>
+                && matches!(
+                    view,
+                    View::Auto | View::Manual | View::Rule | View::WindowsAuto
+                ) =>
         {
             format!("rule-del app={}", ipc::encode(&label[7..]))
         }
@@ -669,7 +674,7 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
             "💼",
             "🌀",
         ],
-        View::Auto | View::Manual => &[
+        View::Auto | View::Manual | View::WindowsAuto => &[
             "Smart",
             "Manual",
             "Add app",
@@ -687,7 +692,6 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
             "Silent",
             "Balanced",
             "Max",
-            "Silent on battery",
             "Dynamic Boost on AC",
             if view == View::GMode {
                 "Turn off G-Mode"
@@ -720,15 +724,9 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
             "Stop at 80%",
             "Apply charge limit",
         ],
-        View::Keyboard | View::FnLock => &[
-            "Off",
-            "Low",
-            "High",
-            "Turn off on battery",
-            "On AC power",
-            "On battery",
-            "Fn Lock",
-        ],
+        View::Keyboard | View::FnLock => {
+            &["Off", "Low", "High", "On AC power", "On battery", "Fn Lock"]
+        }
         View::WindowsKeyboard | View::WindowsFnLock => {
             &["Off", "Low", "High", "On AC power", "On battery", "Fn Lock"]
         }
@@ -743,10 +741,14 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
         ],
     };
     let extra: &[&str] = match view {
+        View::Auto => &[
+            "Silent CPU preset on battery",
+            "Keyboard light off on battery",
+        ],
         View::Manual => &["Turn on Smart"],
+        View::WindowsAuto => &["Lower refresh rate on battery"],
         View::EditMode => &["Delete", "None"],
         View::Settings => &["Notify when the mode changes"],
-        View::WindowsSettings => &["Lower refresh rate on battery"],
         _ => &[],
     };
     for &label in required.iter().chain(extra) {
@@ -765,7 +767,10 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
     {
         failures.push(format!("{view:?}: not all curve points were discovered"));
     }
-    if matches!(view, View::Auto | View::Manual | View::Rule) {
+    if matches!(
+        view,
+        View::Auto | View::Manual | View::Rule | View::WindowsAuto
+    ) {
         let state = fixture.state.borrow();
         for (index, rule) in state.data.rules.iter().enumerate() {
             let label = format!("Delete {}", rule.app());
@@ -1028,6 +1033,7 @@ fn every_control_has_an_effect() {
         View::Auto,
         View::Manual,
         View::Rule,
+        View::WindowsAuto,
         View::Performance,
         View::GMode,
         View::WindowsPerformance,
@@ -1060,7 +1066,7 @@ fn every_control_has_an_effect() {
                 1
             );
         }
-        if view == View::Settings {
+        if view == View::Auto {
             assert!(
                 !keys
                     .iter()
@@ -1189,7 +1195,7 @@ fn every_control_has_an_effect() {
         }
     }
     for windows in [false, true] {
-        let fixture = Fixture::new(&connection, View::WindowsSettings);
+        let fixture = Fixture::new(&connection, View::WindowsAuto);
         let ui = &fixture.ui;
         ui.set_windows_platform(windows);
         let switch = Control {

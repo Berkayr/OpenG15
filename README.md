@@ -135,7 +135,11 @@ If another writer changes a cap, OpenG15 relinquishes that policy for the curren
 power readings. Dynamic Boost starts the enabled NVIDIA power daemon on AC
 and stops it on battery (it can keep the GPU awake).
 
-**Display.** Settings → **Lower refresh rate on battery** selects 60 Hz
+**On battery.** Auto switch → **On battery** collects what changes when you unplug: the Battery
+mode rule (needs Smart), the Silent CPU preset, the keyboard light and the display refresh rate.
+The preset, light and refresh rate return when you plug in.
+
+**Display.** Auto switch → **Lower refresh rate on battery** selects 60 Hz
 when it is below the maximum, or the lowest available rate of at least 48 Hz, and the highest
 rate on AC for the internal display at its current resolution. Scale, position, rotation and
 variable refresh rate stay as they are. Keep the UI running (the tray is sufficient). A manual

@@ -751,8 +751,8 @@ msgstr "Натисніть клавішу G, щоб перемкнути G-Mode.
 msgid "The G key is used by another app"
 msgstr "Клавіша G використовується іншою програмою"
 
-msgid "Turn off on battery"
-msgstr "Вимикати під час роботи від батареї"
+msgid "Keyboard light off on battery"
+msgstr "Вимикати підсвічування клавіатури від батареї"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "Підсвічування повернеться, коли ви під'єднаєте зарядний пристрій."
@@ -763,8 +763,8 @@ msgstr "Один раз зарядити до 100 %"
 msgid "Your limit returns when you unplug the charger."
 msgstr "Ваш ліміт повернеться, коли ви від'єднаєте зарядний пристрій."
 
-msgid "Silent on battery"
-msgstr "Тихий від батареї"
+msgid "Silent CPU preset on battery"
+msgstr "Профіль CPU «Тихий» від батареї"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Ваш режим повернеться, коли ви під'єднаєте зарядний пристрій."
@@ -840,3 +840,6 @@ msgstr "Температура CPU недоступна"
 
 msgid "Fans at full power until the sensor returns"
 msgstr "Вентилятори на максимумі, доки датчик не відповість"
+
+msgid "Works only while Smart is on."
+msgstr "Працює, лише коли ввімкнено режим «Розумний»."

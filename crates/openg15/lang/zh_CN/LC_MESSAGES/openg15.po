@@ -751,8 +751,8 @@ msgstr "按 G 键切换 G-Mode。"
 msgid "The G key is used by another app"
 msgstr "G 键正被其他应用使用"
 
-msgid "Turn off on battery"
-msgstr "使用电池时关闭"
+msgid "Keyboard light off on battery"
+msgstr "使用电池时关闭键盘灯"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "接通充电器后灯光会恢复。"
@@ -763,8 +763,8 @@ msgstr "充满一次至 100%"
 msgid "Your limit returns when you unplug the charger."
 msgstr "拔下充电器后恢复您的限制。"
 
-msgid "Silent on battery"
-msgstr "使用电池时静音"
+msgid "Silent CPU preset on battery"
+msgstr "使用电池时采用静音 CPU 预设"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "接通充电器后恢复您选择的预设。"
@@ -840,3 +840,6 @@ msgstr "CPU 温度不可用"
 
 msgid "Fans at full power until the sensor returns"
 msgstr "传感器恢复前风扇保持满速运行"
+
+msgid "Works only while Smart is on."
+msgstr "仅在开启智能模式时有效。"

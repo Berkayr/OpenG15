@@ -751,8 +751,8 @@ msgstr "Stisknutím klávesy G přepnete G-Mode."
 msgid "The G key is used by another app"
 msgstr "Klávesu G používá jiná aplikace"
 
-msgid "Turn off on battery"
-msgstr "Vypnout při napájení z baterie"
+msgid "Keyboard light off on battery"
+msgstr "Vypnout podsvícení klávesnice na baterii"
 
 msgid "The light comes back when you plug in the charger."
 msgstr "Podsvícení se vrátí po připojení nabíječky."
@@ -763,8 +763,8 @@ msgstr "Jednou nabít na 100 %"
 msgid "Your limit returns when you unplug the charger."
 msgstr "Po odpojení nabíječky se vrátí váš limit."
 
-msgid "Silent on battery"
-msgstr "Tichý na baterii"
+msgid "Silent CPU preset on battery"
+msgstr "Předvolba CPU Tichý na baterii"
 
 msgid "Your preset returns when you plug in the charger."
 msgstr "Vaše předvolba se vrátí po připojení nabíječky."
@@ -840,3 +840,6 @@ msgstr "Teplota CPU není dostupná"
 
 msgid "Fans at full power until the sensor returns"
 msgstr "Ventilátory jedou naplno, dokud se senzor neobnoví"
+
+msgid "Works only while Smart is on."
+msgstr "Funguje jen se zapnutým režimem Chytrý."
