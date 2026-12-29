@@ -20,6 +20,10 @@ slint = { version = "=1.19.1", default-features = false, features = ["std", "bac
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_System_Registry", "Win32_System_Services", "Win32_Globalization", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Devices_Display", "Win32_System_Console", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_Threading"] }
 
+[target.'cfg(not(windows))'.dependencies]
+# Monitor lists from swaymsg, wlr-randr and busctl. Already in the tree through Slint.
+serde_json = "1.0.157"
+
 [build-dependencies]
 embed-resource = "=3.0.12"
 slint-build = "=1.19.1"

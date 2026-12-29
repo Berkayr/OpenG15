@@ -1,0 +1,72 @@
+[
+ {
+  "name": "HDMI-A-1",
+  "description": "LG Electronics LG TV 0x01010101",
+  "make": "LG Electronics",
+  "model": "LG TV",
+  "serial": "0x01010101",
+  "physical_size": {
+   "width": 700,
+   "height": 390
+  },
+  "enabled": true,
+  "modes": [
+   {
+    "width": 1920,
+    "height": 1080,
+    "refresh": 120.000000,
+    "preferred": false,
+    "current": true
+   }
+  ],
+  "position": {
+   "x": 1536,
+   "y": 0
+  },
+  "transform": "normal",
+  "scale": 1.0,
+  "adaptive_sync": false
+ },
+ {
+  "name": "eDP-1",
+  "description": "BOE 0x0A9B",
+  "make": "BOE",
+  "model": "0x0A9B",
+  "serial": null,
+  "physical_size": {
+   "width": 344,
+   "height": 194
+  },
+  "enabled": true,
+  "modes": [
+   {
+    "width": 1920,
+    "height": 1080,
+    "refresh": 165.004000,
+    "preferred": true,
+    "current": true
+   },
+   {
+    "width": 1920,
+    "height": 1080,
+    "refresh": 60.001000,
+    "preferred": false,
+    "current": false
+   },
+   {
+    "width": 1280,
+    "height": 720,
+    "refresh": 60.000000,
+    "preferred": false,
+    "current": false
+   }
+  ],
+  "position": {
+   "x": 0,
+   "y": 0
+  },
+  "transform": "180",
+  "scale": 1.25,
+  "adaptive_sync": true
+ }
+]

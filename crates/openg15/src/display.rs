@@ -1,10 +1,45 @@
 //! Refresh-rate policy and ownership in the interactive UI session.
 use crate::preferences::Preferences;
 
+#[cfg(not(windows))]
+mod gnome;
 #[cfg(any(not(windows), test))]
 mod kde;
+#[cfg(any(not(windows), test))]
+mod linux;
 #[cfg(all(windows, not(test)))]
 mod win32;
+#[cfg(not(windows))]
+mod wlroots;
+
+/// Linux desktops whose own tools can switch the internal panel's mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Desktop {
+    Kde,
+    Gnome,
+    Hyprland,
+    Sway,
+}
+
+impl Desktop {
+    const ALL: [Self; 4] = [Self::Kde, Self::Gnome, Self::Hyprland, Self::Sway];
+
+    /// Also the prefix of the saved ownership record.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Kde => "kde",
+            Self::Gnome => "gnome",
+            Self::Hyprland => "hyprland",
+            Self::Sway => "sway",
+        }
+    }
+
+    fn parse(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|desktop| desktop.name().eq_ignore_ascii_case(name))
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum ModeDetails {
@@ -13,7 +48,8 @@ enum ModeDetails {
         orientation: u32,
         flags: u32,
     },
-    Kde {
+    Linux {
+        desktop: Desktop,
         id: String,
         millihz: u32,
     },
@@ -28,12 +64,23 @@ struct Mode {
 }
 
 impl Mode {
-    fn kde(width: u32, height: u32, id: String, millihz: u32) -> Self {
+    fn desktop(&self) -> Option<Desktop> {
+        match self.details {
+            ModeDetails::Linux { desktop, .. } => Some(desktop),
+            ModeDetails::Windows { .. } => None,
+        }
+    }
+
+    fn linux(desktop: Desktop, width: u32, height: u32, id: String, millihz: u32) -> Self {
         Self {
             width,
             height,
             rate: millihz.saturating_add(500) / 1000,
-            details: ModeDetails::Kde { id, millihz },
+            details: ModeDetails::Linux {
+                desktop,
+                id,
+                millihz,
+            },
         }
     }
 }
@@ -50,18 +97,33 @@ impl Change {
         self.panel == panel.id && self.mode == panel.mode
     }
 
+    /// Only KDE saves our mode. The other Linux desktops return to the original one in a new
+    /// session, which is not a manual change.
+    fn ended_with_session(&self, panel: &Panel) -> bool {
+        self.mode
+            .desktop()
+            .is_some_and(|desktop| desktop != Desktop::Kde)
+            && (self.mode.desktop() != panel.mode.desktop()
+                || (self.panel == panel.id && self.replaced == panel.mode))
+    }
+
     pub fn parse(text: &str) -> Option<Self> {
-        if let Some(text) = text.strip_prefix("kde ") {
+        if let Some((desktop, text)) = text
+            .split_once(' ')
+            .and_then(|(name, text)| Some((Desktop::parse(name)?, text)))
+        {
             let mut fields = text.splitn(7, ' ');
             let width = fields.next()?.parse().ok()?;
             let height = fields.next()?.parse().ok()?;
-            let mode = Mode::kde(
+            let mode = Mode::linux(
+                desktop,
                 width,
                 height,
                 fields.next()?.to_owned(),
                 fields.next()?.parse().ok()?,
             );
-            let replaced = Mode::kde(
+            let replaced = Mode::linux(
+                desktop,
                 width,
                 height,
                 fields.next()?.to_owned(),
@@ -130,21 +192,29 @@ impl Change {
                 self.panel
             ),
             (
-                ModeDetails::Kde { id, millihz },
-                ModeDetails::Kde {
+                ModeDetails::Linux {
+                    desktop,
+                    id,
+                    millihz,
+                },
+                ModeDetails::Linux {
                     id: old_id,
                     millihz: old_millihz,
+                    ..
                 },
             ) => format!(
-                "kde {} {} {id} {millihz} {old_id} {old_millihz} {}",
-                m.width, m.height, self.panel
+                "{} {} {} {id} {millihz} {old_id} {old_millihz} {}",
+                desktop.name(),
+                m.width,
+                m.height,
+                self.panel
             ),
             _ => unreachable!("Display changes retain the same backend"),
         }
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 struct Panel {
     id: String,
     #[cfg(not(test))]
@@ -156,6 +226,33 @@ struct Panel {
 }
 
 impl Panel {
+    /// Keeps only the modes at the current resolution.
+    #[cfg(any(not(windows), test))]
+    fn linux(
+        #[cfg_attr(test, allow(unused_variables))] name: &str,
+        id: String,
+        mode: Mode,
+        modes: impl IntoIterator<Item = Mode>,
+    ) -> Self {
+        let mut modes: Vec<_> = modes
+            .into_iter()
+            .filter(|other| (other.width, other.height) == (mode.width, mode.height))
+            .collect();
+        // Prefer the highest exact frequency when two advertised modes share a nominal rate.
+        modes.sort_by_key(|mode| match mode.details {
+            ModeDetails::Linux { millihz, .. } => std::cmp::Reverse(millihz),
+            ModeDetails::Windows { .. } => unreachable!("Linux panels have Linux modes"),
+        });
+        Self {
+            // Saved in the line-based preferences file.
+            id: id.replace(char::is_control, "").trim().into(),
+            #[cfg(not(test))]
+            name: name.into(),
+            mode,
+            modes,
+        }
+    }
+
     fn rates(&self) -> Vec<u32> {
         let mut rates: Vec<_> = self.modes.iter().map(|mode| mode.rate).collect();
         rates.sort_unstable();
@@ -185,7 +282,7 @@ pub fn available() -> bool {
     }
     #[cfg(not(windows))]
     {
-        kde::available()
+        linux::available()
     }
 }
 
@@ -276,8 +373,25 @@ impl Controller {
             // An owned reduction can be restored when the same panel becomes active again.
             return Status::default();
         };
+        let owner = prefs.refresh_change.as_ref().and_then(|c| c.mode.desktop());
+        if owner == Some(Desktop::Kde) && panel.mode.desktop() != owner {
+            // KDE still has the lower rate saved, and only a KDE session can undo that.
+            return Status {
+                error: true,
+                paused: prefs.refresh_paused,
+                ..Status::default()
+            };
+        }
         let rates = rate_pair(&panel.rates());
         let observation = (panel.id.clone(), panel.mode.clone());
+        if self.observed.is_none()
+            && prefs
+                .refresh_change
+                .as_ref()
+                .is_some_and(|change| change.ended_with_session(&panel))
+        {
+            prefs.refresh_change = None;
+        }
         if prefs
             .refresh_change
             .as_ref()
@@ -358,7 +472,7 @@ impl Controller {
         }
         #[cfg(not(windows))]
         {
-            kde::panel()
+            linux::panel()
         }
     }
 
@@ -370,7 +484,7 @@ impl Controller {
         }
         #[cfg(not(windows))]
         {
-            kde::apply(panel, mode)
+            linux::apply(panel, mode)
         }
     }
 
@@ -420,7 +534,7 @@ pub fn print_modes() {
     #[cfg(windows)]
     win32::print_modes();
     #[cfg(not(windows))]
-    kde::print_modes();
+    linux::print_modes();
 }
 
 #[cfg(not(test))]
@@ -603,6 +717,84 @@ mod tests {
         controller.update(&mut prefs, Some(true), false);
         assert_eq!(controller.mock_rate(), 165);
         assert!(prefs.refresh_change.is_none());
+    }
+
+    #[test]
+    fn a_new_session_lowers_again_only_where_the_desktop_forgets_the_mode() {
+        for desktop in Desktop::ALL {
+            let mode =
+                |rate: u32| Mode::linux(desktop, 1920, 1080, format!("mode-{rate}"), rate * 1000);
+            let mut controller = Controller::default();
+            controller.mock_panel();
+            let panel = controller.fake.as_mut().unwrap();
+            panel.mode = mode(165);
+            panel.modes = vec![mode(165), mode(60)];
+            let mut prefs = Preferences {
+                lower_refresh: true,
+                ..Preferences::default()
+            };
+            controller.update(&mut prefs, Some(false), true);
+            let change = prefs.refresh_change.clone().unwrap();
+            assert_eq!(Change::parse(&change.encode()), Some(change));
+            let mut panel = controller.fake.take().unwrap();
+            panel.mode = mode(165);
+            let mut controller = Controller {
+                fake: Some(panel),
+                ..Controller::default()
+            };
+            let status = controller.update(&mut prefs, Some(false), false);
+            assert_eq!(status.paused, desktop == Desktop::Kde);
+            assert_eq!(
+                controller.mock_rate(),
+                if desktop == Desktop::Kde { 165 } else { 60 }
+            );
+            // The same step back during the session is a manual change on every desktop.
+            prefs.refresh_paused = false;
+            controller.update(&mut prefs, Some(false), true);
+            assert_eq!(controller.mock_rate(), 60);
+            controller.fake.as_mut().unwrap().mode = mode(165);
+            assert!(controller.update(&mut prefs, Some(false), false).paused);
+            assert_eq!(controller.mock_rate(), 165);
+        }
+    }
+
+    #[test]
+    fn a_change_owned_by_another_desktop_is_kept_only_for_kde() {
+        for owner in Desktop::ALL {
+            let mode = |desktop, rate: u32| {
+                Mode::linux(desktop, 1920, 1080, rate.to_string(), rate * 1000)
+            };
+            let change = Change {
+                panel: "old-panel".into(),
+                mode: mode(owner, 60),
+                replaced: mode(owner, 165),
+            };
+            let mut prefs = Preferences {
+                lower_refresh: true,
+                refresh_change: Some(change.clone()),
+                ..Preferences::default()
+            };
+            let desktop = if owner == Desktop::Sway {
+                Desktop::Gnome
+            } else {
+                Desktop::Sway
+            };
+            let mut controller = Controller::default();
+            controller.mock_panel();
+            let panel = controller.fake.as_mut().unwrap();
+            panel.mode = mode(desktop, 165);
+            panel.modes = vec![mode(desktop, 165), mode(desktop, 60)];
+            let status = controller.update(&mut prefs, Some(false), false);
+            assert!(!status.paused);
+            assert_eq!(status.error, owner == Desktop::Kde);
+            if owner == Desktop::Kde {
+                assert_eq!(prefs.refresh_change, Some(change));
+                assert!(controller.restore_owned(&mut prefs).is_err());
+                assert_eq!(controller.mock_rate(), 165);
+            } else {
+                assert_eq!(controller.mock_rate(), 60);
+            }
+        }
     }
 
     #[test]

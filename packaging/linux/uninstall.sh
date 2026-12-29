@@ -58,7 +58,7 @@ runuser -u "$user" -- sh -eu -c '
                 pid=${exe#/proc/}
                 pid=${pid%/exe}
                 if [ -z "$desktop_env" ]; then
-                    desktop_env=$(tr "\000" "\n" < "/proc/$pid/environ" 2>/dev/null | sed -nE "/^(XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_CONFIG_HOME|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|PATH)=/p")
+                    desktop_env=$(tr "\000" "\n" < "/proc/$pid/environ" 2>/dev/null | sed -nE "/^(XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_CONFIG_HOME|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|SWAYSOCK|PATH)=/p")
                 fi
                 kill -TERM "$pid" 2>/dev/null || true
                 for _ in 1 2 3 4 5; do
@@ -78,17 +78,17 @@ runuser -u "$user" -- sh -eu -c '
     fi
 
     # sudo may have dropped the desktop environment. Prefer the running UI session,
-    # then the Plasma environment imported into the user manager if the UI was stopped.
+    # then the desktop environment imported into the user manager if the UI was stopped.
     if [ "$4" != 0 ] && [ -z "$desktop_env" ] && [ -d "/run/user/$4" ]; then
         XDG_RUNTIME_DIR=/run/user/$4
         DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
         export XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS
         desktop_env=$(/usr/bin/systemd-run --user --quiet --wait --pipe --collect /usr/bin/env 2>/dev/null |
-            sed -nE "/^(XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_CONFIG_HOME|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|PATH)=/p")
+            sed -nE "/^(XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_CONFIG_HOME|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|SWAYSOCK|PATH)=/p")
     fi
     while IFS= read -r assignment; do
         case $assignment in
-            XDG_CURRENT_DESKTOP=*|XDG_SESSION_TYPE=*|DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|XDG_CONFIG_HOME=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|PATH=*)
+            XDG_CURRENT_DESKTOP=*|XDG_SESSION_TYPE=*|DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|XDG_CONFIG_HOME=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|SWAYSOCK=*|PATH=*)
                 export "$assignment" ;;
         esac
     done <<EOF
@@ -105,7 +105,7 @@ EOF
     fi
     if [ -f "$prefs" ] && grep -q "^[[:space:]]*refresh-change[[:space:]]*=" "$prefs"; then
         if [ ! -x /usr/local/bin/openg15 ] || ! /usr/local/bin/openg15 --restore-display; then
-            echo "Could not restore the owned display mode. Run the uninstaller from the same KDE desktop session with the internal panel active." >&2
+            echo "Could not restore the owned display mode. Run the uninstaller from the same desktop session with the internal panel active." >&2
             exit 1
         fi
         if [ ! -r "$prefs" ] || grep -q "^[[:space:]]*refresh-change[[:space:]]*=" "$prefs"; then

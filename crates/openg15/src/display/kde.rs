@@ -1,21 +1,9 @@
 //! KScreen mode ids are output-specific and may distinguish rates that round to the same Hz.
-use super::{Mode, ModeDetails, Panel};
+use super::linux::{internal, valid_component};
+use super::{Desktop, Mode, Panel};
 
-#[cfg(not(test))]
-pub(super) fn available() -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    is_kde(&std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default())
-        && std::env::var_os("PATH").is_some_and(|path| {
-            std::env::split_paths(&path).any(|dir| {
-                dir.join("kscreen-doctor")
-                    .metadata()
-                    .is_ok_and(|entry| entry.is_file() && entry.permissions().mode() & 0o111 != 0)
-            })
-        })
-}
-
-fn is_kde(desktop: &str) -> bool {
-    desktop.to_ascii_uppercase().contains("KDE")
+fn mode(width: u32, height: u32, id: String, millihz: u32) -> Mode {
+    Mode::linux(Desktop::Kde, width, height, id, millihz)
 }
 
 fn strip_ansi(text: &str) -> String {
@@ -36,14 +24,6 @@ fn strip_ansi(text: &str) -> String {
     clean
 }
 
-// The connector and mode id are dot-delimited components of the KScreen command.
-fn valid_component(text: &str) -> bool {
-    !text.is_empty()
-        && text
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-}
-
 fn parse_mode(text: &str) -> Option<(Mode, bool)> {
     let (id, info) = text.split_once(':')?;
     if !valid_component(id) {
@@ -58,7 +38,7 @@ fn parse_mode(text: &str) -> Option<(Mode, bool)> {
         return None;
     }
     Some((
-        Mode::kde(
+        mode(
             width.parse().ok()?,
             height.parse().ok()?,
             id.into(),
@@ -83,10 +63,7 @@ fn parse_output(header: &str, body: &[&str]) -> Result<Option<Panel>, String> {
         || !has("connected")
         || has("disabled")
         || has("disconnected")
-        || !(has("Panel")
-            || ["eDP", "LVDS", "DSI"]
-                .iter()
-                .any(|prefix| name.starts_with(prefix)))
+        || !(has("Panel") || internal(name))
     {
         return Ok(None);
     }
@@ -102,7 +79,7 @@ fn parse_output(header: &str, body: &[&str]) -> Result<Option<Panel>, String> {
     let modes_text = inline_modes
         .or_else(|| body.iter().find_map(|line| line.strip_prefix("Modes:")))
         .ok_or("Internal output has no modes")?;
-    let mut modes: Vec<_> = modes_text
+    let modes: Vec<_> = modes_text
         .split_whitespace()
         .take_while(|word| !word.ends_with(':'))
         .map(parse_mode)
@@ -117,22 +94,11 @@ fn parse_output(header: &str, body: &[&str]) -> Result<Option<Panel>, String> {
     if active.next().is_some() {
         return Err("Multiple current internal output modes".into());
     }
-    modes.retain(|(candidate, _)| candidate.width == mode.width && candidate.height == mode.height);
-    // Prefer the highest exact frequency when two advertised modes share a nominal rate.
-    modes.sort_by_key(|(mode, _)| match mode.details {
-        ModeDetails::Kde { millihz, .. } => std::cmp::Reverse(millihz),
-        _ => unreachable!(),
-    });
-    Ok(Some(Panel {
-        id,
-        #[cfg(not(test))]
-        name: name.into(),
-        mode,
-        modes: modes.into_iter().map(|(mode, _)| mode).collect(),
-    }))
+    let modes = modes.into_iter().map(|(mode, _)| mode);
+    Ok(Some(Panel::linux(name, id, mode, modes)))
 }
 
-fn parse_panel(text: &str) -> Result<Option<Panel>, String> {
+pub(super) fn parse_panel(text: &str) -> Result<Option<Panel>, String> {
     let clean = strip_ansi(text);
     let mut lines = clean.lines().map(str::trim).peekable();
     let mut panel = None;
@@ -155,77 +121,6 @@ fn parse_panel(text: &str) -> Result<Option<Panel>, String> {
         }
     }
     Ok(panel)
-}
-
-#[cfg(not(test))]
-fn doctor(arg: &str) -> Result<String, String> {
-    let output = std::process::Command::new("kscreen-doctor")
-        .arg(arg)
-        .env("LC_ALL", "C")
-        .output()
-        .map_err(|e| format!("kscreen-doctor: {e}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "kscreen-doctor: {}: {}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    String::from_utf8(output.stdout).map_err(|e| e.to_string())
-}
-
-#[cfg(not(test))]
-pub(super) fn panel() -> Result<Option<Panel>, String> {
-    if !available() {
-        return Err("Internal display refresh rates require KDE Plasma and kscreen-doctor".into());
-    }
-    parse_panel(&doctor("-o")?)
-}
-
-#[cfg(not(test))]
-pub(super) fn apply(expected: &Panel, mode: &Mode) -> Result<(), String> {
-    let current = panel()?.ok_or("Internal display is no longer active")?;
-    if current.id != expected.id || current.mode != expected.mode || !current.modes.contains(mode) {
-        return Err("The display mode changed before the refresh-rate update".into());
-    }
-    let ModeDetails::Kde { id, .. } = &mode.details else {
-        return Err("Invalid KScreen target mode".into());
-    };
-    doctor(&format!("output.{}.mode.{id}", current.name))?;
-    let actual = panel()?.ok_or("Internal display is no longer active")?;
-    if actual.id != current.id || actual.mode != *mode {
-        return Err("KScreen did not report the requested display mode".into());
-    }
-    Ok(())
-}
-
-#[cfg(not(test))]
-pub(super) fn print_modes() {
-    match panel() {
-        Ok(Some(panel)) => {
-            println!("Internal panel: {} ({})", panel.name, panel.id);
-            println!("Current mode: {}", describe(&panel.mode));
-            for mode in &panel.modes {
-                println!("  {}", describe(mode));
-            }
-            println!("Available rates (Hz): {:?}", panel.rates());
-        }
-        Ok(None) => println!("No independently active internal panel"),
-        Err(e) => println!("Could not query internal panel: {e}"),
-    }
-}
-
-#[cfg(not(test))]
-fn describe(mode: &Mode) -> String {
-    let ModeDetails::Kde { id, millihz } = &mode.details else {
-        unreachable!()
-    };
-    format!(
-        "{id}: {}x{} @ {:.3} Hz",
-        mode.width,
-        mode.height,
-        f64::from(*millihz) / 1000.0
-    )
 }
 
 #[cfg(test)]
@@ -253,11 +148,7 @@ mod tests {
         Geometry: 1920,0 2560x1440";
 
     #[test]
-    fn desktop_detection_and_ansi_colours() {
-        assert!(is_kde("KDE"));
-        assert!(is_kde("Plasma:KDE"));
-        assert!(!is_kde("GNOME"));
-        assert!(!is_kde(""));
+    fn ansi_colours() {
         let colored = PANEL_60
             .replace("Output:", "\x1b[01;33mOutput:\x1b[0m")
             .replace("enabled", "\x1b[32menabled\x1b[0m")
@@ -265,12 +156,12 @@ mod tests {
         assert_eq!(strip_ansi(&colored), PANEL_60);
         let panel = parse_panel(&colored).unwrap().unwrap();
         assert_eq!(panel.id, "kde:eDP-1:569ea823-752f-4d69-995e-3c427b01c490");
-        assert_eq!(panel.mode, Mode::kde(1920, 1200, "73".into(), 60000));
+        assert_eq!(panel.mode, mode(1920, 1200, "73".into(), 60000));
         assert_eq!(panel.rates(), vec![48, 60]);
         assert_eq!(rate_pair(&panel.rates()), Some((48, 60)));
         assert_eq!(
             panel.target(Some(false), None),
-            Some(Mode::kde(1920, 1200, "74".into(), 48000))
+            Some(mode(1920, 1200, "74".into(), 48000))
         );
     }
 
@@ -279,10 +170,10 @@ mod tests {
         let text = format!("{EXTERNAL}\n{PANEL_165}");
         let panel = parse_panel(&text).unwrap().unwrap();
         assert_eq!(panel.rates(), vec![60, 165]);
-        assert_eq!(panel.mode, Mode::kde(1920, 1080, "1".into(), 164990));
+        assert_eq!(panel.mode, mode(1920, 1080, "1".into(), 164990));
         assert_eq!(
             panel.target(Some(false), None),
-            Some(Mode::kde(1920, 1080, "2".into(), 60000))
+            Some(mode(1920, 1080, "2".into(), 60000))
         );
         assert!(parse_panel(EXTERNAL).unwrap().is_none());
         for inactive in [
@@ -327,7 +218,7 @@ mod tests {
         controller.update(&mut prefs, Some(false), true);
         let change = prefs.refresh_change.clone().unwrap();
         assert_eq!(change.replaced, original);
-        assert_eq!(change.mode, Mode::kde(1920, 1080, "2".into(), 60000));
+        assert_eq!(change.mode, mode(1920, 1080, "2".into(), 60000));
         assert_eq!(Change::parse(&change.encode()), Some(change.clone()));
         prefs.refresh_change = Change::parse(&change.encode());
         let mut restarted = Controller {
@@ -338,7 +229,7 @@ mod tests {
         assert_eq!(restarted.fake.as_ref().unwrap().mode, original);
         assert!(prefs.refresh_change.is_none());
         restarted.update(&mut prefs, Some(false), true);
-        let manual = Mode::kde(1920, 1080, "3".into(), 59940);
+        let manual = mode(1920, 1080, "3".into(), 59940);
         restarted.fake.as_mut().unwrap().mode = manual.clone();
         assert!(restarted.update(&mut prefs, Some(true), false).paused);
         assert!(prefs.refresh_change.is_none());
@@ -369,7 +260,7 @@ mod tests {
             .as_mut()
             .unwrap()
             .modes
-            .push(Mode::kde(1920, 1080, "9".into(), 164990));
+            .push(mode(1920, 1080, "9".into(), 164990));
         assert!(controller.restore_owned(&mut prefs).is_err());
         assert_eq!(prefs.refresh_change, change);
         assert_eq!(controller.mock_rate(), 60);

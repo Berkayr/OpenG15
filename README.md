@@ -81,7 +81,7 @@ To uninstall, run the included `.\uninstall.ps1` as administrator (also installe
 `%ProgramFiles%\OpenG15`). Add `-Purge` to remove the system-wide data in
 `C:\ProgramData\OpenG15`. Uninstall restores the original CPU frequency caps.
 
-Uninstall stops the installed UI and removes its startup entry for the invoking user (Linux: `$XDG_CONFIG_HOME`, default `~/.config`), preserves their preferences unless purged, and restores their owned refresh-rate change in that user's interactive desktop (Windows or KDE Plasma).
+Uninstall stops the installed UI and removes its startup entry for the invoking user (Linux: `$XDG_CONFIG_HOME`, default `~/.config`), preserves their preferences unless purged, and restores their owned refresh-rate change in that user's interactive desktop (Windows, or a Linux desktop supported for that setting).
 
 ## Features
 
@@ -103,7 +103,7 @@ Uninstall stops the installed UI and removes its startup entry for the invoking 
 | Silent CPU preset on battery, back to your preset when plugged in | Yes, with writable cpufreq policies | — |
 | NVIDIA GPU activity, power, clock, VRAM, utilisation, app names and power-limit warning | NVML, while GPU is awake | — |
 | Dynamic Boost on AC | When `nvidia-powerd.service` is available | — |
-| Lower internal-display refresh rate on battery | Optional (KDE Plasma with `kscreen-doctor`) | Optional |
+| Lower internal-display refresh rate on battery | Optional (KDE Plasma, GNOME, Sway, Hyprland) | Optional |
 | Live temperatures, fan speeds, 10-minute chart and 30-day local history | Yes | Yes (no CPU package power or confirmed GPU sleep state) |
 | Passive cooling trend | With CPU package power readings | — |
 
@@ -135,12 +135,22 @@ If another writer changes a cap, OpenG15 relinquishes that policy for the curren
 power readings. Dynamic Boost starts the enabled NVIDIA power daemon on AC
 and stops it on battery (it can keep the GPU awake).
 
-**Display (Windows and KDE Plasma).** Settings → **Lower refresh rate on battery** selects 60 Hz
+**Display.** Settings → **Lower refresh rate on battery** selects 60 Hz
 when it is below the maximum, or the lowest available rate of at least 48 Hz, and the highest
-rate on AC for the internal display at its current resolution. On Linux, this requires KDE Plasma
-(X11 or Wayland) and `kscreen-doctor` on PATH. GNOME and other desktops are not yet supported.
-Keep the UI running (the tray is sufficient). A manual display-mode change pauses automation
-until you toggle the option off and on.
+rate on AC for the internal display at its current resolution. Scale, position, rotation and
+variable refresh rate stay as they are. Keep the UI running (the tray is sufficient). A manual
+display-mode change pauses automation until you toggle the option off and on.
+
+| Linux desktop | Needs on PATH |
+| --- | --- |
+| KDE Plasma (X11 or Wayland) | `kscreen-doctor` |
+| GNOME | `busctl`, part of systemd |
+| Sway | `swaymsg`, part of Sway |
+| Hyprland | `wlr-randr`, a separate package |
+
+GNOME, Sway and Hyprland do not save the lower rate: they start with yours at the next login, and
+OpenG15 lowers it again if you are on battery. Reloading the Sway or Hyprland configuration while
+the rate is lowered counts as a manual change. Other desktops are not yet supported.
 
 **History.** Health shows 24-hour, 7-day and 30-day temperature ranges, the highest recorded
 CPU and GPU temperatures, and average CPU package power and fan speed. The peak is the highest
@@ -276,7 +286,7 @@ stayed awake.
 plain text; without a file name it prints them. `import` checks the whole file first, then replaces the
 rules and options, replaces custom modes with the same name, adds the others and keeps modes
 that are not in the file. Charge limit, keyboard, CPU and UI settings are not included.
-`openg15 --display-modes` reports internal-display modes on Windows and KDE Plasma.
+`openg15 --display-modes` reports internal-display modes on Windows and the supported Linux desktops.
 `openg15 --restore-display` restores an owned mode in the same user's desktop session.
 Windows also provides the administrator-only `openg15d restore-power` command used by the
 uninstaller.

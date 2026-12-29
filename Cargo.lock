@@ -3100,6 +3100,7 @@ dependencies = [
  "i-slint-backend-testing",
  "openg15-core",
  "png",
+ "serde_json",
  "slint",
  "slint-build",
  "windows-sys 0.61.2",

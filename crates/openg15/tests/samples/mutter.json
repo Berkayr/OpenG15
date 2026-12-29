@@ -1,0 +1,99 @@
+{
+  "type": "ua((ssss)a(siiddada{sv})a{sv})a(iiduba(ssss)a{sv})a{sv}",
+  "data": [
+    7,
+    [
+      [
+        [
+          "eDP-1",
+          "BOE",
+          "0x0a9b",
+          "0x00000000"
+        ],
+        [
+          ["1920x1080@165.004", 1920, 1080, 165.00399780273438, 1.0, [1.0, 1.25, 1.5, 2.0], {"is-current": {"type": "b", "data": true}, "is-preferred": {"type": "b", "data": true}}],
+          ["1920x1080@165.004+vrr", 1920, 1080, 165.00399780273438, 1.0, [1.0, 1.25, 1.5, 2.0], {"refresh-rate-mode": {"type": "s", "data": "variable"}}],
+          ["1920x1080@60.001", 1920, 1080, 60.000999450683594, 1.0, [1.0, 1.25, 1.5, 2.0], {}],
+          ["1920x1080@60.001+vrr", 1920, 1080, 60.000999450683594, 1.0, [1.0, 1.25, 1.5, 2.0], {"refresh-rate-mode": {"type": "s", "data": "variable"}}],
+          ["1280x720@60.000", 1280, 720, 60.0, 1.0, [1.0, 1.25, 1.5, 2.0], {}]
+        ],
+        {
+          "is-builtin": {"type": "b", "data": true},
+          "display-name": {"type": "s", "data": "Built-in display"},
+          "is-for-lease": {"type": "b", "data": false},
+          "color-mode": {"type": "u", "data": 1},
+          "supported-color-modes": {"type": "au", "data": [0, 1]},
+          "rgb-range": {"type": "u", "data": 1}
+        }
+      ],
+      [
+        [
+          "HDMI-1",
+          "GSM",
+          "LG TV \"C2\"",
+          "0x01"
+        ],
+        [
+          ["3840x2160@60.000", 3840, 2160, 60.0, 1.0, [1.0, 1.25, 1.5, 2.0], {"is-preferred": {"type": "b", "data": true}}],
+          ["1920x1080@120.000", 1920, 1080, 120.0, 1.0, [1.0, 1.25, 1.5, 2.0], {"is-current": {"type": "b", "data": true}}]
+        ],
+        {
+          "is-underscanning": {"type": "b", "data": false},
+          "is-builtin": {"type": "b", "data": false},
+          "is-for-lease": {"type": "b", "data": false},
+          "color-mode": {"type": "u", "data": 0},
+          "rgb-range": {"type": "u", "data": 2}
+        }
+      ],
+      [
+        [
+          "DP-3",
+          "VRV",
+          "Headset",
+          "7"
+        ],
+        [
+          ["2880x1600@90.000", 2880, 1600, 90.0, 1.0, [1.0, 1.25, 1.5, 2.0], {}]
+        ],
+        {
+          "is-builtin": {"type": "b", "data": false},
+          "is-for-lease": {"type": "b", "data": true}
+        }
+      ]
+    ],
+    [
+      [
+        1920,
+        0,
+        1.3333333730697632,
+        1,
+        true,
+        [
+          ["eDP-1", "BOE", "0x0a9b", "0x00000000"]
+        ],
+        {}
+      ],
+      [
+        0,
+        0,
+        1.0,
+        0,
+        false,
+        [
+          ["HDMI-1", "GSM", "LG TV \"C2\"", "0x01"]
+        ],
+        {}
+      ]
+    ],
+    {
+      "layout-mode": {
+        "type": "u",
+        "data": 1
+      },
+      "supports-changing-layout-mode": {
+        "type": "b",
+        "data": true
+      }
+    }
+  ]
+}

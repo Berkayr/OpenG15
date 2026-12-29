@@ -5,8 +5,7 @@ Linux and Windows feature matrix. Future work is exploratory.
 
 ## Next
 
-- Turning the keyboard light off on battery on Windows, more plug/unplug actions, and
-  optional refresh-rate switching on additional Linux desktops.
+- Turning the keyboard light off on battery on Windows, and more plug/unplug actions.
 
 ## Later
 
