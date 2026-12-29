@@ -843,3 +843,9 @@ msgstr "Ventilateurs à fond jusqu'au retour du capteur"
 
 msgid "Works only while Smart is on."
 msgstr "Fonctionne uniquement quand Intelligent est activé."
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "Désactiver le mode G une fois débranché"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "Le mode G reste désactivé jusqu'à ce que vous le réactiviez."

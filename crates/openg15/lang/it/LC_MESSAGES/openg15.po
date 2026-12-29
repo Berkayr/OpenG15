@@ -843,3 +843,9 @@ msgstr "Ventole al massimo fino al ritorno del sensore"
 
 msgid "Works only while Smart is on."
 msgstr "Funziona solo quando Intelligente è attivo."
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "Disattiva la modalità G quando scollegato"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "La modalità G resta disattivata finché non la riattivi."

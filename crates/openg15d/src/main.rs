@@ -193,6 +193,8 @@ struct Shared {
     feature_choices: Vec<Command>,
     gmode: bool,
     gmode_previous: Option<(u8, String)>,
+    /// Power source at the last check since G-Mode was turned on; `None` before the first one.
+    gmode_ac: Option<bool>,
     package_w: Option<f32>,
     #[cfg(windows)]
     windows_features: features_windows::Features,
@@ -242,8 +244,10 @@ impl Shared {
         if let Some(features) = &self.features {
             for command in &self.feature_choices {
                 let command = match command {
-                    // Only `follow_keyboard` and `follow_battery_power` act on these.
-                    Command::KeyboardUnplug(_) | Command::PowerUnplug(_) => continue,
+                    // Only the `follow_` functions act on these.
+                    Command::KeyboardUnplug(_)
+                    | Command::PowerUnplug(_)
+                    | Command::GModeUnplug(_) => continue,
                     // The saved limit waits until the one-time charge ends.
                     Command::Charge(..) if self.charge_once() => continue,
                     Command::ChargeOnce(_) => &Command::Standard,
@@ -263,7 +267,6 @@ impl Shared {
     }
 
     /// Replace the saved choice of the same kind, on disk first.
-    #[cfg(not(windows))]
     fn save_feature(&mut self, command: Command) -> Result<(), String> {
         let mut next = self.feature_choices.clone();
         next.retain(|c| c.key() != command.key());
@@ -271,7 +274,6 @@ impl Shared {
         self.save_features(next)
     }
 
-    #[cfg(not(windows))]
     fn save_features(&mut self, next: Vec<Command>) -> Result<(), String> {
         save(&self.state, &settings_text(self.data.settings, &next)).map_err(|e| e.to_string())?;
         self.feature_choices = next;
@@ -496,8 +498,22 @@ impl Shared {
         Ok(ipc::reply(self.data.settings, &self.live))
     }
 
+    fn gmode_unplug(&self) -> bool {
+        self.feature_choices.contains(&Command::GModeUnplug(true))
+    }
+
+    /// Turn G-Mode off when AC goes away. It stays on if it was turned on while on battery.
+    fn follow_gmode(&mut self, ac: Option<bool>) {
+        let Some(ac) = ac else { return };
+        if self.gmode && !ac && self.gmode_ac == Some(true) && self.gmode_unplug() {
+            self.set_gmode(false);
+        }
+        self.gmode_ac = Some(ac);
+    }
+
     fn set_gmode(&mut self, on: bool) -> String {
         if on && !self.gmode {
+            self.gmode_ac = None;
             self.gmode_previous = Some((self.live.active, self.live.why.clone()));
             self.gmode = true;
             self.live.active = 2;
@@ -523,6 +539,14 @@ impl Shared {
             return Err("feature unavailable".into());
         }
         #[cfg(not(windows))]
+        let gmode_available = self.features.is_some();
+        #[cfg(windows)]
+        let gmode_available = true;
+        if gmode_available && matches!(command, Command::GModeUnplug(_)) {
+            self.save_feature(command)?;
+            return Ok(ipc::reply(self.data.settings, &self.live));
+        }
+        #[cfg(not(windows))]
         if let Command::KeyboardUnplug(on) = command {
             return self.set_keyboard_unplug(on);
         }
@@ -540,7 +564,7 @@ impl Shared {
                 Command::Caps => return Ok(hardware.caps()),
                 Command::Info => {
                     return Ok(format!(
-                        "{}{}{}{} preset={} watts={} gmode={}",
+                        "{}{}{}{} preset={} watts={} gmode={} gmodeunplug={}",
                         hardware.info(),
                         if self.charge_once() {
                             " chargeonce=1"
@@ -565,7 +589,8 @@ impl Shared {
                             self.power_choice()
                         },
                         self.package_w.map_or("-".into(), |w| format!("{w:.1}")),
-                        u8::from(self.gmode)
+                        u8::from(self.gmode),
+                        u8::from(self.gmode_unplug())
                     ));
                 }
                 Command::GMode(on) => return Ok(self.set_gmode(on)),
@@ -610,7 +635,11 @@ impl Shared {
                 return Ok(self.windows_features.caps(&self.state));
             }
             Command::Info => {
-                return Ok(self.windows_features.info(&self.state, self.gmode));
+                return Ok(format!(
+                    "{} gmodeunplug={}",
+                    self.windows_features.info(&self.state, self.gmode),
+                    u8::from(self.gmode_unplug())
+                ));
             }
             Command::GMode(on) => return Ok(self.set_gmode(on)),
             Command::Power(preset) => {
@@ -781,6 +810,7 @@ fn run(
         feature_choices,
         gmode: false,
         gmode_previous: None,
+        gmode_ac: None,
         package_w: None,
         #[cfg(windows)]
         windows_features: Default::default(),
@@ -970,6 +1000,7 @@ fn run(
         {
             let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
             sh.package_w = cpu_w;
+            sh.follow_gmode(automatic::on_ac(root));
             #[cfg(not(windows))]
             if let Some(features) = &sh.features
                 && let Err(e) = features.follow_power()
@@ -1339,6 +1370,7 @@ mod tests {
             feature_choices: Vec::new(),
             gmode: false,
             gmode_previous: None,
+            gmode_ac: None,
             package_w: None,
             #[cfg(windows)]
             windows_features: Default::default(),
@@ -1479,6 +1511,7 @@ mod tests {
             feature_choices: Vec::new(),
             gmode: false,
             gmode_previous: None,
+            gmode_ac: None,
             package_w: None,
             #[cfg(windows)]
             windows_features: Default::default(),
@@ -1492,7 +1525,7 @@ mod tests {
             #[cfg(not(windows))]
             power_silenced: false,
         });
-        let send = |line| exchange(&shared, line);
+        let send = |line: &str| exchange(&shared, line);
         assert!(send("caps\n").contains("charge=1"));
         assert!(send("charge start=50 stop=60\n").starts_with("ok"));
         assert!(send("set mode=2\n").starts_with("ok"));
@@ -1527,6 +1560,27 @@ mod tests {
             shared.lock().unwrap().gmode_previous,
             Some((3, String::new()))
         );
+        for (option, sources, stays_on) in [
+            ("off", [Some(true), Some(false)], true),
+            ("on", [Some(true), Some(false)], false),
+            // An unreadable adapter is not treated as unplugged.
+            ("on", [Some(true), None], true),
+            // Turned on after unplugging.
+            ("on", [Some(false), Some(false)], true),
+        ] {
+            assert!(send(&format!("gmode-unplug {option}\n")).starts_with("ok"));
+            assert!(send("gmode on\n").contains("active=2"));
+            for ac in sources {
+                shared.lock().unwrap().follow_gmode(ac);
+            }
+            let info = send("info\n");
+            assert!(info.contains(&format!("gmode={}", u8::from(stays_on))));
+            assert!(info.contains(&format!("gmodeunplug={}", u8::from(option == "on"))));
+            assert_eq!(send("get\n").contains("active=3"), !stays_on);
+            send("gmode off\n");
+        }
+        // The choice is saved for the next start.
+        assert!(saved_features(&root.join("settings")).contains(&Command::GModeUnplug(true)));
         drop(shared);
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -1551,6 +1605,7 @@ mod tests {
                 feature_choices: saved_features(&state),
                 gmode: false,
                 gmode_previous: None,
+                gmode_ac: None,
                 package_w: None,
                 #[cfg(windows)]
                 windows_features: Default::default(),
@@ -1613,6 +1668,7 @@ mod tests {
                 feature_choices: saved_features(&state),
                 gmode: false,
                 gmode_previous: None,
+                gmode_ac: None,
                 package_w: None,
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
@@ -1724,6 +1780,7 @@ mod tests {
                 feature_choices: saved_features(&state),
                 gmode: false,
                 gmode_previous: None,
+                gmode_ac: None,
                 package_w: None,
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,
@@ -1837,6 +1894,7 @@ mod tests {
                 feature_choices: saved_features(&state),
                 gmode: false,
                 gmode_previous: None,
+                gmode_ac: None,
                 package_w: None,
                 features: Some(Features::new(&root, &state)),
                 keyboard_ac: None,

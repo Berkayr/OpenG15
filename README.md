@@ -103,6 +103,7 @@ Uninstall stops the installed UI and removes its startup entry for the invoking 
 | Silent CPU preset on battery, back to your preset when plugged in | Yes, with writable cpufreq policies | — |
 | NVIDIA GPU activity, power, clock, VRAM, utilisation, app names and power-limit warning | NVML, while GPU is awake | — |
 | Dynamic Boost on AC | When `nvidia-powerd.service` is available | — |
+| Turn G-Mode off when unplugged | Yes | Yes |
 | Lower internal-display refresh rate on battery | Optional (KDE Plasma, GNOME, Sway, Hyprland) | Optional |
 | Live temperatures, fan speeds, 10-minute chart and 30-day local history | Yes | Yes (no CPU package power or confirmed GPU sleep state) |
 | Passive cooling trend | With CPU package power readings | — |
@@ -136,8 +137,9 @@ power readings. Dynamic Boost starts the enabled NVIDIA power daemon on AC
 and stops it on battery (it can keep the GPU awake).
 
 **On battery.** Auto switch → **On battery** collects what changes when you unplug: the Battery
-mode rule (needs Smart), the Silent CPU preset, the keyboard light and the display refresh rate.
-The preset, light and refresh rate return when you plug in.
+mode rule (needs Smart), the Silent CPU preset, the keyboard light, G-Mode and the display refresh
+rate. The preset, light and refresh rate return when you plug in. G-Mode stays off until you turn
+it on again, and stays on if you turn it on while on battery.
 
 **Display.** Auto switch → **Lower refresh rate on battery** selects 60 Hz
 when it is below the maximum, or the lowest available rate of at least 48 Hz, and the highest

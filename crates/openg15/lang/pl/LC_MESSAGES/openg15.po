@@ -846,3 +846,9 @@ msgstr "Wentylatory na pełnej mocy do powrotu czujnika"
 
 msgid "Works only while Smart is on."
 msgstr "Działa tylko przy włączonym trybie inteligentnym."
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "Wyłącz tryb G po odłączeniu zasilania"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "Tryb G pozostaje wyłączony, dopóki nie włączysz go ponownie."

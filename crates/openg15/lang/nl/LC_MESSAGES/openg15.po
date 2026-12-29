@@ -843,3 +843,9 @@ msgstr "Ventilatoren op volle kracht tot de sensor terug is"
 
 msgid "Works only while Smart is on."
 msgstr "Werkt alleen als Slim is ingeschakeld."
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "G-modus uitschakelen wanneer losgekoppeld"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "De G-modus blijft uit totdat je hem weer inschakelt."

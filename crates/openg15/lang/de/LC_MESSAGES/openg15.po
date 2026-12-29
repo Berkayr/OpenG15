@@ -846,3 +846,9 @@ msgstr "Lüfter auf Volllast, bis der Sensor wieder antwortet"
 
 msgid "Works only while Smart is on."
 msgstr "Funktioniert nur, wenn Smart aktiv ist."
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "G-Modus bei Netztrennung ausschalten"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "Der G-Modus bleibt aus, bis du ihn wieder einschaltest."

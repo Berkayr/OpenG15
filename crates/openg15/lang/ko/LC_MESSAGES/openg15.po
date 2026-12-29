@@ -843,3 +843,9 @@ msgstr "센서가 돌아올 때까지 팬 최대 작동"
 
 msgid "Works only while Smart is on."
 msgstr "스마트가 켜져 있을 때만 작동합니다."
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "전원 분리 시 G 모드 끄기"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "다시 켤 때까지 G 모드는 꺼진 상태로 유지됩니다."

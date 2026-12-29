@@ -21,6 +21,7 @@ struct FakeService {
     dboost_on: bool,
     power_unplug: bool,
     kbd_unplug: bool,
+    gmode_unplug: bool,
     charge_once: bool,
     windows: bool,
     pending: bool,
@@ -54,6 +55,7 @@ impl Default for FakeService {
             dboost_on: false,
             power_unplug: false,
             kbd_unplug: false,
+            gmode_unplug: false,
             charge_once: false,
             windows: false,
             pending: false,
@@ -132,7 +134,7 @@ impl FakeService {
                         "pl1=85000000 pl2=191000000 watts=38".into()
                     };
                     return format!(
-                        "ok info health=94 cycles=126 capacity=78 ac={} start={} stop={} standard={} {power} preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={} gmode={}{}\n",
+                        "ok info health=94 cycles=126 capacity=78 ac={} start={} stop={} standard={} {power} preset={} level={} timeoutac={} timeoutbatt={} fnlock={} pending={} gmode={} gmodeunplug={}{}\n",
                         self.on_ac.map_or("-", |on| if on { "1" } else { "0" }),
                         self.charge.0,
                         self.charge.1,
@@ -144,6 +146,7 @@ impl FakeService {
                         if self.fnlock { "Enabled" } else { "Disabled" },
                         u8::from(self.pending),
                         u8::from(self.gmode),
+                        u8::from(self.gmode_unplug),
                         if self.windows {
                             String::new()
                         } else {
@@ -195,6 +198,7 @@ impl FakeService {
                     self.pending |= self.windows;
                 }
                 Command::GMode(on) => self.gmode = on,
+                Command::GModeUnplug(on) => self.gmode_unplug = on,
                 Command::DynamicBoost(on) => {
                     if self.windows || !self.dboost_available {
                         return "err feature unavailable\n".into();

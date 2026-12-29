@@ -715,6 +715,8 @@ export component AppWindow inherits Window {
     in property <bool> cap-kbd;
     in property <bool> cap-kbd-unplug;
     in property <bool> kbd-unplug;
+    in property <bool> cap-gmode-unplug;
+    in property <bool> gmode-unplug;
     in property <bool> cap-timeout;
     in property <bool> cap-fnlock;
     in property <bool> cap-gmode;
@@ -1402,6 +1404,12 @@ export component AppWindow inherits Window {
                         detail: @tr("The light comes back when you plug in the charger.");
                         on: root.kbd-unplug;
                         toggled => { root.feature-command(root.kbd-unplug ? "kbd-unplug off" : "kbd-unplug on"); }
+                    }
+                    if root.service-ok && root.cap-gmode && root.cap-gmode-unplug: Option {
+                        title: @tr("Turn off G-Mode when unplugged");
+                        detail: @tr("G-Mode stays off until you turn it on again.");
+                        on: root.gmode-unplug;
+                        toggled => { root.feature-command(root.gmode-unplug ? "gmode-unplug off" : "gmode-unplug on"); }
                     }
                     if root.refresh-supported && (root.refresh-available || root.lower-refresh || root.refresh-error): Option {
                         title: @tr("Lower refresh rate on battery");

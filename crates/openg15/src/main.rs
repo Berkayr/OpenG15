@@ -228,6 +228,7 @@ fn show_service(ui: &AppWindow, data: &Configuration, r: Result<(Settings, Live)
     ui.set_cap_power_unplug(false);
     ui.set_cap_kbd(false);
     ui.set_cap_kbd_unplug(false);
+    ui.set_cap_gmode_unplug(false);
     ui.set_cap_timeout(false);
     ui.set_cap_fnlock(false);
     ui.set_cap_gmode(false);
@@ -639,6 +640,7 @@ impl State {
                 ui.set_cap_timeout(true);
                 ui.set_cap_fnlock(true);
                 ui.set_cap_gmode(true);
+                ui.set_cap_gmode_unplug(true);
                 ui.set_cap_dboost(!ui.get_windows_platform());
                 ui.set_battery_health("94".into());
                 ui.set_battery_cycles("126".into());
@@ -733,6 +735,8 @@ impl State {
         ui.set_keyboard_level(int("level"));
         ui.set_cap_kbd_unplug(info.contains_key("kbdunplug"));
         ui.set_kbd_unplug(value("kbdunplug") == "1");
+        ui.set_cap_gmode_unplug(info.contains_key("gmodeunplug"));
+        ui.set_gmode_unplug(value("gmodeunplug") == "1");
         ui.set_timeout_ac(display("timeoutac"));
         ui.set_timeout_batt(display("timeoutbatt"));
         let options = |key| {
@@ -792,6 +796,7 @@ impl State {
                 Command::PowerUnplug(on) => ui.set_power_unplug(on),
                 Command::Keyboard(n) => ui.set_keyboard_level(n.into()),
                 Command::KeyboardUnplug(on) => ui.set_kbd_unplug(on),
+                Command::GModeUnplug(on) => ui.set_gmode_unplug(on),
                 Command::Timeout(a, b) => {
                     ui.set_timeout_ac(a.into());
                     ui.set_timeout_batt(b.into());
@@ -2832,7 +2837,7 @@ mod tests {
                         state.borrow_mut().display.mock_panel();
                         state.borrow_mut().update_refresh(&ui, false);
                         ui.invoke_lower_refresh_changed(true);
-                        for option in ["power-unplug on", "kbd-unplug on"] {
+                        for option in ["power-unplug on", "kbd-unplug on", "gmode-unplug on"] {
                             ui.invoke_feature_command(option.into());
                         }
                         ui.window().set_size(slint::PhysicalSize::new(1100, 1500));
@@ -2855,7 +2860,7 @@ mod tests {
                         set_motion_preference(MotionPreference::NoPreference);
                         ui.invoke_lower_refresh_changed(false);
                         ui.set_refresh_supported(false);
-                        for option in ["power-unplug off", "kbd-unplug off"] {
+                        for option in ["power-unplug off", "kbd-unplug off", "gmode-unplug off"] {
                             ui.invoke_feature_command(option.into());
                         }
                     }

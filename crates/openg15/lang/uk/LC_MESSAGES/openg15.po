@@ -843,3 +843,9 @@ msgstr "Вентилятори на максимумі, доки датчик н
 
 msgid "Works only while Smart is on."
 msgstr "Працює, лише коли ввімкнено режим «Розумний»."
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "Вимикати режим G при відключенні живлення"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "Режим G залишається вимкненим, доки ви не ввімкнете його знову."

@@ -843,3 +843,9 @@ msgstr "传感器恢复前风扇保持满速运行"
 
 msgid "Works only while Smart is on."
 msgstr "仅在开启智能模式时有效。"
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "拔掉电源时关闭 G 模式"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "G 模式会保持关闭，直到您再次开启。"

@@ -441,6 +441,12 @@ fn expected(
                 if u.get_charge_once() { "off" } else { "on" }
             )
         }
+        "Turn off G-Mode when unplugged" => {
+            format!(
+                "gmode-unplug {}",
+                if u.get_gmode_unplug() { "off" } else { "on" }
+            )
+        }
         "Keyboard light off on battery" => {
             format!(
                 "kbd-unplug {}",
@@ -679,6 +685,7 @@ fn verify_inventory(fixture: &Fixture, view: View, keys: &[Control], failures: &
             "Manual",
             "Add app",
             "Switch to Battery when unplugged",
+            "Turn off G-Mode when unplugged",
         ],
         View::Rule => &[
             "Process name",

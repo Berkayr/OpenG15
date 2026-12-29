@@ -846,3 +846,9 @@ msgstr "Ventiladores al máximo hasta que vuelva el sensor"
 
 msgid "Works only while Smart is on."
 msgstr "Solo funciona con el modo inteligente activado."
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "Desactivar el modo G al desconectar la corriente"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "El modo G sigue desactivado hasta que vuelvas a activarlo."

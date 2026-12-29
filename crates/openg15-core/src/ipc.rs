@@ -48,6 +48,8 @@
 //! - `kbd level=0|1|2`; `kbd-timeout ac=V batt=V`; `fnlock on|off`; `gmode on|off`.
 //! - `kbd-unplug on|off` turns the keyboard light off on battery and back on with AC (Linux only);
 //!   `info` reports it as `kbdunplug=0|1` where the light can be controlled.
+//! - `gmode-unplug on|off` turns G-Mode off when AC goes away; `info` reports it as
+//!   `gmodeunplug=0|1`.
 //! - `dboost on|off` enables/disables NVIDIA Dynamic Boost on AC (Linux only).
 //! - Mutations return the ordinary `ok mode=...` settings reply.
 //! - Invalid commands return `err <reason>`.

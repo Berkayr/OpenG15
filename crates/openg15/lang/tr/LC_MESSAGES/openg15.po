@@ -846,3 +846,9 @@ msgstr "Sensör geri gelene kadar fanlar tam güçte"
 
 msgid "Works only while Smart is on."
 msgstr "Yalnızca Akıllı mod açıkken çalışır."
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "Fiş çekildiğinde G-Modunu kapat"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "Sen yeniden açana kadar G-Modu kapalı kalır."

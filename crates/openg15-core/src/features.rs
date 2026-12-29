@@ -15,6 +15,7 @@ pub enum Command {
     Timeout(String, String),
     FnLock(bool),
     GMode(bool),
+    GModeUnplug(bool),
     DynamicBoost(bool),
 }
 
@@ -71,6 +72,7 @@ impl Command {
             }
             ["fnlock", value] => Ok(Self::FnLock(boolean(value)?)),
             ["gmode", value] => Ok(Self::GMode(boolean(value)?)),
+            ["gmode-unplug", value] => Ok(Self::GModeUnplug(boolean(value)?)),
             ["dboost", value] => Ok(Self::DynamicBoost(boolean(value)?)),
             _ => Err(invalid()),
         }
@@ -101,6 +103,7 @@ impl Command {
             Self::Timeout(..) => "kbd-timeout",
             Self::FnLock(_) => "fnlock",
             Self::GMode(_) => "gmode",
+            Self::GModeUnplug(_) => "gmode-unplug",
             Self::DynamicBoost(_) => "dboost",
         }
     }
@@ -121,6 +124,7 @@ impl fmt::Display for Command {
             Self::Timeout(a, b) => write!(f, "kbd-timeout ac={a} batt={b}"),
             Self::FnLock(b) => write!(f, "fnlock {}", on(*b)),
             Self::GMode(b) => write!(f, "gmode {}", on(*b)),
+            Self::GModeUnplug(b) => write!(f, "gmode-unplug {}", on(*b)),
             Self::DynamicBoost(b) => write!(f, "dboost {}", on(*b)),
         }
     }
@@ -285,6 +289,8 @@ mod tests {
             "power-unplug off",
             "kbd-unplug on",
             "kbd-unplug off",
+            "gmode-unplug on",
+            "gmode-unplug off",
             "dboost on",
             "dboost off",
         ] {
@@ -304,6 +310,7 @@ mod tests {
             "charge-once",
             "power-unplug silent",
             "kbd-unplug 0",
+            "gmode-unplug toggle",
             "dboost on extra",
             "dboost other.service",
         ] {

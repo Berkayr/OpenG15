@@ -843,3 +843,9 @@ msgstr "Ventilátory jedou naplno, dokud se senzor neobnoví"
 
 msgid "Works only while Smart is on."
 msgstr "Funguje jen se zapnutým režimem Chytrý."
+
+msgid "Turn off G-Mode when unplugged"
+msgstr "Po odpojení ze sítě vypnout režim G"
+
+msgid "G-Mode stays off until you turn it on again."
+msgstr "Režim G zůstane vypnutý, dokud ho znovu nezapnete."
