@@ -181,9 +181,61 @@ impl GpuReadings {
     }
 }
 
+/// Apps and their minutes on an awake GPU, most minutes first.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct GpuApps(pub Vec<(String, u16)>);
+
+impl GpuApps {
+    pub fn reply(&self) -> String {
+        let mut line = "ok gpu-apps".to_owned();
+        for (app, minutes) in &self.0 {
+            line.push_str(&format!(" {}:{minutes}", encode(app)));
+        }
+        line
+    }
+
+    pub fn parse(line: &str) -> Result<Self, String> {
+        let invalid = || "invalid GPU apps reply".to_owned();
+        let mut words = line.split_ascii_whitespace();
+        if (words.next(), words.next()) != (Some("ok"), Some("gpu-apps")) {
+            return Err(invalid());
+        }
+        words
+            .map(|word| {
+                let (app, minutes) = word.split_once(':').ok_or_else(invalid)?;
+                let app = decode(app)?;
+                if !valid_process_name(&app) {
+                    return Err(invalid());
+                }
+                Ok((app, minutes.parse().map_err(|_| invalid())?))
+            })
+            .collect::<Result<_, _>>()
+            .map(Self)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_minutes_round_trip() {
+        for apps in [
+            GpuApps::default(),
+            GpuApps(vec![("my app: 1%".into(), 200), ("-".into(), 1)]),
+        ] {
+            assert_eq!(GpuApps::parse(&format!("{}\n", apps.reply())), Ok(apps));
+        }
+        for bad in [
+            "ok gpu",
+            "err x",
+            "ok gpu-apps a",
+            "ok gpu-apps a:x",
+            "ok gpu-apps a%2Fb:1",
+        ] {
+            assert!(GpuApps::parse(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn states_and_escaped_process_names_round_trip() {

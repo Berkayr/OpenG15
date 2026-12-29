@@ -26,6 +26,8 @@
 //!   `apps` (comma-separated escaped process names; empty = no apps, `-` = unavailable),
 //!   and `partial=0|1` (some apps omitted). Values `-` mean unavailable.
 //!   Commas in names are %2C, a literal `-` is %2D. Reply including LF ≤ MAX_REPLY_BYTES.
+//! - `gpu-apps` → `ok gpu-apps APP:MINUTES ...`: up to five apps, most minutes first, that were
+//!   on the GPU in the last 24 hours. Only minutes in which the GPU stayed awake count (Linux only).
 //! - `history range=24h|7d|30d` → `ok history range=24h end=UNIX cooling=- power=- rpm=- points=...`.
 //!   The range ends at the Unix second `end`; 240 equal-width buckets, numbered 0–239.
 //!   Nonempty buckets are separated by |, with comma-separated fields: index,
@@ -71,7 +73,7 @@ use std::fmt;
 
 pub mod gpu;
 pub mod history;
-pub use gpu::{GpuReadings, GpuState};
+pub use gpu::{GpuApps, GpuReadings, GpuState};
 pub use history::{HistoryPoint, HistoryRange, HistoryReply};
 
 /// Default socket path. The service creates it; anyone on the machine may
@@ -151,6 +153,7 @@ impl Live {
 pub enum Request {
     Get,
     Gpu,
+    GpuApps,
     History(HistoryRange),
     Feature(crate::features::Command),
     Modes,
@@ -191,6 +194,7 @@ impl Request {
         match words.next() {
             Some("get") if words.next().is_none() => Ok(Self::Get),
             Some("gpu") if words.next().is_none() => Ok(Self::Gpu),
+            Some("gpu-apps") if words.next().is_none() => Ok(Self::GpuApps),
             Some("history") => match (words.next(), words.next()) {
                 (Some(range), None) => Ok(Self::History(HistoryRange::parse(
                     range
@@ -317,6 +321,7 @@ impl fmt::Display for Request {
         match self {
             Self::Get => write!(f, "get"),
             Self::Gpu => write!(f, "gpu"),
+            Self::GpuApps => write!(f, "gpu-apps"),
             Self::History(range) => write!(f, "history range={range}"),
             Self::Feature(command) => command.fmt(f),
             Self::Modes => write!(f, "modes"),
@@ -729,6 +734,8 @@ mod tests {
         }
         assert_eq!(Request::parse("gpu\n"), Ok(Request::Gpu));
         assert_eq!(Request::Gpu.to_string(), "gpu");
+        assert_eq!(Request::parse("gpu-apps\n"), Ok(Request::GpuApps));
+        assert_eq!(Request::GpuApps.to_string(), "gpu-apps");
         for line in ["get", "get\n", "get\r\n"] {
             assert_eq!(Request::parse(line), Ok(Request::Get));
         }

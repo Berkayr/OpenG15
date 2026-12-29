@@ -496,6 +496,7 @@ impl State {
         self.update_readings(ui, &s);
         self.refresh_gpu(ui);
         self.refresh_history(ui);
+        self.refresh_gpu_apps(ui);
         if ui.get_service_ok() {
             self.refresh_features(ui);
         }
@@ -2793,6 +2794,7 @@ mod tests {
                 state.borrow().show_demo(&ui, Duration::ZERO);
                 state.borrow().refresh_gpu(&ui);
                 state.borrow_mut().refresh_history(&ui);
+                state.borrow_mut().refresh_gpu_apps(&ui);
                 save(name, "default", theme);
                 match page {
                     0 => {
@@ -3057,6 +3059,15 @@ mod tests {
             }
         }
         ui.set_page(4);
+        for (theme, index) in [("light", 1), ("dark", 2)] {
+            ui.invoke_theme_changed(index);
+            ui.window().set_size(slint::PhysicalSize::new(1100, 1500));
+            save("health", "gpu-apps", theme);
+            ui.window().set_size(slint::PhysicalSize::new(900, 600));
+            scroll(-300.0);
+            save("health", "gpu-apps-900x600", theme);
+            scroll(1000.0);
+        }
         save("health", "windows-900x600", "dark");
         ui.set_page(2);
         ui.set_cap_power(false);

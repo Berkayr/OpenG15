@@ -852,3 +852,15 @@ msgstr "G-Modus bei Netztrennung ausschalten"
 
 msgid "G-Mode stays off until you turn it on again."
 msgstr "Der G-Modus bleibt aus, bis du ihn wieder einschaltest."
+
+msgid "GPU apps in the last 24 hours"
+msgstr "GPU-Apps der letzten 24 Stunden"
+
+msgid "{0} min"
+msgstr "{0} Min."
+
+msgid "{0} h {1} min"
+msgstr "{0} Std. {1} Min."
+
+msgid "Counts only the time the GPU stayed awake."
+msgstr "Zählt nur die Zeit, in der die GPU wach blieb."

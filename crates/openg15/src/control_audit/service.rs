@@ -88,6 +88,9 @@ impl FakeService {
         if let Request::History(range) = req {
             return format!("{}\n", super::super::history::demo(range).reply());
         }
+        if req == Request::GpuApps {
+            return format!("{}\n", super::super::history::demo_gpu_apps().reply());
+        }
         if req == Request::Gpu {
             let gpu = if self.windows {
                 ipc::GpuReadings::default()

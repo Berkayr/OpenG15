@@ -849,3 +849,15 @@ msgstr "電源を抜いたときに G モードをオフ"
 
 msgid "G-Mode stays off until you turn it on again."
 msgstr "もう一度オンにするまで G モードはオフのままです。"
+
+msgid "GPU apps in the last 24 hours"
+msgstr "過去 24 時間に GPU を使用したアプリ"
+
+msgid "{0} min"
+msgstr "{0} 分"
+
+msgid "{0} h {1} min"
+msgstr "{0} 時間 {1} 分"
+
+msgid "Counts only the time the GPU stayed awake."
+msgstr "GPU が起動したままだった時間のみを数えます。"

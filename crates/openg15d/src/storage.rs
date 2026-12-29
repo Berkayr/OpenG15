@@ -165,6 +165,7 @@ pub fn check_defaults(state: &Path, modes: &Path, rules: &Path, socket: &Path) -
                 "settings",
                 "modes",
                 "history",
+                "gpu-apps",
                 "settings.rapl-firmware",
                 "settings.cpufreq",
                 "power-managed",

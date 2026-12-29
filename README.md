@@ -102,6 +102,7 @@ Uninstall stops the installed UI and removes its startup entry for the invoking 
 | CPU power presets (Silent, Balanced, Max) | Per-CPU frequency cap: up to 3000 MHz, original caps, hardware maximum | Frequency cap (AC/DC): 3000 MHz, original caps, unlimited |
 | Silent CPU preset on battery, back to your preset when plugged in | Yes, with writable cpufreq policies | — |
 | NVIDIA GPU activity, power, clock, VRAM, utilisation, app names and power-limit warning | NVML, while GPU is awake | — |
+| Apps that used the awake NVIDIA GPU in the last 24 hours | Yes | — |
 | Dynamic Boost on AC | When `nvidia-powerd.service` is available | — |
 | Turn G-Mode off when unplugged | Yes | Yes |
 | Lower internal-display refresh rate on battery | Optional (KDE Plasma, GNOME, Sway, Hyprland) | Optional |
@@ -169,7 +170,12 @@ The cooling trend compares the first 14 days of retained history with up to 14 r
 using comparable AC loads in the same fan mode. Each window needs at least 60 loaded minutes
 (≥35 W in runs of at least three samples) and 15 idle minutes (≤15 W). It estimates the change
 in temperature above idle at 35 W and flags a rise of at least 5 °C. Workload, airflow and
-ambient temperature affect the estimate. No benchmark or extra GPU query is run.
+ambient temperature affect the estimate. No benchmark or extra GPU query is run for it.
+**GPU apps in the last 24 hours** lists the five apps that were on an awake NVIDIA GPU the longest
+(Linux). Once a minute the service asks the driver for the app names, only if the GPU has not slept
+since the minute before, so the question cannot be what keeps it awake; shorter wake-ups are not
+counted. An app on the list used the GPU while it was awake, which does not prove that it woke it.
+Names and minutes stay in `/var/lib/openg15/gpu-apps` for 30 days, readable by root only.
 Linux suppresses the firmware's placeholder GPU temperature when the NVIDIA GPU is
 runtime-suspended and skips NVML queries while it sleeps.
 

@@ -852,3 +852,15 @@ msgstr "Wyłącz tryb G po odłączeniu zasilania"
 
 msgid "G-Mode stays off until you turn it on again."
 msgstr "Tryb G pozostaje wyłączony, dopóki nie włączysz go ponownie."
+
+msgid "GPU apps in the last 24 hours"
+msgstr "Aplikacje używające GPU w ciągu ostatnich 24 godzin"
+
+msgid "{0} min"
+msgstr "{0} min"
+
+msgid "{0} h {1} min"
+msgstr "{0} godz. {1} min"
+
+msgid "Counts only the time the GPU stayed awake."
+msgstr "Liczony jest tylko czas, gdy GPU nie było uśpione."

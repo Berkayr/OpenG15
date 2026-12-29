@@ -89,6 +89,12 @@ pub(super) fn serve(line: &str, shared: &Mutex<Shared>) -> String {
         if req == Request::Gpu {
             return Ok(crate::gpu::read().reply());
         }
+        if req == Request::GpuApps {
+            #[cfg(target_os = "linux")]
+            return Ok(crate::gpu_apps::reply());
+            #[cfg(not(target_os = "linux"))]
+            return Ok(openg15_core::ipc::GpuApps::default().reply());
+        }
         #[cfg(target_os = "linux")]
         if let Request::Feature(command) = &req {
             use openg15_core::features::Command;

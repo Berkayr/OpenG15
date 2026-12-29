@@ -37,6 +37,7 @@ export struct CurveInfo {
 }
 
 export struct RuleInfo { app: string, mode: int }
+export struct GpuAppInfo { app: string, minutes: int }
 export struct EditPoint { temp: int, boost: int }
 
 export struct ModeInfo {
@@ -756,6 +757,7 @@ export component AppWindow inherits Window {
     in property <string> gpu-apps;
     in property <bool> gpu-apps-known;
     in property <bool> gpu-apps-partial;
+    in property <[GpuAppInfo]> gpu-app-minutes;
     in property <string> freq-ac: "–";
     in property <string> freq-dc: "–";
     in property <string> pl1: "–";
@@ -1616,6 +1618,16 @@ export component AppWindow inherits Window {
                         Text { text: !root.gpu-apps-known ? @tr("Unavailable") : root.gpu-apps == "" ? @tr("No apps reported") : root.gpu-apps; color: Theme.text; wrap: word-wrap; }
                         if root.gpu-apps-partial: Text { text: @tr("Some apps could not be listed."); color: Theme.muted; wrap: word-wrap; }
                     }
+                }
+                if root.service-ok && root.gpu-app-minutes.length > 0: Card {
+                    vertical-stretch: 0;
+                    title: @tr("GPU apps in the last 24 hours");
+                    for entry in root.gpu-app-minutes: HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: entry.app; color: Theme.text; horizontal-stretch: 1; overflow: elide; }
+                        Text { text: entry.minutes < 60 ? @tr("{0} min", entry.minutes) : @tr("{0} h {1} min", floor(entry.minutes / 60), mod(entry.minutes, 60)); color: Theme.muted; horizontal-stretch: 0; }
+                    }
+                    Text { text: @tr("Counts only the time the GPU stayed awake."); color: Theme.muted; wrap: word-wrap; }
                 }
                 if root.service-ok && !root.cap-health: Text { text: @tr("Battery information is unavailable on this machine."); color: Theme.muted; }
                 if root.service-ok && root.cap-health: Card {

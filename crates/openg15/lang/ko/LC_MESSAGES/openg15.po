@@ -849,3 +849,15 @@ msgstr "전원 분리 시 G 모드 끄기"
 
 msgid "G-Mode stays off until you turn it on again."
 msgstr "다시 켤 때까지 G 모드는 꺼진 상태로 유지됩니다."
+
+msgid "GPU apps in the last 24 hours"
+msgstr "지난 24시간 동안 GPU를 사용한 앱"
+
+msgid "{0} min"
+msgstr "{0}분"
+
+msgid "{0} h {1} min"
+msgstr "{0}시간 {1}분"
+
+msgid "Counts only the time the GPU stayed awake."
+msgstr "GPU가 깨어 있던 시간만 집계합니다."

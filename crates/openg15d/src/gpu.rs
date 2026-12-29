@@ -288,6 +288,14 @@ mod linux {
         (Some(names.into_iter().collect()), partial)
     }
 
+    fn session_apps<L: Symbols>(root: &Path, session: Session<L>) -> (Option<Vec<String>>, bool) {
+        let compute = session.processes(c"nvmlDeviceGetComputeRunningProcesses_v3");
+        let graphics = session.processes(c"nvmlDeviceGetGraphicsRunningProcesses_v3");
+        // Release NVML before walking /proc to minimize time holding the device.
+        drop(session);
+        app_names(root, compute, graphics)
+    }
+
     fn sample(root: &Path, guard: &PowerGuard, bdf: &str) -> Option<GpuReadings> {
         sample_with(root, guard, bdf, Library::open)
     }
@@ -327,11 +335,7 @@ mod linux {
             .value::<Utilization>(c"nvmlDeviceGetUtilizationRates")
             .map(|u| u.gpu)
             .filter(|&u| u <= 100);
-        let compute = session.processes(c"nvmlDeviceGetComputeRunningProcesses_v3");
-        let graphics = session.processes(c"nvmlDeviceGetGraphicsRunningProcesses_v3");
-        // Release NVML before walking /proc to minimize time holding the device.
-        drop(session);
-        let (apps, apps_partial) = app_names(root, compute, graphics);
+        let (apps, apps_partial) = session_apps(root, session);
         Some(GpuReadings {
             state: GpuState::On,
             power_mw,
@@ -391,6 +395,34 @@ mod linux {
                 ..Default::default()
             }
         }
+    }
+
+    /// Apps on a GPU that has not slept since the previous call. A card that slept in between
+    /// is left alone, so these readings cannot be what keeps it awake.
+    pub fn apps_if_kept_awake(root: &Path, slept: &mut Option<u64>) -> Option<Vec<String>> {
+        apps_with(root, slept, Library::open)
+    }
+
+    fn apps_with<L: Symbols>(
+        root: &Path,
+        slept: &mut Option<u64>,
+        load: impl FnOnce() -> Option<L>,
+    ) -> Option<Vec<String>> {
+        read_with(root, |root, guard, bdf| {
+            let total = guard.status.with_file_name("runtime_suspended_time");
+            let total = fs::read_to_string(total).ok()?.trim().parse().ok()?;
+            if slept.replace(total) != Some(total) {
+                return None;
+            }
+            let (apps, apps_partial) = session_apps(root, Session::open(guard, bdf, load)?);
+            Some(GpuReadings {
+                state: GpuState::On,
+                apps,
+                apps_partial,
+                ..Default::default()
+            })
+        })
+        .apps
     }
 
     #[derive(Default)]
@@ -750,6 +782,36 @@ mod linux {
             );
             assert_eq!(read(false).vram, Some((1620, 8188)));
             assert!(CALLS.with_borrow_mut(std::mem::take).contains(&"memory"));
+
+            // The app list alone is read only when the card has not slept since the last call.
+            let total = status.with_file_name("runtime_suspended_time");
+            let mut slept = None;
+            let mut apps = |suspended_ms: &str| {
+                fs::write(&total, suspended_ms).unwrap();
+                apps_with(&tree.0, &mut slept, || {
+                    record("load");
+                    Some(FakeLibrary { memory_v2: true })
+                })
+            };
+            let names = Some(vec!["blender".to_owned(), "gamescope".to_owned()]);
+            assert_eq!(apps("500\n"), None);
+            assert!(CALLS.with_borrow(Vec::is_empty));
+            assert_eq!(apps("500\n"), names);
+            assert_eq!(
+                CALLS.with_borrow_mut(std::mem::take),
+                [
+                    "load", "init", "handle", "compute", "graphics", "shutdown", "unload"
+                ]
+            );
+            assert_eq!(apps("900\n"), None);
+            fs::write(&status, "suspended").unwrap();
+            assert_eq!(apps("900\n"), None);
+            fs::write(&status, "active").unwrap();
+            assert_eq!(apps(""), None);
+            assert!(CALLS.with_borrow(Vec::is_empty));
+            assert_eq!(apps("900\n"), names);
+            CALLS.with_borrow_mut(Vec::clear);
+
             fs::write(status, "suspended").unwrap();
             assert_eq!(read(true).state, GpuState::Sleep);
             assert!(CALLS.with_borrow(Vec::is_empty));
@@ -842,4 +904,4 @@ mod linux {
 }
 
 #[cfg(target_os = "linux")]
-pub use linux::read;
+pub use linux::{apps_if_kept_awake, read};

@@ -126,7 +126,7 @@ pub struct Ring {
     capacity: usize,
 }
 
-fn open_history(path: &Path, write: bool) -> io::Result<File> {
+pub fn open_history(path: &Path, write: bool) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options
         .read(true)

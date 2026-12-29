@@ -849,3 +849,15 @@ msgstr "G-modus uitschakelen wanneer losgekoppeld"
 
 msgid "G-Mode stays off until you turn it on again."
 msgstr "De G-modus blijft uit totdat je hem weer inschakelt."
+
+msgid "GPU apps in the last 24 hours"
+msgstr "Apps op de GPU in de afgelopen 24 uur"
+
+msgid "{0} min"
+msgstr "{0} min"
+
+msgid "{0} h {1} min"
+msgstr "{0} u {1} min"
+
+msgid "Counts only the time the GPU stayed awake."
+msgstr "Telt alleen de tijd waarin de GPU actief bleef."

@@ -1,9 +1,9 @@
-use crate::{AppWindow, State, ask_line};
+use crate::{AppWindow, GpuAppInfo, State, ask_line};
 use openg15_core::ipc::{
-    HistoryPoint, HistoryRange, HistoryReply, Request,
+    GpuApps, HistoryPoint, HistoryRange, HistoryReply, Request,
     history::{BUCKETS, local_time},
 };
-use slint::ComponentHandle;
+use slint::{ComponentHandle, ModelRc, VecModel};
 use std::fmt::Write;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -14,6 +14,7 @@ const HEIGHT: f32 = 150.0;
 #[derive(Default)]
 pub struct Poll {
     last: Option<(HistoryRange, Instant)>,
+    apps: Option<Instant>,
 }
 
 impl State {
@@ -52,6 +53,45 @@ impl State {
             }
         }
     }
+}
+
+impl State {
+    pub fn refresh_gpu_apps(&mut self, ui: &AppWindow) {
+        if ui.get_page() != 4 || !ui.window().is_visible() || !ui.get_service_ok() {
+            self.history.apps = None;
+            return;
+        }
+        let now = Instant::now();
+        if self
+            .history
+            .apps
+            .is_some_and(|time| now.duration_since(time) < REFRESH)
+        {
+            return;
+        }
+        self.history.apps = Some(now);
+        // Empty for a service without this request, which hides the card.
+        let apps = if self.demo {
+            demo_gpu_apps()
+        } else {
+            ask_line(&self.socket, Request::GpuApps)
+                .and_then(|line| GpuApps::parse(&line))
+                .unwrap_or_default()
+        };
+        let apps = apps.0.into_iter().map(|(app, minutes)| GpuAppInfo {
+            app: app.into(),
+            minutes: minutes.into(),
+        });
+        ui.set_gpu_app_minutes(ModelRc::new(VecModel::from_iter(apps)));
+    }
+}
+
+pub fn demo_gpu_apps() -> GpuApps {
+    GpuApps(vec![
+        ("blender".into(), 200),
+        ("gamescope".into(), 95),
+        ("firefox".into(), 12),
+    ])
 }
 
 fn paths(
@@ -286,6 +326,49 @@ mod tests {
             assert!(st.history.last.is_none());
             ui.show().unwrap();
             st.refresh_history(&ui);
+        }
+        server.join().unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn gpu_apps_are_read_once_a_minute_and_hidden_for_an_older_service() {
+        use slint::Model;
+        use std::io::{BufRead, BufReader, Write};
+        use std::os::unix::net::UnixListener;
+        let (ui, state, _) = crate::tests::demo_window();
+        let dir = std::env::temp_dir().join(format!("openg15-gpu-apps-ui-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let socket = dir.join("service.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let server = std::thread::spawn(move || {
+            for reply in [
+                demo_gpu_apps().reply(),
+                "err invalid request".into(),
+                "ok gpu-apps".into(),
+            ] {
+                let (mut client, _) = listener.accept().unwrap();
+                let mut req = String::new();
+                BufReader::new(&client).read_line(&mut req).unwrap();
+                assert_eq!(req, "gpu-apps\n");
+                writeln!(client, "{reply}").unwrap();
+            }
+        });
+        let mut st = state.borrow_mut();
+        st.demo = false;
+        st.socket = socket;
+        ui.set_page(0);
+        st.refresh_gpu_apps(&ui);
+        ui.set_page(4);
+        st.refresh_gpu_apps(&ui);
+        st.refresh_gpu_apps(&ui);
+        let first = ui.get_gpu_app_minutes().row_data(0).unwrap();
+        assert_eq!((first.app.as_str(), first.minutes), ("blender", 200));
+        for _ in 0..2 {
+            st.history.apps = Some(Instant::now() - REFRESH);
+            st.refresh_gpu_apps(&ui);
+            assert_eq!(ui.get_gpu_app_minutes().row_count(), 0);
         }
         server.join().unwrap();
         std::fs::remove_dir_all(dir).unwrap();

@@ -849,3 +849,15 @@ msgstr "Выключать режим G при отключении от сет�
 
 msgid "G-Mode stays off until you turn it on again."
 msgstr "Режим G остаётся выключенным, пока вы не включите его снова."
+
+msgid "GPU apps in the last 24 hours"
+msgstr "Приложения на GPU за последние 24 часа"
+
+msgid "{0} min"
+msgstr "{0} мин"
+
+msgid "{0} h {1} min"
+msgstr "{0} ч {1} мин"
+
+msgid "Counts only the time the GPU stayed awake."
+msgstr "Учитывается только время, когда GPU не спал."

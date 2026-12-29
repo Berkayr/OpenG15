@@ -27,6 +27,8 @@ mod dboost;
 mod features_windows;
 mod firmware;
 mod gpu;
+#[cfg(target_os = "linux")]
+mod gpu_apps;
 mod history;
 #[cfg(target_os = "linux")]
 mod keys;
@@ -792,6 +794,12 @@ fn run(
     } else {
         None
     };
+    #[cfg(target_os = "linux")]
+    if history.is_some()
+        && let Err(e) = gpu_apps::start(root, state.with_file_name("gpu-apps"))
+    {
+        eprintln!("openg15d: GPU app history: {e}");
+    }
     let mut next_history = Duration::from_secs(60);
     let settings = data.settings;
     let cfg = config(&data, selection.active);
@@ -1110,6 +1118,8 @@ fn run(
             features.restore_power()?;
         }
         drop(sh);
+        #[cfg(target_os = "linux")]
+        gpu_apps::save();
         let _ = std::fs::remove_file(socket);
     }
     #[cfg(windows)]

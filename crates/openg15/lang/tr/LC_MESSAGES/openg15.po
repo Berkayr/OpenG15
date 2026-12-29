@@ -852,3 +852,15 @@ msgstr "Fiş çekildiğinde G-Modunu kapat"
 
 msgid "G-Mode stays off until you turn it on again."
 msgstr "Sen yeniden açana kadar G-Modu kapalı kalır."
+
+msgid "GPU apps in the last 24 hours"
+msgstr "Son 24 saatte ekran kartını kullanan uygulamalar"
+
+msgid "{0} min"
+msgstr "{0} dk"
+
+msgid "{0} h {1} min"
+msgstr "{0} sa {1} dk"
+
+msgid "Counts only the time the GPU stayed awake."
+msgstr "Yalnızca ekran kartının uyanık kaldığı süre sayılır."
