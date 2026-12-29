@@ -175,7 +175,8 @@ ambient temperature affect the estimate. No benchmark or extra GPU query is run 
 (Linux). Once a minute the service asks the driver for the app names, only if the GPU has not slept
 since the minute before, so the question cannot be what keeps it awake; shorter wake-ups are not
 counted. An app on the list used the GPU while it was awake, which does not prove that it woke it.
-Names and minutes stay in `/var/lib/openg15/gpu-apps` for 30 days, readable by root only.
+Names and minutes stay on this computer in `/var/lib/openg15/gpu-apps` for 30 days. Only root can
+read the file, but any local program can ask the service for the list.
 Linux suppresses the firmware's placeholder GPU temperature when the NVIDIA GPU is
 runtime-suspended and skips NVML queries while it sleeps.
 
